@@ -16,7 +16,12 @@ import {
   SectionHeader,
   Select,
 } from "../../components/ui";
-import { formatMaxDevices, seatTotalForDisplay } from "../../lib/adminLicenseSeats";
+import {
+  formatMaxDevices,
+  issuedMaxDevicesForPlan,
+  licenseCreateMaxDevicesPayload,
+  seatTotalForDisplay,
+} from "../../lib/adminLicenseSeats";
 import { LicenseStatusPill, SeatsStatus } from "../../lib/adminStatusPills";
 
 type License = {
@@ -56,13 +61,9 @@ type LicenseFormState = {
   validUntil: string;
 };
 
-// einfache Plan→maxDevices-Mapping (synchron zu LICENSE_PLANS im Backend)
-const PLAN_DEFAULT_MAX_DEVICES: Record<string, string> = {
-  trial: "1",
-  starter: "1",
-  pro: "3",
-  business: "", // unlimited — leave empty; API uses null
-};
+function planMaxDevicesField(plan: string): string {
+  return String(issuedMaxDevicesForPlan(plan));
+}
 
 export default function LicensesListPage() {
   const [licenses, setLicenses] = useState<License[]>([]);
@@ -92,7 +93,7 @@ export default function LicensesListPage() {
     customerId: "",
     newCustomerName: "",
     plan: "starter",
-    maxDevices: PLAN_DEFAULT_MAX_DEVICES["starter"],
+    maxDevices: planMaxDevicesField("starter"),
     validFrom: today.toISOString().slice(0, 10),
     validUntil: oneYearLater.toISOString().slice(0, 10),
   });
@@ -194,22 +195,9 @@ export default function LicensesListPage() {
         customerIdToUse = await createCustomer(form.newCustomerName);
       }
 
-      // maxDevices: Business = unlimited (null); else form or plan default
-      let maxDevicesPayload: number | null;
-      if (form.plan === "business") {
-        maxDevicesPayload = null;
-      } else {
-        let maxDevicesNum = Number(form.maxDevices);
-        if (!maxDevicesNum || maxDevicesNum <= 0) {
-          const fallback = PLAN_DEFAULT_MAX_DEVICES[form.plan] ?? "1";
-          maxDevicesNum = Number(fallback) || 1;
-        }
-        maxDevicesPayload = maxDevicesNum;
-      }
-
       const payload: any = {
         plan: form.plan,
-        maxDevices: maxDevicesPayload,
+        maxDevices: licenseCreateMaxDevicesPayload(form.plan),
         validFrom: new Date(form.validFrom).toISOString(),
         validUntil: new Date(form.validUntil).toISOString(),
       };
@@ -397,14 +385,14 @@ export default function LicensesListPage() {
                 setForm((f) => ({
                   ...f,
                   plan: nextPlan,
-                  maxDevices:
-                    PLAN_DEFAULT_MAX_DEVICES[nextPlan] ?? f.maxDevices,
+                  maxDevices: planMaxDevicesField(nextPlan),
                 }));
               }}
             >
               <option value="trial">trial</option>
               <option value="starter">starter</option>
               <option value="pro">pro</option>
+              <option value="business">business</option>
             </select>
           </label>
 

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { maxDevicesForPlan } from "../../config/licensePlans.js";
+import {
+  maxDevicesForPlan,
+  resolveIssuedLicenseMaxDevices,
+} from "../../config/licensePlans.js";
 import {
   isSubscriptionBackedPaidLicense,
   maxLicenseValidUntil,
@@ -27,6 +30,14 @@ describe("paid plan device seats (new purchase contract)", () => {
   it("rejects inventing unlimited for unknown plans (falls back to 1)", () => {
     expect(maxDevicesForPlan("enterprise")).toBe(1);
     expect(maxDevicesForPlan("")).toBe(1);
+  });
+
+  it("issues Admin/Stripe licenses with plan caps and never null for Business", () => {
+    expect(resolveIssuedLicenseMaxDevices("starter")).toBe(1);
+    expect(resolveIssuedLicenseMaxDevices("pro")).toBe(3);
+    expect(resolveIssuedLicenseMaxDevices("business")).toBe(5);
+    expect(resolveIssuedLicenseMaxDevices("trial")).toBe(1);
+    expect(resolveIssuedLicenseMaxDevices("enterprise")).toBe(1);
   });
 });
 

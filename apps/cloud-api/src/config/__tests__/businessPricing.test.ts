@@ -10,7 +10,10 @@ import {
   getStripePriceEnvVarName,
   getStripePriceId,
 } from "../stripePrices.js";
-import { maxDevicesForPlan } from "../licensePlans.js";
+import {
+  maxDevicesForPlan,
+  resolveIssuedLicenseMaxDevices,
+} from "../licensePlans.js";
 import { parseCheckoutPlanId } from "../../lib/billingPeriod.js";
 import { evaluateCheckoutEligibility } from "../../lib/checkoutPlanEligibility.js";
 import { catalogNetTaxGrossCents } from "../../lib/vatAmountBreakdown.js";
@@ -41,6 +44,7 @@ describe("Business EUR pricing catalog", () => {
 
   it("keeps Business maxDevices at 5 for monthly and yearly licenses", () => {
     expect(maxDevicesForPlan("business")).toBe(5);
+    expect(resolveIssuedLicenseMaxDevices("business")).toBe(5);
   });
 
   it("maps Business yearly VAT breakdown from catalog", () => {

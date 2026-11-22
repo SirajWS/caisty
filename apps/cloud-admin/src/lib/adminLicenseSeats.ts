@@ -1,3 +1,20 @@
+/** Matches cloud-api LICENSE_PLANS issued seat caps. */
+export const PLAN_ISSUED_MAX_DEVICES: Record<string, number> = {
+  trial: 1,
+  starter: 1,
+  pro: 3,
+  business: 5,
+};
+
+export function issuedMaxDevicesForPlan(plan: string): number {
+  const mapped = PLAN_ISSUED_MAX_DEVICES[plan.trim().toLowerCase()];
+  return typeof mapped === "number" && mapped > 0 ? mapped : 1;
+}
+
+export function licenseCreateMaxDevicesPayload(plan: string): number {
+  return issuedMaxDevicesForPlan(plan);
+}
+
 /** Mirrors cloud-api deviceSeatPolicy — do not invent a second occupancy rule. */
 
 export function deviceOccupiesSeat(device: {

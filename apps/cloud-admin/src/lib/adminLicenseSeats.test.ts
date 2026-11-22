@@ -8,6 +8,8 @@ import {
   deviceOccupiesSeat,
   formatMaxDevices,
   formatSeatUsage,
+  issuedMaxDevicesForPlan,
+  licenseCreateMaxDevicesPayload,
   summarizeCustomerDeviceRecords,
 } from "./adminLicenseSeats";
 
@@ -83,6 +85,14 @@ describe("canonical seat occupation (admin)", () => {
     expect(formatSeatUsage(2, 3)).toBe("2 / 3");
   });
 
+  it("creates Starter 1, Pro 3 and Business 5 — not unlimited", () => {
+    expect(issuedMaxDevicesForPlan("starter")).toBe(1);
+    expect(issuedMaxDevicesForPlan("pro")).toBe(3);
+    expect(issuedMaxDevicesForPlan("business")).toBe(5);
+    expect(licenseCreateMaxDevicesPayload("business")).toBe(5);
+    expect(licenseCreateMaxDevicesPayload("BUSINESS")).toBe(5);
+  });
+
   it("does not treat historical Customer Detail rows as occupied seats", () => {
     const summary = summarizeCustomerDeviceRecords([
       { id: "a", status: "active", licenseId: "lic-1" },
@@ -127,5 +137,8 @@ describe("A1.2c UI regressions", () => {
     );
     expect(licenses).toMatch(/handleRevoke/);
     expect(licenses).toMatch(/formatSeatUsage|SeatsStatus/);
+    expect(licenses).toMatch(/licenseCreateMaxDevicesPayload\(form\.plan\)/);
+    expect(licenses).not.toMatch(/form\.plan === "business"/);
+    expect(licenses).toMatch(/option value="business"/);
   });
 });

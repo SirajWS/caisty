@@ -48,3 +48,16 @@ export function maxDevicesForPlan(plan: string): number | null {
   }
   return 1;
 }
+
+/**
+ * Seat cap written on newly issued licenses (Admin POST /licenses, Stripe, etc.).
+ * Ignores client-supplied maxDevices so Starter/Pro/Business cannot be created as unlimited.
+ * Existing license rows are not rewritten here.
+ */
+export function resolveIssuedLicenseMaxDevices(plan: string): number {
+  const fromPlan = maxDevicesForPlan(plan);
+  if (typeof fromPlan === "number" && Number.isFinite(fromPlan) && fromPlan > 0) {
+    return Math.trunc(fromPlan);
+  }
+  return 1;
+}
