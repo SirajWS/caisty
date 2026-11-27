@@ -1227,7 +1227,7 @@ export const portalFr: PortalTranslations = {
   products: {
     title: "Produits",
     subtitle:
-      "Gérez votre catalogue produits Cloud. Les caisses POS recevront ces produits lors d’une synchronisation ultérieure.",
+      "Gérez votre catalogue produits Cloud. Les caisses POS autorisées reçoivent ces produits automatiquement. L’import des produits POS existants vers le Cloud n’est pas encore disponible.",
     loading: "Chargement des produits…",
     refresh: "Actualiser",
     retry: "Réessayer",

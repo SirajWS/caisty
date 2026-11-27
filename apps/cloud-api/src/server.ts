@@ -40,6 +40,7 @@ import { registerPortalBusinessRoutes } from "./routes/portal-business.js";
 import { registerPortalChannelsRoutes } from "./routes/portal-channels.js";
 import { registerPortalProductRoutes } from "./routes/portal-products.js";
 import { registerPosConfigRoutes } from "./routes/pos-config.js";
+import { registerPosCatalogRoutes } from "./routes/pos-catalog.js";
 import { registerPosSyncRoutes } from "./routes/pos-sync.js";
 import { registerCountryConfigRoutes } from "./routes/country-config.js";
 import { registerAdminFiscalRoutes } from "./routes/admin/fiscal.js";
@@ -173,6 +174,7 @@ export async function buildServer() {
   // ---------------------------------------------------------------------------
   await registerPublicLicenseRoutes(app);
   await registerPosConfigRoutes(app);
+  await registerPosCatalogRoutes(app);
   await registerPosSyncRoutes(app);
 
   // ---------------------------------------------------------------------------

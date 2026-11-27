@@ -65,4 +65,15 @@ describe("portal products navigation i18n", () => {
   it("keeps the Products route under protected portal navigation copy", () => {
     expect(portalEn.layout.navProducts).toBe(portalEn.products.title);
   });
+
+  it("describes Cloud-to-POS sync without claiming POS-to-Cloud import", () => {
+    expect(portalEn.products.subtitle).toMatch(/automatically/i);
+    expect(portalEn.products.subtitle).toMatch(/not available yet/i);
+    expect(portalDe.products.subtitle).toMatch(/automatisch/i);
+    expect(portalDe.products.subtitle).toMatch(/noch nicht verfügbar/i);
+    expect(portalFr.products.subtitle).toMatch(/automatiquement/i);
+    expect(portalFr.products.subtitle).toMatch(/pas encore disponible/i);
+    expect(portalAr.products.subtitle).toMatch(/تلقائي/);
+    expect(portalAr.products.subtitle).toMatch(/غير متاح بعد/);
+  });
 });

@@ -25,6 +25,9 @@ describe("platform admin route classification", () => {
     expect(isPublicUnauthenticatedRoute("/licenses/verify", "POST", "production")).toBe(
       true,
     );
+    expect(isPublicUnauthenticatedRoute("/pos/catalog", "GET", "production")).toBe(
+      true,
+    );
     expect(isPublicUnauthenticatedRoute("/pos/sync/batch", "POST", "production")).toBe(
       true,
     );

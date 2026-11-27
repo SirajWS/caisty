@@ -19,6 +19,7 @@ import {
   catalogWritesFinancialTables,
   createCatalogProduct,
   getCatalogProduct,
+  getPosCatalogForOrg,
   listCatalogProducts,
   setCatalogProductStatus,
   updateCatalogProduct,
@@ -264,5 +265,64 @@ describe("catalogProductService", () => {
     if (!result.ok) return;
     expect(result.data.status).toBe("inactive");
     expect(result.data.active).toBe(false);
+  });
+
+  it("builds a complete POS catalog including inactive products and TND precision", async () => {
+    mocks.mockSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([{ currency: "TND" }]),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        innerJoin: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        orderBy: vi.fn().mockResolvedValue([
+          {
+            product: {
+              ...productRow,
+              priceCents: 3500,
+              currency: "TND",
+              status: "inactive",
+            },
+            categoryName: "Drinks",
+          },
+        ]),
+      });
+
+    const result = await getPosCatalogForOrg(ORG_A);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.complete).toBe(true);
+    expect(result.data.orgId).toBe(ORG_A);
+    expect(result.data.currency).toBe("TND");
+    expect(result.data.currencyPrecision).toBe(3);
+    expect(result.data.products).toHaveLength(1);
+    expect(result.data.products[0]?.priceCents).toBe(3500);
+    expect(result.data.products[0]?.active).toBe(false);
+    expect(result.data.products[0]).not.toHaveProperty("orgId");
+  });
+
+  it("returns an empty complete POS catalog", async () => {
+    mocks.mockSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([{ currency: "EUR" }]),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        innerJoin: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        orderBy: vi.fn().mockResolvedValue([]),
+      });
+
+    const result = await getPosCatalogForOrg(ORG_A);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.complete).toBe(true);
+    expect(result.data.products).toEqual([]);
+    expect(result.data.currencyPrecision).toBe(2);
   });
 });

@@ -6,6 +6,7 @@ import {
   catalogCategories,
   catalogProducts,
 } from "../db/schema/catalogProducts.js";
+import { getCurrencyPrecision } from "../../../../packages/business-currency/src/index.ts";
 import {
   isCatalogUuid,
   parseImageUrl,
@@ -60,6 +61,31 @@ export type CatalogProductResponse = {
   updatedAt: string;
 };
 
+/** POS-facing product: stable UUID, no client-controlled org field. */
+export type PosCatalogProduct = {
+  id: string;
+  name: string;
+  description: string | null;
+  priceCents: number;
+  currency: string;
+  category: { id: string; name: string };
+  imageUrl: string | null;
+  status: CatalogProductStatus;
+  active: boolean;
+  taxRateBps: number | null;
+  baseUnit: string | null;
+  saleUnitLabel: string | null;
+  updatedAt: string;
+};
+
+export type PosCatalogPayload = {
+  orgId: string;
+  currency: string;
+  currencyPrecision: number;
+  complete: true;
+  products: PosCatalogProduct[];
+};
+
 function failure(code: string, message: string, field?: string): CatalogFailure {
   return { ok: false, code, message, ...(field ? { field } : {}) };
 }
@@ -84,6 +110,24 @@ function mapCategory(row: typeof catalogCategories.$inferSelect): CatalogCategor
     name: row.name,
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
+  };
+}
+
+function toPosCatalogProduct(product: CatalogProductResponse): PosCatalogProduct {
+  return {
+    id: product.id,
+    name: product.name,
+    description: product.description ?? null,
+    priceCents: product.priceCents,
+    currency: product.currency,
+    category: product.category,
+    imageUrl: product.imageUrl ?? null,
+    status: product.status,
+    active: product.active,
+    taxRateBps: product.taxRateBps ?? null,
+    baseUnit: product.baseUnit ?? null,
+    saleUnitLabel: product.saleUnitLabel ?? null,
+    updatedAt: product.updatedAt,
   };
 }
 
@@ -430,6 +474,40 @@ export async function setCatalogProductStatus(
   status: CatalogProductStatus,
 ): Promise<CatalogResult<CatalogProductResponse>> {
   return updateCatalogProduct(actor, productId, { status });
+}
+
+/**
+ * Authoritative Cloud catalog for an authenticated POS device organization.
+ * Includes active and inactive products so deactivation can be synchronized.
+ */
+export async function getPosCatalogForOrg(
+  orgId: string,
+): Promise<CatalogResult<PosCatalogPayload>> {
+  const currencyResult = await loadOrgCurrency(orgId);
+  if (!currencyResult.ok) return currencyResult;
+
+  const listed = await listCatalogProducts({ customerId: "", orgId }, {});
+  if (!listed.ok) return listed;
+
+  const currencyPrecision = getCurrencyPrecision(currencyResult.data);
+  if (currencyPrecision == null) {
+    return failure(
+      "business_currency_invalid",
+      "Business currency is not configured.",
+      "currency",
+    );
+  }
+
+  return {
+    ok: true,
+    data: {
+      orgId,
+      currency: currencyResult.data,
+      currencyPrecision,
+      complete: true,
+      products: listed.data.map(toPosCatalogProduct),
+    },
+  };
 }
 
 /** Catalog mutations never write POS sales, receipts, or payments. */
