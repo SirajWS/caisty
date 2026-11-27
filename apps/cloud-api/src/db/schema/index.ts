@@ -24,3 +24,4 @@ export * from "./countryConfig";
 export * from "./posSync";
 export * from "./posChannels";
 export * from "./catalogProducts";
+export * from "./catalogProductSources";

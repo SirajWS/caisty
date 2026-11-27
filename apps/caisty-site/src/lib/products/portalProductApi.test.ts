@@ -66,14 +66,14 @@ describe("portal products navigation i18n", () => {
     expect(portalEn.layout.navProducts).toBe(portalEn.products.title);
   });
 
-  it("describes Cloud-to-POS sync without claiming POS-to-Cloud import", () => {
+  it("describes Cloud sync and explicit import of existing POS catalogs", () => {
     expect(portalEn.products.subtitle).toMatch(/automatically/i);
-    expect(portalEn.products.subtitle).toMatch(/not available yet/i);
+    expect(portalEn.products.subtitle).toMatch(/explicit import/i);
     expect(portalDe.products.subtitle).toMatch(/automatisch/i);
-    expect(portalDe.products.subtitle).toMatch(/noch nicht verfügbar/i);
+    expect(portalDe.products.subtitle).toMatch(/ausdrücklichen Import/i);
     expect(portalFr.products.subtitle).toMatch(/automatiquement/i);
-    expect(portalFr.products.subtitle).toMatch(/pas encore disponible/i);
+    expect(portalFr.products.subtitle).toMatch(/import explicite/i);
     expect(portalAr.products.subtitle).toMatch(/تلقائي/);
-    expect(portalAr.products.subtitle).toMatch(/غير متاح بعد/);
+    expect(portalAr.products.subtitle).toMatch(/استيرادًا صريحًا/);
   });
 });

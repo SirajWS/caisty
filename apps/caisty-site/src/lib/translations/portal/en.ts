@@ -1222,7 +1222,7 @@ export const portalEn = {
   products: {
     title: "Products",
     subtitle:
-      "Manage your Cloud product catalog. Authorized POS devices receive these products automatically. Importing existing POS products into Cloud is not available yet.",
+      "Manage your Cloud product catalog. Authorized POS devices receive Cloud products automatically. New POS products can be uploaded to Cloud. Existing local catalogs require an explicit import from POS Product Management.",
     loading: "Loading products…",
     refresh: "Refresh",
     retry: "Try again",

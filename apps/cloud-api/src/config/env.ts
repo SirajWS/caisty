@@ -94,6 +94,11 @@ export const ENV = {
   STRIPE_SECRET_KEY_LIVE: process.env.STRIPE_SECRET_KEY_LIVE ?? "",
   STRIPE_WEBHOOK_SECRET_TEST: process.env.STRIPE_WEBHOOK_SECRET_TEST ?? "",
   STRIPE_WEBHOOK_SECRET_LIVE: process.env.STRIPE_WEBHOOK_SECRET_LIVE ?? "",
+  PUBLIC_API_BASE_URL:
+    process.env.PUBLIC_API_BASE_URL ??
+    (process.env.NODE_ENV === "production"
+      ? "https://api.caisty.com"
+      : "http://127.0.0.1:3333"),
 };
 
 // Alias – sodass sowohl env als auch ENV funktioniert

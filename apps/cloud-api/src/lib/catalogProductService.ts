@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 import { db } from "../db/client.js";
 import { businessProfiles } from "../db/schema/businessProfiles.js";
@@ -211,6 +211,29 @@ export async function createCatalogCategory(
     }
     throw err;
   }
+}
+
+export async function findOrCreateCatalogCategory(
+  actor: CatalogActor,
+  input: { name?: unknown },
+): Promise<CatalogResult<CatalogCategoryResponse>> {
+  const created = await createCatalogCategory(actor, input);
+  if (created.ok || created.code !== "CATEGORY_NAME_CONFLICT") return created;
+
+  const name = parseRequiredName(input.name);
+  if (!name.ok) return failure(name.code, name.message, "name");
+  const [row] = await db
+    .select()
+    .from(catalogCategories)
+    .where(
+      and(
+        eq(catalogCategories.orgId, actor.orgId),
+        sql`lower(${catalogCategories.name}) = ${name.name.toLowerCase()}`,
+      ),
+    )
+    .limit(1);
+  if (!row) return failure("CATEGORY_NOT_FOUND", "Category not found.");
+  return { ok: true, data: mapCategory(row) };
 }
 
 export async function updateCatalogCategory(

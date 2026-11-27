@@ -28,6 +28,12 @@ describe("platform admin route classification", () => {
     expect(isPublicUnauthenticatedRoute("/pos/catalog", "GET", "production")).toBe(
       true,
     );
+    expect(
+      isPublicUnauthenticatedRoute("/pos/catalog/products", "POST", "production"),
+    ).toBe(true);
+    expect(
+      isPublicUnauthenticatedRoute("/public/catalog-media/abc", "GET", "production"),
+    ).toBe(true);
     expect(isPublicUnauthenticatedRoute("/pos/sync/batch", "POST", "production")).toBe(
       true,
     );

@@ -1227,7 +1227,7 @@ export const portalDe: PortalTranslations = {
   products: {
     title: "Produkte",
     subtitle:
-      "Verwalten Sie Ihren Cloud-Produktkatalog. Autorisierte POS-Geräte erhalten diese Produkte automatisch. Der Import bestehender POS-Produkte in die Cloud ist noch nicht verfügbar.",
+      "Verwalten Sie Ihren Cloud-Produktkatalog. Autorisierte POS-Geräte erhalten Cloud-Produkte automatisch. Neue POS-Produkte können in die Cloud hochgeladen werden. Bestehende lokale Kataloge erfordern einen ausdrücklichen Import in der POS-Produktverwaltung.",
     loading: "Produkte werden geladen…",
     refresh: "Aktualisieren",
     retry: "Erneut versuchen",

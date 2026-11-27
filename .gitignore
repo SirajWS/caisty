@@ -29,3 +29,6 @@ Thumbs.db
 # Turborepo
 .turbo/
 
+# Local catalog image files (PRODUCT.4)
+apps/cloud-api/data/catalog-images/
+

@@ -26,6 +26,10 @@ export function isPublicUnauthenticatedRoute(
   if (url === "/devices/heartbeat" && m === "POST") return true;
   if (url === "/pos/config" && m === "GET") return true;
   if (url === "/pos/catalog" && m === "GET") return true;
+  if (url === "/pos/catalog/products" && m === "POST") return true;
+  if (url === "/pos/catalog/products/link" && m === "POST") return true;
+  if (url.startsWith("/pos/catalog/products/") && m === "POST") return true;
+  if (url === "/pos/catalog/images" && m === "POST") return true;
   if (url === "/pos/sync/batch" && m === "POST") return true;
   if (url === "/pos/sync/pull" && m === "POST") return true;
   if (url.startsWith("/country-config")) return true;

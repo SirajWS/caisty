@@ -39,8 +39,11 @@ import { registerPortalInvoiceRoutes } from "./routes/portal-invoices.js";
 import { registerPortalBusinessRoutes } from "./routes/portal-business.js";
 import { registerPortalChannelsRoutes } from "./routes/portal-channels.js";
 import { registerPortalProductRoutes } from "./routes/portal-products.js";
+import { registerPortalPosCatalogGrantRoutes } from "./routes/portal-pos-catalog-grants.js";
 import { registerPosConfigRoutes } from "./routes/pos-config.js";
 import { registerPosCatalogRoutes } from "./routes/pos-catalog.js";
+import { registerPosCatalogWriteRoutes } from "./routes/pos-catalog-write.js";
+import { registerPublicCatalogMediaRoutes } from "./routes/public-catalog-media.js";
 import { registerPosSyncRoutes } from "./routes/pos-sync.js";
 import { registerCountryConfigRoutes } from "./routes/country-config.js";
 import { registerAdminFiscalRoutes } from "./routes/admin/fiscal.js";
@@ -141,6 +144,7 @@ export async function buildServer() {
   await registerPortalBusinessRoutes(app); // Business profile (company, tax, fiscal)
   await registerPortalChannelsRoutes(app); // Org-scoped delivery channels
   await registerPortalProductRoutes(app); // Org-scoped product catalog
+  await registerPortalPosCatalogGrantRoutes(app); // Short-lived POS catalog-write grants
 
   // ---------------------------------------------------------------------------
   // Admin-Auth (neues Admin-Auth-System)
@@ -175,6 +179,8 @@ export async function buildServer() {
   await registerPublicLicenseRoutes(app);
   await registerPosConfigRoutes(app);
   await registerPosCatalogRoutes(app);
+  await registerPosCatalogWriteRoutes(app);
+  await registerPublicCatalogMediaRoutes(app);
   await registerPosSyncRoutes(app);
 
   // ---------------------------------------------------------------------------
