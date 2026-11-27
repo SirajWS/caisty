@@ -79,6 +79,8 @@ describe("catalog price conversion", () => {
           baseUnit: "",
           saleUnitLabel: "",
           active: true,
+          availabilityMode: "all_devices",
+          assignedDeviceIds: [],
         },
         {
           originalPriceRaw: null,
@@ -100,6 +102,8 @@ describe("catalog price conversion", () => {
           baseUnit: "",
           saleUnitLabel: "",
           active: true,
+          availabilityMode: "all_devices",
+          assignedDeviceIds: [],
         },
         {
           originalPriceRaw: null,

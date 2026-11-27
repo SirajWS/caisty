@@ -100,7 +100,7 @@ describe("GET /pos/catalog", () => {
     expect(body.products[0].id).toBe(PROD_A);
     expect(body.products[0].priceCents).toBe(3500);
     expect(body.products[0].active).toBe(false);
-    expect(mocks.getPosCatalogForOrg).toHaveBeenCalledWith(ORG_A);
+    expect(mocks.getPosCatalogForOrg).toHaveBeenCalledWith(ORG_A, DEVICE_A);
   });
 
   it("ignores client-supplied orgId and uses device context", async () => {
@@ -123,7 +123,7 @@ describe("GET /pos/catalog", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json().orgId).toBe(ORG_A);
-    expect(mocks.getPosCatalogForOrg).toHaveBeenCalledWith(ORG_A);
+    expect(mocks.getPosCatalogForOrg).toHaveBeenCalledWith(ORG_A, DEVICE_A);
     expect(mocks.getPosCatalogForOrg).not.toHaveBeenCalledWith(ORG_B);
   });
 
@@ -197,7 +197,7 @@ describe("GET /pos/catalog", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json().orgId).toBe(ORG_B);
-    expect(mocks.getPosCatalogForOrg).toHaveBeenCalledWith(ORG_B);
+    expect(mocks.getPosCatalogForOrg).toHaveBeenCalledWith(ORG_B, DEVICE_B);
   });
 
   it("returns EUR precision for an empty catalog", async () => {

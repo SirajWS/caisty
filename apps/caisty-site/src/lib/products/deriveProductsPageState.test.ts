@@ -3,6 +3,12 @@ import { describe, expect, it } from "vitest";
 import { deriveProductsPageState } from "./deriveProductsPageState";
 import type { CatalogProduct } from "./portalProductApi";
 
+const availabilityLabels = {
+  all: "All devices",
+  none: "No devices",
+  selectedCount: "{{count}} devices",
+};
+
 const sample: CatalogProduct = {
   id: "p1",
   orgId: "org-a",
@@ -33,6 +39,7 @@ describe("deriveProductsPageState", () => {
         categoryId: "",
         status: "all",
         locale: "en-GB",
+        availabilityLabels,
       }).kind,
     ).toBe("loading");
   });
@@ -47,6 +54,7 @@ describe("deriveProductsPageState", () => {
       categoryId: "",
       status: "all",
       locale: "en-GB",
+      availabilityLabels,
     });
     expect(state.kind).toBe("empty");
     expect(state.catalogCount).toBe(0);
@@ -62,6 +70,7 @@ describe("deriveProductsPageState", () => {
       categoryId: "",
       status: "all",
       locale: "en-GB",
+      availabilityLabels,
     });
     expect(state.kind).toBe("error");
     expect(state.catalogCount).toBe(0);
@@ -78,6 +87,7 @@ describe("deriveProductsPageState", () => {
       categoryId: "",
       status: "all",
       locale: "en-GB",
+      availabilityLabels,
     });
     expect(state.kind).toBe("ready");
     expect(state.rows[0]?.name).toBe("Coffee");
@@ -100,6 +110,7 @@ describe("deriveProductsPageState", () => {
       products: [sample, tea],
       categories: [],
       locale: "en-GB",
+      availabilityLabels,
     };
     expect(
       deriveProductsPageState({ ...base, search: "tea", categoryId: "", status: "all" }).rows.map(
@@ -124,5 +135,54 @@ describe("deriveProductsPageState", () => {
         status: "all",
       }).kind,
     ).toBe("no_matches");
+  });
+
+  it("labels all-device, selected, and empty selected availability", () => {
+    const selected: CatalogProduct = {
+      ...sample,
+      id: "p2",
+      availabilityMode: "selected_devices",
+      assignedDeviceIds: ["d1"],
+      assignedDevices: [
+        { id: "d1", name: "Kasse 1", type: "web", lifecycleStatus: "active" },
+      ],
+    };
+    const none: CatalogProduct = {
+      ...sample,
+      id: "p3",
+      availabilityMode: "selected_devices",
+      assignedDeviceIds: [],
+      assignedDevices: [],
+    };
+    const state = deriveProductsPageState({
+      loading: false,
+      error: null,
+      products: [sample, selected, none],
+      categories: [],
+      search: "",
+      categoryId: "",
+      status: "all",
+      locale: "en-GB",
+      availabilityLabels,
+    });
+    expect(state.rows.map((row) => row.availabilityLabel)).toEqual([
+      "All devices",
+      "Kasse 1",
+      "No devices",
+    ]);
+    expect(
+      deriveProductsPageState({
+        loading: false,
+        error: null,
+        products: [sample, selected, none],
+        categories: [],
+        search: "",
+        categoryId: "",
+        status: "all",
+        deviceFilter: "d1",
+        locale: "en-GB",
+        availabilityLabels,
+      }).rows.map((row) => row.id),
+    ).toEqual(["p1", "p2"]);
   });
 });

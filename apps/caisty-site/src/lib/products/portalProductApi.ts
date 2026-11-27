@@ -24,6 +24,14 @@ export class PortalProductApiError extends Error {
 }
 
 export type CatalogProductStatus = "active" | "inactive";
+export type CatalogAvailabilityMode = "all_devices" | "selected_devices";
+
+export type CatalogAssignedDevice = {
+  id: string;
+  name: string;
+  type: string;
+  lifecycleStatus: string;
+};
 
 export type CatalogCategory = {
   id: string;
@@ -47,6 +55,9 @@ export type CatalogProduct = {
   taxRateBps: number | null;
   baseUnit: string | null;
   saleUnitLabel: string | null;
+  availabilityMode?: CatalogAvailabilityMode;
+  assignedDeviceIds?: string[];
+  assignedDevices?: CatalogAssignedDevice[];
   createdAt: string;
   updatedAt: string;
 };
@@ -62,6 +73,8 @@ export type CatalogProductWriteBody = {
   saleUnitLabel?: string | null;
   status?: CatalogProductStatus;
   active?: boolean;
+  availabilityMode?: CatalogAvailabilityMode;
+  assignedDeviceIds?: string[];
 };
 
 export type CatalogUploadedImage = {

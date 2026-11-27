@@ -97,7 +97,19 @@ describe("catalog mutation application", () => {
       baseUnit: "kg",
       saleUnitLabel: "cup",
       active: true,
+      availabilityMode: "all_devices",
+      assignedDeviceIds: [],
     });
+  });
+
+  it("maps selected-device availability into the edit form", () => {
+    const form = productToFormValues({
+      ...product,
+      availabilityMode: "selected_devices",
+      assignedDeviceIds: ["d1"],
+    });
+    expect(form.availabilityMode).toBe("selected_devices");
+    expect(form.assignedDeviceIds).toEqual(["d1"]);
   });
 
   it("keeps the list unchanged when create fails", () => {

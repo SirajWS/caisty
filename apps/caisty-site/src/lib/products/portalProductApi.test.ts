@@ -84,4 +84,12 @@ describe("portal products navigation i18n", () => {
     expect(portalAr.products.formDescriptionToggle).toMatch(/اختياري/);
     expect(portalEn.products.formImageHint).not.toMatch(/not available/i);
   });
+
+  it("exposes product availability copy in all portal languages", () => {
+    expect(portalEn.products.formAvailabilityAll).toMatch(/All cash registers/i);
+    expect(portalDe.products.formAvailabilitySelected).toMatch(/Ausgewählte Kassen/);
+    expect(portalFr.products.colAvailability).toBe("Disponibilité");
+    expect(portalAr.products.availabilityNone).toMatch(/لا أجهزة/);
+    expect(portalEn.products.availabilityHint).toMatch(/empty selection/i);
+  });
 });

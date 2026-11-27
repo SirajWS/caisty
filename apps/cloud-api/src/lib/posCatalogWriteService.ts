@@ -11,6 +11,10 @@ import {
   type CatalogProductResponse,
   type CatalogResult,
 } from "./catalogProductService.js";
+import {
+  assignCreatedProductToSourceDevice,
+  stripAvailabilityWriteFields,
+} from "./catalogAvailability.js";
 import { isCatalogUuid } from "./catalogProductValidation.js";
 
 function failure(code: string, message: string, field?: string) {
@@ -103,7 +107,7 @@ export async function upsertPosCatalogProduct(
       );
     }
     const updated = await updateCatalogProduct(actor, source.productId, {
-      ...input,
+      ...stripAvailabilityWriteFields(input),
       categoryId: category.data.id,
     });
     if (!updated.ok) return updated;
@@ -117,10 +121,16 @@ export async function upsertPosCatalogProduct(
   }
 
   const created = await createCatalogProduct(actor, {
-    ...input,
+    ...stripAvailabilityWriteFields(input),
     categoryId: category.data.id,
   });
   if (!created.ok) return created;
+  const assigned = await assignCreatedProductToSourceDevice(
+    ctx.orgId,
+    created.data.id,
+    ctx.deviceId,
+  );
+  if (!assigned.ok) return assigned;
   await rememberSource(ctx.orgId, ctx.deviceId, localProductId, created.data.id);
   return {
     ok: true,
@@ -157,7 +167,10 @@ export async function updateMappedPosCatalogProduct(
     if (!category.ok) return category;
     categoryId = category.data.id;
   }
-  return updateCatalogProduct(actor, productId, { ...input, categoryId });
+  return updateCatalogProduct(actor, productId, {
+    ...stripAvailabilityWriteFields(input),
+    categoryId,
+  });
 }
 
 export async function linkPosCatalogProduct(

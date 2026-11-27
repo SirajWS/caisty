@@ -10,6 +10,7 @@ import {
   type ProductFormValues,
 } from "../components/products/ProductFormDialog";
 import { ProductImage } from "../components/products/ProductImage";
+import { fetchPortalDeviceManagement, type PortalDeviceManagementDevice } from "../lib/devices/portalDeviceApi";
 import { PortalAuthError } from "../lib/portalApi";
 import { useLanguage } from "../lib/LanguageContext";
 import { getPortalTranslations } from "../lib/translations";
@@ -60,6 +61,8 @@ export default function PortalProductsPage() {
   const [search, setSearch] = React.useState("");
   const [categoryId, setCategoryId] = React.useState("");
   const [status, setStatus] = React.useState<"all" | "active" | "inactive">("all");
+  const [deviceFilter, setDeviceFilter] = React.useState("");
+  const [devices, setDevices] = React.useState<PortalDeviceManagementDevice[]>([]);
   const [formOpen, setFormOpen] = React.useState(false);
   const [formValues, setFormValues] = React.useState<ProductFormValues>(emptyProductForm());
   const [editing, setEditing] = React.useState<CatalogProduct | null>(null);
@@ -71,6 +74,20 @@ export default function PortalProductsPage() {
   const locale = PORTAL_INTL_LOCALE[language];
   const orgCurrency = mgmt.orgCurrency ?? "";
 
+  React.useEffect(() => {
+    let cancelled = false;
+    void fetchPortalDeviceManagement()
+      .then((payload) => {
+        if (!cancelled) setDevices(payload.devices);
+      })
+      .catch(() => {
+        if (!cancelled) setDevices([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const page = deriveProductsPageState({
     loading: mgmt.loading,
     error: mgmt.error,
@@ -79,7 +96,13 @@ export default function PortalProductsPage() {
     search,
     categoryId,
     status,
+    deviceFilter,
     locale,
+    availabilityLabels: {
+      all: t.availabilityAll,
+      none: t.availabilityNone,
+      selectedCount: t.availabilitySelectedCount,
+    },
   });
 
   const showToast = (message: string) => {
@@ -146,6 +169,9 @@ export default function PortalProductsPage() {
       baseUnit: formValues.baseUnit.trim() ? formValues.baseUnit.trim() : null,
       saleUnitLabel: formValues.saleUnitLabel.trim() ? formValues.saleUnitLabel.trim() : null,
       status: formValues.active ? "active" : "inactive",
+      availabilityMode: formValues.availabilityMode,
+      assignedDeviceIds:
+        formValues.availabilityMode === "selected_devices" ? formValues.assignedDeviceIds : [],
     };
     if (!editing || formValues.price.trim() !== (originalPriceRaw ?? "")) {
       body.priceCents = price.priceCents;
@@ -242,6 +268,22 @@ export default function PortalProductsPage() {
           <option value="active">{t.statusActive}</option>
           <option value="inactive">{t.statusInactive}</option>
         </select>
+        <select
+          value={deviceFilter}
+          onChange={(e) => setDeviceFilter(e.target.value)}
+          aria-label={t.filterDevice}
+        >
+          <option value="">{t.filterDeviceAll}</option>
+          <option value="all_devices">{t.availabilityAll}</option>
+          {devices
+            .filter((device) => device.lifecycleStatus !== "released" && device.lifecycleStatus !== "rejected")
+            .map((device) => (
+              <option key={device.id} value={device.id}>
+                {device.name}
+                {device.type ? ` — ${device.type}` : ""}
+              </option>
+            ))}
+        </select>
       </div>
 
       {page.kind === "loading" ? (
@@ -282,6 +324,7 @@ export default function PortalProductsPage() {
                 <th>{t.colPrice}</th>
                 <th>{t.colCurrency}</th>
                 <th>{t.colStatus}</th>
+                <th>{t.colAvailability}</th>
                 <th>{t.colActions}</th>
               </tr>
             </thead>
@@ -305,6 +348,7 @@ export default function PortalProductsPage() {
                       {row.status === "active" ? t.statusActive : t.statusInactive}
                     </span>
                   </td>
+                  <td data-label={t.colAvailability}>{row.availabilityLabel}</td>
                   <td className="portal-table-actions" data-label={t.colActions}>
                     <button
                       type="button"
@@ -340,6 +384,7 @@ export default function PortalProductsPage() {
         title={editing ? t.editProduct : t.addProduct}
         values={formValues}
         categories={mgmt.categories}
+        devices={devices}
         orgCurrency={orgCurrency}
         error={formError}
         busy={mgmt.saving}
@@ -366,6 +411,13 @@ export default function PortalProductsPage() {
           baseUnit: t.formBaseUnit,
           saleUnitLabel: t.formSaleUnit,
           active: t.formActive,
+          availability: t.formAvailability,
+          availabilityAll: t.formAvailabilityAll,
+          availabilitySelected: t.formAvailabilitySelected,
+          availabilityEmpty: t.availabilityEmpty,
+          availabilityHint: t.availabilityHint,
+          deviceStatusActive: t.deviceStatusActive,
+          deviceStatusBlocked: t.deviceStatusBlocked,
           cancel: t.cancel,
           save: t.save,
           saving: t.saving,

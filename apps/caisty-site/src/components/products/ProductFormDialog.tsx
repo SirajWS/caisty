@@ -2,7 +2,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, X } from "lucide-react";
 
-import type { CatalogCategory, CatalogProduct } from "../../lib/products/portalProductApi";
+import type {
+  CatalogAvailabilityMode,
+  CatalogCategory,
+  CatalogProduct,
+} from "../../lib/products/portalProductApi";
+import type { PortalDeviceManagementDevice } from "../../lib/devices/portalDeviceApi";
 import { PORTAL_BASE_UNIT_IDS } from "../../lib/products/catalogBaseUnits";
 import { resizePickedCatalogImage } from "../../lib/products/catalogImageResize";
 import {
@@ -25,6 +30,8 @@ export type ProductFormValues = {
   baseUnit: string;
   saleUnitLabel: string;
   active: boolean;
+  availabilityMode: CatalogAvailabilityMode;
+  assignedDeviceIds: string[];
 };
 
 export function emptyProductForm(categoryId = ""): ProductFormValues {
@@ -38,6 +45,8 @@ export function emptyProductForm(categoryId = ""): ProductFormValues {
     baseUnit: "piece",
     saleUnitLabel: "",
     active: true,
+    availabilityMode: "all_devices",
+    assignedDeviceIds: [],
   };
 }
 
@@ -52,6 +61,8 @@ export function productToFormValues(product: CatalogProduct): ProductFormValues 
     baseUnit: product.baseUnit ?? "",
     saleUnitLabel: product.saleUnitLabel ?? "",
     active: product.status !== "inactive",
+    availabilityMode: product.availabilityMode === "selected_devices" ? "selected_devices" : "all_devices",
+    assignedDeviceIds: product.assignedDeviceIds ?? [],
   };
 }
 
@@ -87,6 +98,13 @@ export type ProductFormLabels = {
   errorTax: string;
   errorCategoryName: string;
   baseUnitLabels: Record<string, string>;
+  availability: string;
+  availabilityAll: string;
+  availabilitySelected: string;
+  availabilityEmpty: string;
+  availabilityHint: string;
+  deviceStatusActive: string;
+  deviceStatusBlocked: string;
 };
 
 type ProductFormDialogProps = {
@@ -104,6 +122,7 @@ type ProductFormDialogProps = {
   onSave: () => void;
   onUploadImage: (dataUrl: string) => Promise<string>;
   onCreateCategory: (name: string) => Promise<CatalogCategory | null>;
+  devices: PortalDeviceManagementDevice[];
 };
 
 const FOCUSABLE_SELECTOR = [
@@ -154,6 +173,7 @@ export function ProductFormDialog({
   onSave,
   onUploadImage,
   onCreateCategory,
+  devices = [],
 }: ProductFormDialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -509,6 +529,71 @@ export function ProductFormDialog({
             />
             <span>{labels.active}</span>
           </label>
+
+          <span className={portalSectionLabel(isLight)}>{labels.availability}</span>
+          <div className="portal-product-availability-modes">
+            <label className="portal-product-active">
+              <input
+                type="radio"
+                name="catalog-product-availability"
+                checked={values.availabilityMode === "all_devices"}
+                disabled={locked}
+                onChange={() =>
+                  onChange({ ...values, availabilityMode: "all_devices" })
+                }
+              />
+              <span>{labels.availabilityAll}</span>
+            </label>
+            <label className="portal-product-active">
+              <input
+                type="radio"
+                name="catalog-product-availability"
+                checked={values.availabilityMode === "selected_devices"}
+                disabled={locked}
+                onChange={() =>
+                  onChange({ ...values, availabilityMode: "selected_devices" })
+                }
+              />
+              <span>{labels.availabilitySelected}</span>
+            </label>
+          </div>
+          {values.availabilityMode === "selected_devices" ? (
+            <div className="portal-product-device-list">
+              {devices.filter((device) => device.lifecycleStatus !== "released" && device.lifecycleStatus !== "rejected").length === 0 ? (
+                <p className="portal-product-hint">{labels.availabilityEmpty}</p>
+              ) : (
+                devices
+                  .filter((device) => device.lifecycleStatus !== "released" && device.lifecycleStatus !== "rejected")
+                  .map((device) => {
+                    const assignable = device.lifecycleStatus === "active";
+                    const checked = values.assignedDeviceIds.includes(device.id);
+                    return (
+                      <label key={device.id} className="portal-product-device-option">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={locked || !assignable}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                              ? [...values.assignedDeviceIds, device.id]
+                              : values.assignedDeviceIds.filter((id) => id !== device.id);
+                            onChange({ ...values, assignedDeviceIds: next });
+                          }}
+                        />
+                        <span>
+                          {device.name}
+                          {device.type ? ` — ${device.type}` : ""}
+                          {device.lifecycleStatus === "blocked"
+                            ? ` (${labels.deviceStatusBlocked})`
+                            : ""}
+                        </span>
+                      </label>
+                    );
+                  })
+              )}
+              <p className="portal-product-hint">{labels.availabilityHint}</p>
+            </div>
+          ) : null}
 
           <button
             type="button"

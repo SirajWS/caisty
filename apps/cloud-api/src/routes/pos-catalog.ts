@@ -29,7 +29,10 @@ export async function registerPosCatalogRoutes(app: FastifyInstance) {
       }
 
       try {
-        const catalog = await getPosCatalogForOrg(auth.context.orgId);
+        const catalog = await getPosCatalogForOrg(
+          auth.context.orgId,
+          auth.context.deviceId,
+        );
         if (!catalog.ok) {
           if (catalog.code === "business_currency_invalid") {
             reply.code(404);

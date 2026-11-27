@@ -2,6 +2,7 @@ import { formatMinorUnits } from "../money/formatMinorUnits";
 import type { CatalogCategory, CatalogProduct } from "./portalProductApi";
 
 export type ProductStatusFilter = "all" | "active" | "inactive";
+export type ProductDeviceFilter = string;
 
 export type ProductsPageKind =
   | "loading"
@@ -21,6 +22,7 @@ export type ProductTableRow = {
   priceLabel: string;
   status: "active" | "inactive";
   imageUrl: string | null;
+  availabilityLabel: string;
 };
 
 export type DeriveProductsPageInput = {
@@ -31,7 +33,13 @@ export type DeriveProductsPageInput = {
   search: string;
   categoryId: string;
   status: ProductStatusFilter;
+  deviceFilter?: ProductDeviceFilter;
   locale: string;
+  availabilityLabels: {
+    all: string;
+    none: string;
+    selectedCount: string;
+  };
 };
 
 export type DeriveProductsPageState = {
@@ -56,6 +64,31 @@ function matchesCategory(product: CatalogProduct, categoryId: string): boolean {
 function matchesStatus(product: CatalogProduct, status: ProductStatusFilter): boolean {
   if (status === "all") return true;
   return product.status === status;
+}
+
+function matchesDevice(product: CatalogProduct, deviceFilter: string): boolean {
+  if (!deviceFilter) return true;
+  const mode =
+    product.availabilityMode === "selected_devices" ? "selected_devices" : "all_devices";
+  if (deviceFilter === "all_devices") return mode === "all_devices";
+  if (mode === "all_devices") return true;
+  return (product.assignedDeviceIds ?? []).includes(deviceFilter);
+}
+
+export function formatProductAvailabilityLabel(
+  product: CatalogProduct,
+  labels: { all: string; none: string; selectedCount: string },
+): string {
+  const mode =
+    product.availabilityMode === "selected_devices" ? "selected_devices" : "all_devices";
+  if (mode !== "selected_devices") return labels.all;
+  const names = (product.assignedDevices ?? [])
+    .map((device) => device.name?.trim())
+    .filter((name): name is string => Boolean(name));
+  const count = Math.max(names.length, product.assignedDeviceIds?.length ?? 0);
+  if (count === 0) return labels.none;
+  if (names.length > 0 && names.length <= 2) return names.join(", ");
+  return labels.selectedCount.replace("{{count}}", String(count));
 }
 
 export function deriveProductsPageState(
@@ -97,7 +130,8 @@ export function deriveProductsPageState(
       (product) =>
         matchesSearch(product, input.search) &&
         matchesCategory(product, input.categoryId) &&
-        matchesStatus(product, input.status),
+        matchesStatus(product, input.status) &&
+        matchesDevice(product, input.deviceFilter ?? ""),
     )
     .map((product) => ({
       id: product.id,
@@ -110,6 +144,7 @@ export function deriveProductsPageState(
       priceLabel: formatMinorUnits(product.priceCents, product.currency, input.locale),
       status: product.status,
       imageUrl: product.imageUrl,
+      availabilityLabel: formatProductAvailabilityLabel(product, input.availabilityLabels),
     }));
 
   if (rows.length === 0) {

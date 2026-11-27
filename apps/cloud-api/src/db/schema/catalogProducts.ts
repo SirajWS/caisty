@@ -11,6 +11,7 @@ import {
 import { sql } from "drizzle-orm";
 
 import { orgs } from "./orgs.js";
+import { devices } from "./devices.js";
 
 export const catalogCategories = pgTable(
   "catalog_categories",
@@ -56,6 +57,9 @@ export const catalogProducts = pgTable(
     currency: varchar("currency", { length: 3 }).notNull(),
     imageUrl: text("image_url"),
     status: varchar("status", { length: 16 }).notNull().default("active"),
+    availabilityMode: varchar("availability_mode", { length: 32 })
+      .notNull()
+      .default("all_devices"),
     taxRateBps: integer("tax_rate_bps"),
     baseUnit: text("base_unit"),
     saleUnitLabel: text("sale_unit_label"),
@@ -80,5 +84,33 @@ export const catalogProducts = pgTable(
   }),
 );
 
+export const catalogProductDevices = pgTable(
+  "catalog_product_devices",
+  {
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => catalogProducts.id, { onDelete: "cascade" }),
+    deviceId: uuid("device_id")
+      .notNull()
+      .references(() => devices.id, { onDelete: "cascade" }),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => orgs.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => ({
+    pk: uniqueIndex("catalog_product_devices_pk").on(t.productId, t.deviceId),
+    uqOrgProductDevice: uniqueIndex("uq_catalog_product_devices_org_product_device").on(
+      t.orgId,
+      t.productId,
+      t.deviceId,
+    ),
+    idxOrgDevice: index("idx_catalog_product_devices_org_device").on(t.orgId, t.deviceId),
+  }),
+);
+
 export type CatalogCategory = typeof catalogCategories.$inferSelect;
 export type CatalogProduct = typeof catalogProducts.$inferSelect;
+export type CatalogProductDevice = typeof catalogProductDevices.$inferSelect;

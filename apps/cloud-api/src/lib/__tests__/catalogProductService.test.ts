@@ -12,6 +12,19 @@ vi.mock("../../db/client.js", () => ({
     select: mocks.mockSelect,
     insert: mocks.mockInsert,
     update: mocks.mockUpdate,
+    delete: vi.fn(),
+    transaction: async (fn: (tx: {
+      select: typeof mocks.mockSelect;
+      insert: typeof mocks.mockInsert;
+      update: typeof mocks.mockUpdate;
+      delete: ReturnType<typeof vi.fn>;
+    }) => unknown) =>
+      fn({
+        select: mocks.mockSelect,
+        insert: mocks.mockInsert,
+        update: mocks.mockUpdate,
+        delete: vi.fn(),
+      }),
   },
 }));
 
@@ -119,6 +132,8 @@ describe("catalogProductService", () => {
     expect(result.data.currency).toBe("EUR");
     expect(result.data.category.name).toBe("Drinks");
     expect(result.data.active).toBe(true);
+    expect(result.data.availabilityMode).toBe("all_devices");
+    expect(result.data.assignedDeviceIds).toEqual([]);
     expect(mocks.mockInsert).toHaveBeenCalled();
   });
 
@@ -301,6 +316,8 @@ describe("catalogProductService", () => {
     expect(result.data.products).toHaveLength(1);
     expect(result.data.products[0]?.priceCents).toBe(3500);
     expect(result.data.products[0]?.active).toBe(false);
+    expect(result.data.products[0]?.assignedToDevice).toBe(true);
+    expect(result.data.products[0]?.availableOnDevice).toBe(false);
     expect(result.data.products[0]).not.toHaveProperty("orgId");
   });
 

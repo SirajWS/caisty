@@ -38,7 +38,9 @@ function mapFailure(reply: FastifyReply, result: CatalogFailure) {
       ? 404
       : result.code === "CATEGORY_NAME_CONFLICT"
         ? 409
-        : result.code === "forbidden_field"
+        : result.code === "forbidden_field" ||
+            result.code === "DEVICE_NOT_FOUND" ||
+            result.code === "DEVICE_NOT_ASSIGNABLE"
           ? 403
           : 422;
   reply.code(status);

@@ -6,6 +6,19 @@ import {
   catalogCategories,
   catalogProducts,
 } from "../db/schema/catalogProducts.js";
+import {
+  AVAILABILITY_ALL_DEVICES,
+  AVAILABILITY_SELECTED_DEVICES,
+  assertAssignableOrgDevices,
+  isProductAssignedToDevice,
+  loadAssignedDevicesForOrg,
+  loadAssignmentsByProduct,
+  normalizeAvailabilityMode,
+  parseAvailabilityInput,
+  replaceProductDeviceAssignments,
+  type CatalogAssignedDevice,
+  type CatalogAvailabilityMode,
+} from "./catalogAvailability.js";
 import { getCurrencyPrecision } from "../../../../packages/business-currency/src/index.ts";
 import {
   isCatalogUuid,
@@ -57,6 +70,9 @@ export type CatalogProductResponse = {
   taxRateBps: number | null;
   baseUnit: string | null;
   saleUnitLabel: string | null;
+  availabilityMode: CatalogAvailabilityMode;
+  assignedDeviceIds: string[];
+  assignedDevices: CatalogAssignedDevice[];
   createdAt: string;
   updatedAt: string;
 };
@@ -75,6 +91,9 @@ export type PosCatalogProduct = {
   taxRateBps: number | null;
   baseUnit: string | null;
   saleUnitLabel: string | null;
+  availabilityMode: CatalogAvailabilityMode;
+  assignedToDevice: boolean;
+  availableOnDevice: boolean;
   updatedAt: string;
 };
 
@@ -113,7 +132,15 @@ function mapCategory(row: typeof catalogCategories.$inferSelect): CatalogCategor
   };
 }
 
-function toPosCatalogProduct(product: CatalogProductResponse): PosCatalogProduct {
+function toPosCatalogProduct(
+  product: CatalogProductResponse,
+  deviceId?: string | null,
+): PosCatalogProduct {
+  const assignedToDevice = isProductAssignedToDevice(
+    product.availabilityMode,
+    product.assignedDeviceIds,
+    deviceId,
+  );
   return {
     id: product.id,
     name: product.name,
@@ -127,6 +154,9 @@ function toPosCatalogProduct(product: CatalogProductResponse): PosCatalogProduct
     taxRateBps: product.taxRateBps ?? null,
     baseUnit: product.baseUnit ?? null,
     saleUnitLabel: product.saleUnitLabel ?? null,
+    availabilityMode: product.availabilityMode,
+    assignedToDevice,
+    availableOnDevice: product.active && assignedToDevice,
     updatedAt: product.updatedAt,
   };
 }
@@ -151,9 +181,39 @@ function mapProduct(
     taxRateBps: product.taxRateBps ?? null,
     baseUnit: product.baseUnit ?? null,
     saleUnitLabel: product.saleUnitLabel ?? null,
+    availabilityMode: normalizeAvailabilityMode(product.availabilityMode),
+    assignedDeviceIds: [],
+    assignedDevices: [],
     createdAt: iso(product.createdAt),
     updatedAt: iso(product.updatedAt),
   };
+}
+
+async function attachAvailability(
+  orgId: string,
+  products: CatalogProductResponse[],
+): Promise<CatalogProductResponse[]> {
+  const selectedIds = products
+    .filter((product) => product.availabilityMode === AVAILABILITY_SELECTED_DEVICES)
+    .map((product) => product.id);
+  if (selectedIds.length === 0) return products;
+
+  const byProduct = await loadAssignmentsByProduct(orgId, selectedIds);
+  const deviceIds = [...new Set([...byProduct.values()].flat())];
+  const deviceRows = await loadAssignedDevicesForOrg(orgId, deviceIds);
+  const byDevice = new Map(deviceRows.map((row) => [row.id, row]));
+
+  return products.map((product) => {
+    if (product.availabilityMode !== AVAILABILITY_SELECTED_DEVICES) return product;
+    const assignedDeviceIds = byProduct.get(product.id) ?? [];
+    return {
+      ...product,
+      assignedDeviceIds,
+      assignedDevices: assignedDeviceIds
+        .map((id) => byDevice.get(id))
+        .filter((row): row is CatalogAssignedDevice => Boolean(row)),
+    };
+  });
 }
 
 async function loadOrgCurrency(orgId: string): Promise<CatalogResult<string>> {
@@ -300,7 +360,10 @@ export async function listCatalogProducts(
 
   return {
     ok: true,
-    data: rows.map((row) => mapProduct(row.product, row.categoryName)),
+    data: await attachAvailability(
+      actor.orgId,
+      rows.map((row) => mapProduct(row.product, row.categoryName)),
+    ),
   };
 }
 
@@ -329,7 +392,10 @@ export async function getCatalogProduct(
     )
     .limit(1);
   if (!row) return failure("PRODUCT_NOT_FOUND", "Product not found.");
-  return { ok: true, data: mapProduct(row.product, row.categoryName) };
+  const [enriched] = await attachAvailability(actor.orgId, [
+    mapProduct(row.product, row.categoryName),
+  ]);
+  return { ok: true, data: enriched };
 }
 
 type ProductWriteInput = {
@@ -344,6 +410,9 @@ type ProductWriteInput = {
   taxRateBps?: unknown;
   baseUnit?: unknown;
   saleUnitLabel?: unknown;
+  availabilityMode?: unknown;
+  assignedDeviceIds?: unknown;
+  deviceIds?: unknown;
 };
 
 export async function createCatalogProduct(
@@ -380,25 +449,49 @@ export async function createCatalogProduct(
   if (!baseUnit.ok) return failure(baseUnit.code, baseUnit.message, "baseUnit");
   const saleUnit = parseOptionalUnitLabel(input.saleUnitLabel, "saleUnitLabel");
   if (!saleUnit.ok) return failure(saleUnit.code, saleUnit.message, "saleUnitLabel");
+  const availability = parseAvailabilityInput(input);
+  if ("ok" in availability && availability.ok === false) {
+    return failure(availability.code, availability.message, availability.field);
+  }
+  const createMode =
+    !availability.omitted && availability.mode === AVAILABILITY_SELECTED_DEVICES
+      ? AVAILABILITY_SELECTED_DEVICES
+      : AVAILABILITY_ALL_DEVICES;
+  const createDeviceIds =
+    createMode === AVAILABILITY_SELECTED_DEVICES && !availability.omitted
+      ? availability.deviceIds
+      : [];
+  if (createMode === AVAILABILITY_SELECTED_DEVICES) {
+    const devices = await assertAssignableOrgDevices(actor.orgId, createDeviceIds);
+    if (!devices.ok) return failure(devices.code, devices.message, devices.field);
+  }
 
-  const [row] = await db
-    .insert(catalogProducts)
-    .values({
-      orgId: actor.orgId,
-      categoryId: category.id,
-      name: name.name,
-      description: description.description,
-      priceCents: price.priceCents,
-      currency: currency.currency,
-      imageUrl: image.imageUrl,
-      status: status.status,
-      taxRateBps: tax.taxRateBps,
-      baseUnit: baseUnit.value,
-      saleUnitLabel: saleUnit.value,
-    })
-    .returning();
+  const row = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(catalogProducts)
+      .values({
+        orgId: actor.orgId,
+        categoryId: category.id,
+        name: name.name,
+        description: description.description,
+        priceCents: price.priceCents,
+        currency: currency.currency,
+        imageUrl: image.imageUrl,
+        status: status.status,
+        availabilityMode: createMode,
+        taxRateBps: tax.taxRateBps,
+        baseUnit: baseUnit.value,
+        saleUnitLabel: saleUnit.value,
+      })
+      .returning();
+    if (createMode === AVAILABILITY_SELECTED_DEVICES) {
+      await replaceProductDeviceAssignments(actor.orgId, created.id, createDeviceIds, tx);
+    }
+    return created;
+  });
 
-  return { ok: true, data: mapProduct(row, category.name) };
+  const [enriched] = await attachAvailability(actor.orgId, [mapProduct(row, category.name)]);
+  return { ok: true, data: enriched };
 }
 
 export async function updateCatalogProduct(
@@ -480,15 +573,41 @@ export async function updateCatalogProduct(
     patch.saleUnitLabel = saleUnit.value;
   }
 
-  const [row] = await db
-    .update(catalogProducts)
-    .set(patch)
-    .where(
-      and(eq(catalogProducts.orgId, actor.orgId), eq(catalogProducts.id, productId)),
-    )
-    .returning();
+  const availability = parseAvailabilityInput(input);
+  if ("ok" in availability && availability.ok === false) {
+    return failure(availability.code, availability.message, availability.field);
+  }
+  if (!availability.omitted) {
+    if (availability.mode === AVAILABILITY_SELECTED_DEVICES) {
+      const devices = await assertAssignableOrgDevices(actor.orgId, availability.deviceIds);
+      if (!devices.ok) return failure(devices.code, devices.message, devices.field);
+    }
+    patch.availabilityMode =
+      availability.mode === AVAILABILITY_SELECTED_DEVICES
+        ? AVAILABILITY_SELECTED_DEVICES
+        : AVAILABILITY_ALL_DEVICES;
+  }
+
+  const row = await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(catalogProducts)
+      .set(patch)
+      .where(
+        and(eq(catalogProducts.orgId, actor.orgId), eq(catalogProducts.id, productId)),
+      )
+      .returning();
+    if (!updated) return null;
+    if (!availability.omitted) {
+      const deviceIds =
+        availability.mode === AVAILABILITY_SELECTED_DEVICES ? availability.deviceIds : [];
+      await replaceProductDeviceAssignments(actor.orgId, updated.id, deviceIds, tx);
+    }
+    return updated;
+  });
   if (!row) return failure("PRODUCT_NOT_FOUND", "Product not found.");
-  return { ok: true, data: mapProduct(row, categoryName) };
+
+  const [enriched] = await attachAvailability(actor.orgId, [mapProduct(row, categoryName)]);
+  return { ok: true, data: enriched };
 }
 
 export async function setCatalogProductStatus(
@@ -505,6 +624,7 @@ export async function setCatalogProductStatus(
  */
 export async function getPosCatalogForOrg(
   orgId: string,
+  deviceId?: string | null,
 ): Promise<CatalogResult<PosCatalogPayload>> {
   const currencyResult = await loadOrgCurrency(orgId);
   if (!currencyResult.ok) return currencyResult;
@@ -528,7 +648,7 @@ export async function getPosCatalogForOrg(
       currency: currencyResult.data,
       currencyPrecision,
       complete: true,
-      products: listed.data.map(toPosCatalogProduct),
+      products: listed.data.map((product) => toPosCatalogProduct(product, deviceId)),
     },
   };
 }

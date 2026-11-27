@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   createCatalogProduct: vi.fn(),
   updateCatalogProduct: vi.fn(),
   getCatalogProduct: vi.fn(),
+  assignCreatedProductToSourceDevice: vi.fn(),
+  stripAvailabilityWriteFields: vi.fn((input: Record<string, unknown>) => input),
 }));
 
 vi.mock("../../db/client.js", () => ({
@@ -21,6 +23,11 @@ vi.mock("../catalogProductService.js", () => ({
   createCatalogProduct: mocks.createCatalogProduct,
   updateCatalogProduct: mocks.updateCatalogProduct,
   getCatalogProduct: mocks.getCatalogProduct,
+}));
+
+vi.mock("../catalogAvailability.js", () => ({
+  assignCreatedProductToSourceDevice: mocks.assignCreatedProductToSourceDevice,
+  stripAvailabilityWriteFields: mocks.stripAvailabilityWriteFields,
 }));
 
 import {
@@ -67,6 +74,10 @@ describe("posCatalogWriteService", () => {
       ok: true,
       data: { id: CAT_A, name: "Drinks" },
     });
+    mocks.assignCreatedProductToSourceDevice.mockResolvedValue({ ok: true });
+    mocks.stripAvailabilityWriteFields.mockImplementation(
+      (input: Record<string, unknown>) => input,
+    );
   });
 
   it("creates a product and remembers the org/device/local source identity", async () => {
@@ -100,6 +111,40 @@ describe("posCatalogWriteService", () => {
       localProductId: "p_tea",
     });
     expect(mocks.createCatalogProduct).toHaveBeenCalledTimes(1);
+    expect(mocks.assignCreatedProductToSourceDevice).toHaveBeenCalledWith(
+      ORG_A,
+      PROD_A,
+      DEVICE_A,
+    );
+  });
+
+  it("strips POS availability fields so ordinary POS edits cannot reset assignments", async () => {
+    selectRows([
+      {
+        orgId: ORG_A,
+        deviceId: DEVICE_A,
+        localProductId: "p_tea",
+        productId: PROD_A,
+      },
+    ]);
+    mocks.getCatalogProduct.mockResolvedValue({ ok: true, data: product });
+    mocks.updateCatalogProduct.mockResolvedValue({ ok: true, data: product });
+    mocks.stripAvailabilityWriteFields.mockImplementation((input: Record<string, unknown>) => {
+      const { availabilityMode: _m, assignedDeviceIds: _a, deviceIds: _d, ...rest } = input;
+      return rest;
+    });
+
+    const result = await upsertPosCatalogProduct(ctxA, {
+      sourceLocalProductId: "p_tea",
+      name: "Isolated Test Tea",
+      availabilityMode: "all_devices",
+      assignedDeviceIds: [],
+      categoryName: "Drinks",
+    });
+    expect(result.ok).toBe(true);
+    const payload = mocks.updateCatalogProduct.mock.calls[0]?.[2] as Record<string, unknown>;
+    expect(payload).not.toHaveProperty("availabilityMode");
+    expect(payload).not.toHaveProperty("assignedDeviceIds");
   });
 
   it("retries a lost create by updating the remembered source instead of duplicating", async () => {
