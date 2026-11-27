@@ -1,5 +1,5 @@
 import React from "react";
-import { FolderTree, Plus, RefreshCw } from "lucide-react";
+import { FolderTree, Plus, RefreshCw, Trash2 } from "lucide-react";
 
 import { CategoryManagerDialog } from "../components/products/CategoryManagerDialog";
 import {
@@ -10,6 +10,8 @@ import {
   type ProductFormValues,
 } from "../components/products/ProductFormDialog";
 import { ProductImage } from "../components/products/ProductImage";
+import { ProductAvailabilitySelector } from "../components/products/ProductAvailabilitySelector";
+import { DeviceConfirmDialog } from "../components/devices/DeviceConfirmDialog";
 import { fetchPortalDeviceManagement, type PortalDeviceManagementDevice } from "../lib/devices/portalDeviceApi";
 import { PortalAuthError } from "../lib/portalApi";
 import { useLanguage } from "../lib/LanguageContext";
@@ -46,6 +48,9 @@ function mapCatalogError(
   if (err instanceof PortalProductApiError && err.code === "CATEGORY_NAME_CONFLICT") {
     return t.errorCategoryConflict;
   }
+  if (err instanceof PortalProductApiError && err.code === "PRODUCT_DELETED") {
+    return t.errorProductDeleted;
+  }
   if (err instanceof Error && err.message) return err.message;
   return t.actionError;
 }
@@ -63,6 +68,10 @@ export default function PortalProductsPage() {
   const [status, setStatus] = React.useState<"all" | "active" | "inactive">("all");
   const [deviceFilter, setDeviceFilter] = React.useState("");
   const [devices, setDevices] = React.useState<PortalDeviceManagementDevice[]>([]);
+  const [devicesReady, setDevicesReady] = React.useState(false);
+  const [devicesError, setDevicesError] = React.useState(false);
+  const [pendingDelete, setPendingDelete] = React.useState<CatalogProduct | null>(null);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const [formOpen, setFormOpen] = React.useState(false);
   const [formValues, setFormValues] = React.useState<ProductFormValues>(emptyProductForm());
   const [editing, setEditing] = React.useState<CatalogProduct | null>(null);
@@ -78,10 +87,16 @@ export default function PortalProductsPage() {
     let cancelled = false;
     void fetchPortalDeviceManagement()
       .then((payload) => {
-        if (!cancelled) setDevices(payload.devices);
+        if (cancelled) return;
+        setDevices(payload.devices);
+        setDevicesError(false);
+        setDevicesReady(true);
       })
       .catch(() => {
-        if (!cancelled) setDevices([]);
+        if (cancelled) return;
+        setDevices([]);
+        setDevicesError(true);
+        setDevicesReady(true);
       });
     return () => {
       cancelled = true;
@@ -160,6 +175,12 @@ export default function PortalProductsPage() {
     }
 
     const originalPriceRaw = editing ? productToFormValues(editing).price : null;
+    const originalAvailability = editing ? productToFormValues(editing) : null;
+    const availabilityChanged =
+      !originalAvailability ||
+      originalAvailability.availabilityMode !== formValues.availabilityMode ||
+      originalAvailability.assignedDeviceIds.slice().sort().join(" ") !==
+        formValues.assignedDeviceIds.slice().sort().join(" ");
     const body: CatalogProductWriteBody = {
       name: formValues.name.trim(),
       description: formValues.description.trim() ? formValues.description.trim() : null,
@@ -169,10 +190,15 @@ export default function PortalProductsPage() {
       baseUnit: formValues.baseUnit.trim() ? formValues.baseUnit.trim() : null,
       saleUnitLabel: formValues.saleUnitLabel.trim() ? formValues.saleUnitLabel.trim() : null,
       status: formValues.active ? "active" : "inactive",
-      availabilityMode: formValues.availabilityMode,
-      assignedDeviceIds:
-        formValues.availabilityMode === "selected_devices" ? formValues.assignedDeviceIds : [],
     };
+    if (editing?.updatedAt) {
+      body.expectedUpdatedAt = editing.updatedAt;
+    }
+    if (availabilityChanged) {
+      body.availabilityMode = formValues.availabilityMode;
+      body.assignedDeviceIds =
+        formValues.availabilityMode === "selected_devices" ? formValues.assignedDeviceIds : [];
+    }
     if (!editing || formValues.price.trim() !== (originalPriceRaw ?? "")) {
       body.priceCents = price.priceCents;
     }
@@ -196,6 +222,25 @@ export default function PortalProductsPage() {
       showToast(mapCatalogError(err, t, translations.errors));
     }
   };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleteError(null);
+    try {
+      const deleted = await mgmt.deleteProduct(pendingDelete.id);
+      if (!deleted) return;
+      setPendingDelete(null);
+      if (editing?.id === pendingDelete.id) {
+        setFormOpen(false);
+        setEditing(null);
+      }
+      showToast(t.toastDeleted);
+    } catch (err) {
+      setDeleteError(mapCatalogError(err, t, translations.errors));
+    }
+  };
+
+  const rowBusy = (id: string) => mgmt.busyProductIds.includes(id);
 
   return (
     <div className={`${portalPageShell()} portal-products-page`}>
@@ -348,7 +393,54 @@ export default function PortalProductsPage() {
                       {row.status === "active" ? t.statusActive : t.statusInactive}
                     </span>
                   </td>
-                  <td data-label={t.colAvailability}>{row.availabilityLabel}</td>
+                  <td data-label={t.colAvailability}>
+                    {(() => {
+                      const product = (mgmt.products ?? []).find((item) => item.id === row.id);
+                      if (!product) return row.availabilityLabel;
+                      return (
+                        <ProductAvailabilitySelector
+                          product={product}
+                          label={row.availabilityLabel}
+                          devices={devices}
+                          devicesError={devicesError}
+                          devicesReady={devicesReady}
+                          busy={rowBusy(product.id)}
+                          disabled={mgmt.saving}
+                          labels={{
+                            all: t.formAvailabilityAll,
+                            selected: t.formAvailabilitySelected,
+                            empty: t.availabilityEmpty,
+                            hint: t.availabilityHint,
+                            devicesUnavailable: t.errorDevicesUnavailable,
+                            cancel: t.cancel,
+                            save: t.save,
+                            saving: t.saving,
+                            deviceStatusBlocked: t.deviceStatusBlocked,
+                          }}
+                          onSave={async (body) => {
+                            const saved = await mgmt.saveAvailability(product.id, {
+                              ...body,
+                              expectedUpdatedAt: product.updatedAt,
+                            });
+                            if (!saved) return saved;
+                            if (editing?.id === saved.id) {
+                              setEditing(saved);
+                              setFormValues((prev) => ({
+                                ...prev,
+                                availabilityMode:
+                                  saved.availabilityMode === "selected_devices"
+                                    ? "selected_devices"
+                                    : "all_devices",
+                                assignedDeviceIds: saved.assignedDeviceIds ?? [],
+                              }));
+                            }
+                            showToast(t.toastAvailabilityUpdated);
+                            return saved;
+                          }}
+                        />
+                      );
+                    })()}
+                  </td>
                   <td className="portal-table-actions" data-label={t.colActions}>
                     <button
                       type="button"
@@ -363,13 +455,27 @@ export default function PortalProductsPage() {
                     <button
                       type="button"
                       className="portal-channel-btn-secondary"
-                      disabled={mgmt.saving}
+                      disabled={rowBusy(row.id) || mgmt.saving}
                       onClick={() => {
                         const product = (mgmt.products ?? []).find((item) => item.id === row.id);
                         if (product) void toggleActive(product);
                       }}
                     >
                       {row.status === "active" ? t.deactivate : t.activate}
+                    </button>
+                    <button
+                      type="button"
+                      className="portal-channel-btn-secondary portal-product-delete-btn"
+                      aria-label={t.delete}
+                      disabled={rowBusy(row.id) || mgmt.saving}
+                      onClick={() => {
+                        const product = (mgmt.products ?? []).find((item) => item.id === row.id);
+                        if (!product) return;
+                        setDeleteError(null);
+                        setPendingDelete(product);
+                      }}
+                    >
+                      <Trash2 size={16} />
                     </button>
                   </td>
                 </tr>
@@ -497,6 +603,29 @@ export default function PortalProductsPage() {
             setCategoryError(mapCatalogError(err, t, translations.errors));
           }
         }}
+      />
+
+      <DeviceConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={t.deleteTitle}
+        description={t.deleteDescription.replace("{{name}}", pendingDelete?.name ?? "")}
+        notice={t.deleteNotice}
+        cancelLabel={t.cancel}
+        confirmLabel={t.deleteConfirm}
+        variant="destructive"
+        busy={Boolean(pendingDelete && rowBusy(pendingDelete.id))}
+        error={deleteError}
+        media={
+          pendingDelete ? (
+            <ProductImage src={pendingDelete.imageUrl} alt={pendingDelete.name} />
+          ) : null
+        }
+        onCancel={() => {
+          if (pendingDelete && rowBusy(pendingDelete.id)) return;
+          setPendingDelete(null);
+          setDeleteError(null);
+        }}
+        onConfirm={() => void confirmDelete()}
       />
     </div>
   );

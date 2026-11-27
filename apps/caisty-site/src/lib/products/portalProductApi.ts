@@ -60,13 +60,14 @@ export type CatalogProduct = {
   assignedDevices?: CatalogAssignedDevice[];
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
 };
 
 export type CatalogProductWriteBody = {
-  name: string;
+  name?: string;
   description?: string | null;
   priceCents?: number;
-  categoryId: string;
+  categoryId?: string;
   imageUrl?: string | null;
   taxRateBps?: number | null;
   baseUnit?: string | null;
@@ -75,6 +76,7 @@ export type CatalogProductWriteBody = {
   active?: boolean;
   availabilityMode?: CatalogAvailabilityMode;
   assignedDeviceIds?: string[];
+  expectedUpdatedAt?: string;
 };
 
 export type CatalogUploadedImage = {
@@ -94,6 +96,7 @@ type CatalogEnvelope = {
   categories?: CatalogCategory[];
   category?: CatalogCategory;
   image?: CatalogUploadedImage;
+  deleted?: boolean;
 };
 
 export function parseCatalogListPayload(
@@ -257,6 +260,22 @@ export async function activatePortalCatalogProduct(id: string): Promise<CatalogP
   );
   if (!data.product) throw new PortalProductApiError("Activate failed.");
   return data.product;
+}
+
+export async function deletePortalCatalogProduct(
+  id: string,
+): Promise<{ id: string; deleted: true; deletedAt: string }> {
+  const data = await portalCatalogFetch(`/portal/products/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!data.ok || data.deleted !== true || !data.product?.id) {
+    throw new PortalProductApiError("Delete failed.");
+  }
+  return {
+    id: data.product.id,
+    deleted: true,
+    deletedAt: String(data.product.deletedAt ?? ""),
+  };
 }
 
 export async function deactivatePortalCatalogProduct(id: string): Promise<CatalogProduct> {

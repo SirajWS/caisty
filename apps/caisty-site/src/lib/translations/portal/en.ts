@@ -1262,6 +1262,19 @@ export const portalEn = {
     edit: "Edit",
     activate: "Activate",
     deactivate: "Deactivate",
+    delete: "Delete",
+    deleteTitle: "Delete this product?",
+    deleteDescription:
+      "“{{name}}” will be removed from the Business Portal product list and from every cash register.",
+    deleteNotice:
+      "Historical sales and receipts remain unchanged. Stored product images are not deleted.",
+    deleteConfirm: "Delete",
+    deleting: "Deleting…",
+    toastDeleted: "Product deleted.",
+    toastAvailabilityUpdated: "Availability updated.",
+    errorProductDeleted: "This product has already been deleted.",
+    errorDevicesUnavailable:
+      "Cash registers could not be loaded. Try again before changing availability.",
     cancel: "Cancel",
     save: "Save",
     saving: "Saving…",

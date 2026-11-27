@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   createCatalogProduct: vi.fn(),
   updateCatalogProduct: vi.fn(),
   setCatalogProductStatus: vi.fn(),
+  deleteCatalogProduct: vi.fn(),
   verifyPortalToken: vi.fn(),
 }));
 
@@ -28,6 +29,7 @@ vi.mock("../../lib/catalogProductService.js", () => ({
   createCatalogProduct: mocks.createCatalogProduct,
   updateCatalogProduct: mocks.updateCatalogProduct,
   setCatalogProductStatus: mocks.setCatalogProductStatus,
+  deleteCatalogProduct: mocks.deleteCatalogProduct,
 }));
 
 vi.mock("../../lib/portalJwt.js", () => ({
@@ -198,6 +200,86 @@ describe("portal product routes", () => {
       PROD_A,
       "active",
     );
+  });
+
+  it("rejects unauthenticated deletion", async () => {
+    const res = await app.inject({
+      method: "DELETE",
+      url: `/portal/products/${PROD_A}`,
+    });
+    expect(res.statusCode).toBe(401);
+    expect(mocks.deleteCatalogProduct).not.toHaveBeenCalled();
+  });
+
+  it("deletes a product for the authenticated organization", async () => {
+    mocks.deleteCatalogProduct.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        id: PROD_A,
+        deleted: true,
+        deletedAt: "2026-11-27T08:00:00.000Z",
+      },
+    });
+    const res = await app.inject({
+      method: "DELETE",
+      url: `/portal/products/${PROD_A}`,
+      headers: authHeader(),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      ok: true,
+      deleted: true,
+      product: { id: PROD_A, deleted: true },
+    });
+    expect(mocks.deleteCatalogProduct).toHaveBeenCalledWith(
+      { customerId: CUSTOMER_A, orgId: ORG_A },
+      PROD_A,
+    );
+  });
+
+  it("patches availability without requiring a full product snapshot", async () => {
+    mocks.updateCatalogProduct.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        ...sampleProduct,
+        availabilityMode: "selected_devices",
+        assignedDeviceIds: ["33333333-3333-3333-3333-333333333333"],
+      },
+    });
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/portal/products/${PROD_A}`,
+      headers: { ...authHeader(), "content-type": "application/json" },
+      payload: {
+        availabilityMode: "selected_devices",
+        assignedDeviceIds: ["33333333-3333-3333-3333-333333333333"],
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(mocks.updateCatalogProduct).toHaveBeenCalledWith(
+      { customerId: CUSTOMER_A, orgId: ORG_A },
+      PROD_A,
+      {
+        availabilityMode: "selected_devices",
+        assignedDeviceIds: ["33333333-3333-3333-3333-333333333333"],
+      },
+    );
+  });
+
+  it("returns 409 when a deleted product cannot be edited", async () => {
+    mocks.updateCatalogProduct.mockResolvedValueOnce({
+      ok: false,
+      code: "PRODUCT_DELETED",
+      message: "Product has been deleted.",
+    });
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/portal/products/${PROD_A}`,
+      headers: { ...authHeader(), "content-type": "application/json" },
+      payload: { name: "Espresso" },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().code).toBe("PRODUCT_DELETED");
   });
 
   it("creates a category", async () => {

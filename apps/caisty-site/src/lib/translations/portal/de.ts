@@ -1267,6 +1267,19 @@ export const portalDe: PortalTranslations = {
     edit: "Bearbeiten",
     activate: "Aktivieren",
     deactivate: "Deaktivieren",
+    delete: "Löschen",
+    deleteTitle: "Dieses Produkt löschen?",
+    deleteDescription:
+      "„{{name}}“ wird aus der Produktliste im Business Portal und von jeder Kasse entfernt.",
+    deleteNotice:
+      "Historische Verkäufe und Belege bleiben unverändert. Gespeicherte Produktbilder werden nicht gelöscht.",
+    deleteConfirm: "Löschen",
+    deleting: "Wird gelöscht…",
+    toastDeleted: "Produkt gelöscht.",
+    toastAvailabilityUpdated: "Verfügbarkeit aktualisiert.",
+    errorProductDeleted: "Dieses Produkt wurde bereits gelöscht.",
+    errorDevicesUnavailable:
+      "Kassen konnten nicht geladen werden. Versuchen Sie es erneut, bevor Sie die Verfügbarkeit ändern.",
     cancel: "Abbrechen",
     save: "Speichern",
     saving: "Speichern…",

@@ -1256,6 +1256,19 @@ export const portalAr: PortalTranslations = {
     edit: "تعديل",
     activate: "تفعيل",
     deactivate: "إيقاف",
+    delete: "حذف",
+    deleteTitle: "حذف هذا المنتج؟",
+    deleteDescription:
+      "ستتم إزالة «{{name}}» من قائمة منتجات بوابة الأعمال ومن كل صناديق النقد.",
+    deleteNotice:
+      "تبقى المبيعات والإيصالات التاريخية دون تغيير. لا تُحذف صور المنتج المخزّنة.",
+    deleteConfirm: "حذف",
+    deleting: "جارٍ الحذف…",
+    toastDeleted: "تم حذف المنتج.",
+    toastAvailabilityUpdated: "تم تحديث التوفر.",
+    errorProductDeleted: "تم حذف هذا المنتج بالفعل.",
+    errorDevicesUnavailable:
+      "تعذر تحميل صناديق النقد. حاول مرة أخرى قبل تغيير التوفر.",
     cancel: "إلغاء",
     save: "حفظ",
     saving: "جارٍ الحفظ…",

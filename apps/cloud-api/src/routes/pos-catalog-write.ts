@@ -79,7 +79,9 @@ function mapWriteFailure(reply: { code: (n: number) => unknown }, result: { code
   const status =
     result.code === "PRODUCT_NOT_FOUND" || result.code === "CATEGORY_NOT_FOUND"
       ? 404
-      : result.code === "STALE_UPDATE" || result.code === "SOURCE_CONFLICT"
+      : result.code === "STALE_UPDATE" ||
+          result.code === "SOURCE_CONFLICT" ||
+          result.code === "PRODUCT_DELETED"
         ? 409
         : result.code === "forbidden_field"
           ? 403

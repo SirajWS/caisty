@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 
 import { db } from "../db/client.js";
 import { businessProfiles } from "../db/schema/businessProfiles.js";
@@ -75,6 +75,7 @@ export type CatalogProductResponse = {
   assignedDevices: CatalogAssignedDevice[];
   createdAt: string;
   updatedAt: string;
+  deletedAt: string | null;
 };
 
 /** POS-facing product: stable UUID, no client-controlled org field. */
@@ -94,6 +95,8 @@ export type PosCatalogProduct = {
   availabilityMode: CatalogAvailabilityMode;
   assignedToDevice: boolean;
   availableOnDevice: boolean;
+  deleted: boolean;
+  deletedAt: string | null;
   updatedAt: string;
 };
 
@@ -136,11 +139,14 @@ function toPosCatalogProduct(
   product: CatalogProductResponse,
   deviceId?: string | null,
 ): PosCatalogProduct {
-  const assignedToDevice = isProductAssignedToDevice(
-    product.availabilityMode,
-    product.assignedDeviceIds,
-    deviceId,
-  );
+  const deleted = Boolean(product.deletedAt);
+  const assignedToDevice = deleted
+    ? false
+    : isProductAssignedToDevice(
+        product.availabilityMode,
+        product.assignedDeviceIds,
+        deviceId,
+      );
   return {
     id: product.id,
     name: product.name,
@@ -150,13 +156,15 @@ function toPosCatalogProduct(
     category: product.category,
     imageUrl: product.imageUrl ?? null,
     status: product.status,
-    active: product.active,
+    active: deleted ? false : product.active,
     taxRateBps: product.taxRateBps ?? null,
     baseUnit: product.baseUnit ?? null,
     saleUnitLabel: product.saleUnitLabel ?? null,
     availabilityMode: product.availabilityMode,
     assignedToDevice,
-    availableOnDevice: product.active && assignedToDevice,
+    availableOnDevice: !deleted && product.active && assignedToDevice,
+    deleted,
+    deletedAt: product.deletedAt,
     updatedAt: product.updatedAt,
   };
 }
@@ -186,6 +194,7 @@ function mapProduct(
     assignedDevices: [],
     createdAt: iso(product.createdAt),
     updatedAt: iso(product.updatedAt),
+    deletedAt: product.deletedAt ? iso(product.deletedAt) : null,
   };
 }
 
@@ -333,7 +342,7 @@ export async function updateCatalogCategory(
 
 export async function listCatalogProducts(
   actor: CatalogActor,
-  filter: { status?: unknown } = {},
+  filter: { status?: unknown; includeDeleted?: boolean } = {},
 ): Promise<CatalogResult<CatalogProductResponse[]>> {
   let statusFilter: CatalogProductStatus | null = null;
   if (filter.status !== undefined && filter.status !== null && filter.status !== "") {
@@ -343,6 +352,7 @@ export async function listCatalogProducts(
   }
 
   const conditions = [eq(catalogProducts.orgId, actor.orgId)];
+  if (!filter.includeDeleted) conditions.push(isNull(catalogProducts.deletedAt));
   if (statusFilter) conditions.push(eq(catalogProducts.status, statusFilter));
 
   const rows = await db
@@ -392,6 +402,9 @@ export async function getCatalogProduct(
     )
     .limit(1);
   if (!row) return failure("PRODUCT_NOT_FOUND", "Product not found.");
+  if (row.product.deletedAt) {
+    return failure("PRODUCT_DELETED", "Product has been deleted.");
+  }
   const [enriched] = await attachAvailability(actor.orgId, [
     mapProduct(row.product, row.categoryName),
   ]);
@@ -413,6 +426,7 @@ type ProductWriteInput = {
   availabilityMode?: unknown;
   assignedDeviceIds?: unknown;
   deviceIds?: unknown;
+  expectedUpdatedAt?: unknown;
 };
 
 export async function createCatalogProduct(
@@ -505,6 +519,17 @@ export async function updateCatalogProduct(
 
   const current = await getCatalogProduct(actor, productId);
   if (!current.ok) return current;
+  if (
+    input.expectedUpdatedAt != null &&
+    String(input.expectedUpdatedAt).trim() !== "" &&
+    String(input.expectedUpdatedAt) !== current.data.updatedAt
+  ) {
+    return failure(
+      "STALE_UPDATE",
+      "This product was updated elsewhere. Refresh and retry.",
+      "expectedUpdatedAt",
+    );
+  }
 
   const patch: Partial<typeof catalogProducts.$inferInsert> = {
     updatedAt: new Date(),
@@ -588,12 +613,18 @@ export async function updateCatalogProduct(
         : AVAILABILITY_ALL_DEVICES;
   }
 
+  const currentUpdatedAt = new Date(current.data.updatedAt);
   const row = await db.transaction(async (tx) => {
     const [updated] = await tx
       .update(catalogProducts)
       .set(patch)
       .where(
-        and(eq(catalogProducts.orgId, actor.orgId), eq(catalogProducts.id, productId)),
+        and(
+          eq(catalogProducts.orgId, actor.orgId),
+          eq(catalogProducts.id, productId),
+          isNull(catalogProducts.deletedAt),
+          eq(catalogProducts.updatedAt, currentUpdatedAt),
+        ),
       )
       .returning();
     if (!updated) return null;
@@ -604,7 +635,15 @@ export async function updateCatalogProduct(
     }
     return updated;
   });
-  if (!row) return failure("PRODUCT_NOT_FOUND", "Product not found.");
+  if (!row) {
+    const again = await getCatalogProduct(actor, productId);
+    if (!again.ok) return again;
+    return failure(
+      "STALE_UPDATE",
+      "This product was updated elsewhere. Refresh and retry.",
+      "expectedUpdatedAt",
+    );
+  }
 
   const [enriched] = await attachAvailability(actor.orgId, [mapProduct(row, categoryName)]);
   return { ok: true, data: enriched };
@@ -618,6 +657,74 @@ export async function setCatalogProductStatus(
   return updateCatalogProduct(actor, productId, { status });
 }
 
+export type CatalogDeletedProduct = {
+  id: string;
+  deleted: true;
+  deletedAt: string;
+};
+
+export async function deleteCatalogProduct(
+  actor: CatalogActor,
+  productId: string,
+): Promise<CatalogResult<CatalogDeletedProduct>> {
+  if (!isCatalogUuid(productId)) {
+    return failure("PRODUCT_NOT_FOUND", "Product not found.");
+  }
+
+  const [row] = await db
+    .select({
+      id: catalogProducts.id,
+      deletedAt: catalogProducts.deletedAt,
+    })
+    .from(catalogProducts)
+    .where(
+      and(eq(catalogProducts.orgId, actor.orgId), eq(catalogProducts.id, productId)),
+    )
+    .limit(1);
+  if (!row) return failure("PRODUCT_NOT_FOUND", "Product not found.");
+  if (row.deletedAt) {
+    return { ok: true, data: { id: row.id, deleted: true, deletedAt: iso(row.deletedAt) } };
+  }
+
+  const now = new Date();
+  const [updated] = await db
+    .update(catalogProducts)
+    .set({ deletedAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(catalogProducts.orgId, actor.orgId),
+        eq(catalogProducts.id, productId),
+        isNull(catalogProducts.deletedAt),
+      ),
+    )
+    .returning({ id: catalogProducts.id, deletedAt: catalogProducts.deletedAt });
+
+  if (!updated?.deletedAt) {
+    const [again] = await db
+      .select({
+        id: catalogProducts.id,
+        deletedAt: catalogProducts.deletedAt,
+      })
+      .from(catalogProducts)
+      .where(
+        and(eq(catalogProducts.orgId, actor.orgId), eq(catalogProducts.id, productId)),
+      )
+      .limit(1);
+    if (again?.deletedAt) {
+      return {
+        ok: true,
+        data: { id: again.id, deleted: true, deletedAt: iso(again.deletedAt) },
+      };
+    }
+    return failure("PRODUCT_NOT_FOUND", "Product not found.");
+  }
+
+  return {
+    ok: true,
+    data: { id: updated.id, deleted: true, deletedAt: iso(updated.deletedAt) },
+  };
+}
+
 /**
  * Authoritative Cloud catalog for an authenticated POS device organization.
  * Includes active and inactive products so deactivation can be synchronized.
@@ -629,7 +736,7 @@ export async function getPosCatalogForOrg(
   const currencyResult = await loadOrgCurrency(orgId);
   if (!currencyResult.ok) return currencyResult;
 
-  const listed = await listCatalogProducts({ customerId: "", orgId }, {});
+  const listed = await listCatalogProducts({ customerId: "", orgId }, { includeDeleted: true });
   if (!listed.ok) return listed;
 
   const currencyPrecision = getCurrencyPrecision(currencyResult.data);

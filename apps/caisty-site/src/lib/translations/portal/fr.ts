@@ -1267,6 +1267,19 @@ export const portalFr: PortalTranslations = {
     edit: "Modifier",
     activate: "Activer",
     deactivate: "Désactiver",
+    delete: "Supprimer",
+    deleteTitle: "Supprimer ce produit ?",
+    deleteDescription:
+      "« {{name}} » sera retiré de la liste des produits du portail et de toutes les caisses.",
+    deleteNotice:
+      "Les ventes et reçus historiques restent inchangés. Les images stockées ne sont pas supprimées.",
+    deleteConfirm: "Supprimer",
+    deleting: "Suppression…",
+    toastDeleted: "Produit supprimé.",
+    toastAvailabilityUpdated: "Disponibilité mise à jour.",
+    errorProductDeleted: "Ce produit a déjà été supprimé.",
+    errorDevicesUnavailable:
+      "Les caisses n’ont pas pu être chargées. Réessayez avant de modifier la disponibilité.",
     cancel: "Annuler",
     save: "Enregistrer",
     saving: "Enregistrement…",

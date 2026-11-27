@@ -6,8 +6,10 @@ import {
   createPortalCatalogCategory,
   createPortalCatalogProduct,
   deactivatePortalCatalogProduct,
+  deletePortalCatalogProduct,
   fetchPortalCatalogCategories,
   fetchPortalCatalogProducts,
+  PortalProductApiError,
   updatePortalCatalogCategory,
   updatePortalCatalogProduct,
   type CatalogCategory,
@@ -22,7 +24,9 @@ export function usePortalProducts() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [busyProductIds, setBusyProductIds] = useState<string[]>([]);
   const savingRef = useRef(false);
+  const productBusyRef = useRef(new Set<string>());
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -62,7 +66,11 @@ export function usePortalProducts() {
 
   const saveProduct = useCallback(
     async (body: CatalogProductWriteBody, existingId?: string) => {
-      if (!beginSave()) return null;
+      if (existingId && !beginProductBusy(existingId)) return null;
+      if (!beginSave()) {
+        if (existingId) endProductBusy(existingId);
+        return null;
+      }
       try {
         const saved = existingId
           ? await updatePortalCatalogProduct(existingId, body)
@@ -73,15 +81,41 @@ export function usePortalProducts() {
           return [...next, saved].sort((a, b) => a.name.localeCompare(b.name));
         });
         return saved;
+      } catch (err) {
+        if (
+          existingId &&
+          err instanceof PortalProductApiError &&
+          err.code === "PRODUCT_DELETED"
+        ) {
+          removeDeletedProduct(existingId);
+        }
+        throw err;
       } finally {
         endSave();
+        if (existingId) endProductBusy(existingId);
       }
     },
     [],
   );
 
+  const beginProductBusy = (id: string) => {
+    if (productBusyRef.current.has(id)) return false;
+    productBusyRef.current.add(id);
+    setBusyProductIds([...productBusyRef.current]);
+    return true;
+  };
+
+  const endProductBusy = (id: string) => {
+    productBusyRef.current.delete(id);
+    setBusyProductIds([...productBusyRef.current]);
+  };
+
+  const removeDeletedProduct = (id: string) => {
+    setProducts((prev) => (prev ?? []).filter((row) => row.id !== id));
+  };
+
   const setProductActive = useCallback(async (id: string, active: boolean) => {
-    if (!beginSave()) return null;
+    if (!beginProductBusy(id)) return null;
     try {
       const saved = active
         ? await activatePortalCatalogProduct(id)
@@ -90,8 +124,48 @@ export function usePortalProducts() {
         (prev ?? []).map((row) => (row.id === saved.id ? saved : row)),
       );
       return saved;
+    } catch (err) {
+      if (err instanceof PortalProductApiError && err.code === "PRODUCT_DELETED") {
+        removeDeletedProduct(id);
+      }
+      throw err;
     } finally {
-      endSave();
+      endProductBusy(id);
+    }
+  }, []);
+
+  const saveAvailability = useCallback(
+    async (
+      id: string,
+      body: Pick<CatalogProductWriteBody, "availabilityMode" | "assignedDeviceIds" | "expectedUpdatedAt">,
+    ) => {
+      if (!beginProductBusy(id)) return null;
+      try {
+        const saved = await updatePortalCatalogProduct(id, body);
+        setProducts((prev) =>
+          (prev ?? []).map((row) => (row.id === saved.id ? saved : row)),
+        );
+        return saved;
+      } catch (err) {
+        if (err instanceof PortalProductApiError && err.code === "PRODUCT_DELETED") {
+          removeDeletedProduct(id);
+        }
+        throw err;
+      } finally {
+        endProductBusy(id);
+      }
+    },
+    [],
+  );
+
+  const deleteProduct = useCallback(async (id: string) => {
+    if (!beginProductBusy(id)) return null;
+    try {
+      const deleted = await deletePortalCatalogProduct(id);
+      removeDeletedProduct(deleted.id);
+      return deleted;
+    } finally {
+      endProductBusy(id);
     }
   }, []);
 
@@ -127,9 +201,12 @@ export function usePortalProducts() {
     loading,
     error,
     saving,
+    busyProductIds,
     reload,
     saveProduct,
     setProductActive,
+    saveAvailability,
+    deleteProduct,
     saveCategory,
   };
 }

@@ -5237,6 +5237,11 @@ body:has(.portal-root--dark) .receipt-detail-panel {
   background: rgba(234, 88, 12, 0.1);
 }
 
+.devices-confirm-dialog-media {
+  display: flex;
+  justify-content: center;
+}
+
 .devices-lifecycle-grid {
   margin-top: 12px;
 }
@@ -10430,6 +10435,64 @@ body:has(.portal-root--dark) .receipt-detail-panel {
   display: grid;
   gap: 0.35rem;
   margin: 0.15rem 0 0.35rem;
+}
+
+.portal-product-availability-selector {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.portal-product-availability-trigger {
+  appearance: none;
+  border: 1px solid var(--portal-border, #cbd5e1);
+  background: transparent;
+  color: inherit;
+  border-radius: 0.5rem;
+  padding: 0.28rem 0.55rem;
+  font: inherit;
+  cursor: pointer;
+  max-width: 100%;
+  text-align: start;
+}
+
+.portal-product-availability-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.portal-product-availability-panel {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(100% + 0.35rem);
+  z-index: 24;
+  min-width: min(18rem, 80vw);
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--portal-border, #e2e8f0);
+  background: var(--portal-surface, #fff);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.portal-product-availability-panel-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.portal-product-availability-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+}
+
+.portal-product-delete-btn {
+  color: #dc2626;
+  padding-inline: 0.55rem;
 }
 
 .portal-product-device-option {

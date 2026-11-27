@@ -69,6 +69,7 @@ export const catalogProducts = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => ({
     idxOrgUpdated: index("idx_catalog_products_org_updated").on(
@@ -81,6 +82,7 @@ export const catalogProducts = pgTable(
       t.orgId,
       t.categoryId,
     ),
+    idxOrgDeleted: index("idx_catalog_products_org_deleted").on(t.orgId, t.deletedAt),
   }),
 );
 

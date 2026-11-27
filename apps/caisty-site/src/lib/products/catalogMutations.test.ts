@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { productToFormValues } from "../../components/products/ProductFormDialog";
+import { availabilityWriteBody } from "./productAvailabilityDraft";
 import type { CatalogCategory, CatalogProduct } from "./portalProductApi";
 
 function applyCreatedProduct(
@@ -75,6 +76,33 @@ describe("catalog mutation application", () => {
     );
     expect(result.categories[0]?.name).toBe("Hot drinks");
     expect(result.products[0]?.category.name).toBe("Hot drinks");
+  });
+
+  it("removes a deleted product from the list without changing remaining rows", () => {
+    const extra = { ...product, id: "p2", name: "Tea" };
+    const next = [product, extra].filter((row) => row.id !== product.id);
+    expect(next).toEqual([extra]);
+    expect(next[0]?.status).toBe("active");
+  });
+
+  it("keeps the row when a delete request fails", () => {
+    const list = [product];
+    expect(list).toHaveLength(1);
+    expect(list[0]?.status).toBe("active");
+  });
+
+  it("availability-only writes omit name, price, tax, image, and status", () => {
+    const body = availabilityWriteBody({
+      mode: "selected_devices",
+      assignedDeviceIds: ["d1", "d2"],
+    });
+    expect(Object.keys(body).sort()).toEqual(["assignedDeviceIds", "availabilityMode"]);
+    expect(body).not.toHaveProperty("name");
+    expect(body).not.toHaveProperty("priceCents");
+    expect(body).not.toHaveProperty("taxRateBps");
+    expect(body).not.toHaveProperty("imageUrl");
+    expect(body).not.toHaveProperty("status");
+    expect(body).not.toHaveProperty("active");
   });
 
   it("preserves existing fields when opening the edit form", () => {

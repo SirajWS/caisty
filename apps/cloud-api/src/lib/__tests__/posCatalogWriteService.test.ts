@@ -194,6 +194,48 @@ describe("posCatalogWriteService", () => {
     expect(mocks.updateCatalogProduct).not.toHaveBeenCalled();
   });
 
+  it("does not restore a deleted product through a stale mapped update", async () => {
+    mocks.getCatalogProduct.mockResolvedValue({
+      ok: false,
+      code: "PRODUCT_DELETED",
+      message: "Product has been deleted.",
+    });
+    const result = await updateMappedPosCatalogProduct(ctxA, PROD_A, {
+      expectedUpdatedAt: "2026-11-27T00:00:00.000Z",
+      priceCents: 2500,
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("PRODUCT_DELETED");
+    expect(mocks.updateCatalogProduct).not.toHaveBeenCalled();
+  });
+
+  it("does not recreate a deleted product from a stale source identity", async () => {
+    selectRows([
+      {
+        orgId: ORG_A,
+        deviceId: DEVICE_A,
+        localProductId: "p_tea",
+        productId: PROD_A,
+      },
+    ]);
+    mocks.getCatalogProduct.mockResolvedValue({
+      ok: false,
+      code: "PRODUCT_DELETED",
+      message: "Product has been deleted.",
+    });
+    const result = await upsertPosCatalogProduct(ctxA, {
+      sourceLocalProductId: "p_tea",
+      name: "Isolated Test Tea",
+      categoryName: "Drinks",
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("PRODUCT_DELETED");
+    expect(mocks.createCatalogProduct).not.toHaveBeenCalled();
+    expect(mocks.updateCatalogProduct).not.toHaveBeenCalled();
+  });
+
   it("does not link a product from another organization", async () => {
     mocks.getCatalogProduct.mockResolvedValue({
       ok: false,

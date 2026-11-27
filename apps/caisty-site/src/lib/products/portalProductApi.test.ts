@@ -85,6 +85,18 @@ describe("portal products navigation i18n", () => {
     expect(portalEn.products.formImageHint).not.toMatch(/not available/i);
   });
 
+  it("exposes product deletion and quick availability copy in all portal languages", () => {
+    expect(portalEn.products.deleteConfirm).toBe("Delete");
+    expect(portalDe.products.deleteTitle).toMatch(/löschen/i);
+    expect(portalFr.products.deleteNotice).toMatch(/reçus/i);
+    expect(portalAr.products.delete).toBe("حذف");
+    expect(portalEn.products.deleteDescription).toMatch(/every cash register/i);
+    expect(portalEn.products.deleteNotice).toMatch(/receipts remain unchanged/i);
+    expect(portalDe.products.errorDevicesUnavailable).toMatch(/Kassen/);
+    expect(portalFr.products.toastAvailabilityUpdated).toMatch(/Disponibilité/);
+    expect(portalAr.products.errorProductDeleted).toMatch(/حذف/);
+  });
+
   it("exposes product availability copy in all portal languages", () => {
     expect(portalEn.products.formAvailabilityAll).toMatch(/All cash registers/i);
     expect(portalDe.products.formAvailabilitySelected).toMatch(/Ausgewählte Kassen/);

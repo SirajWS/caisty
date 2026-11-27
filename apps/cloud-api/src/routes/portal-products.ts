@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   createCatalogCategory,
   createCatalogProduct,
+  deleteCatalogProduct,
   getCatalogProduct,
   listCatalogCategories,
   listCatalogProducts,
@@ -36,7 +37,9 @@ function mapFailure(reply: FastifyReply, result: CatalogFailure) {
   const status =
     result.code === "PRODUCT_NOT_FOUND" || result.code === "CATEGORY_NOT_FOUND"
       ? 404
-      : result.code === "CATEGORY_NAME_CONFLICT"
+      : result.code === "CATEGORY_NAME_CONFLICT" ||
+          result.code === "PRODUCT_DELETED" ||
+          result.code === "STALE_UPDATE"
         ? 409
         : result.code === "forbidden_field" ||
             result.code === "DEVICE_NOT_FOUND" ||
@@ -284,6 +287,31 @@ export async function registerPortalProductRoutes(app: FastifyInstance) {
         request.log.error({ err }, "POST /portal/products/:id/deactivate failed");
         reply.code(500);
         return { ok: false, message: "Failed to deactivate product." };
+      }
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    "/portal/products/:id",
+    async (request, reply) => {
+      let payload: PortalJwtPayload;
+      try {
+        payload = getPortalAuth(request);
+      } catch {
+        reply.code(401);
+        return { ok: false, message: "Invalid or missing portal token" };
+      }
+      try {
+        const result = await deleteCatalogProduct(
+          portalActor(payload),
+          request.params.id,
+        );
+        if (!result.ok) return mapFailure(reply, result);
+        return { ok: true, deleted: true, product: result.data };
+      } catch (err) {
+        request.log.error({ err }, "DELETE /portal/products/:id failed");
+        reply.code(500);
+        return { ok: false, message: "Failed to delete product." };
       }
     },
   );

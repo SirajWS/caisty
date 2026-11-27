@@ -34,6 +34,7 @@ import {
   getCatalogProduct,
   getPosCatalogForOrg,
   listCatalogProducts,
+  deleteCatalogProduct,
   setCatalogProductStatus,
   updateCatalogProduct,
 } from "../catalogProductService.js";
@@ -282,6 +283,116 @@ describe("catalogProductService", () => {
     expect(result.data.active).toBe(false);
   });
 
+  it("rejects a stale expectedUpdatedAt without changing the product", async () => {
+    mocks.mockSelect.mockReturnValueOnce({
+      from: vi.fn().mockReturnThis(),
+      innerJoin: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([
+        { product: productRow, categoryName: "Drinks" },
+      ]),
+    });
+    const result = await updateCatalogProduct(actorA, PROD_A, {
+      expectedUpdatedAt: "2000-01-01T00:00:00.000Z",
+      availabilityMode: "selected_devices",
+      assignedDeviceIds: [],
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("STALE_UPDATE");
+    expect(mocks.mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("does not apply a concurrent update after the product was deleted", async () => {
+    mocks.mockSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        innerJoin: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([
+          { product: productRow, categoryName: "Drinks" },
+        ]),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([{ currency: "EUR" }]),
+      });
+    mocks.mockUpdate.mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([]),
+        }),
+      }),
+    });
+    mocks.mockSelect.mockReturnValueOnce({
+      from: vi.fn().mockReturnThis(),
+      innerJoin: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([
+        {
+          product: { ...productRow, deletedAt: new Date("2026-11-27T08:00:00.000Z") },
+          categoryName: "Drinks",
+        },
+      ]),
+    });
+
+    const result = await updateCatalogProduct(actorA, PROD_A, { name: "Espresso" });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("PRODUCT_DELETED");
+  });
+
+  it("rejects ordinary edits of a deleted product", async () => {
+    mocks.mockSelect.mockReturnValueOnce({
+      from: vi.fn().mockReturnThis(),
+      innerJoin: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([
+        {
+          product: { ...productRow, deletedAt: new Date("2026-11-27T08:00:00.000Z") },
+          categoryName: "Drinks",
+        },
+      ]),
+    });
+    const result = await updateCatalogProduct(actorA, PROD_A, { name: "Espresso" });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("PRODUCT_DELETED");
+    expect(mocks.mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("logically deletes a product without writing financial tables", async () => {
+    mocks.mockSelect.mockReturnValueOnce({
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([{ id: PROD_A, deletedAt: null }]),
+    });
+    chainUpdate({ id: PROD_A, deletedAt: new Date("2026-11-27T08:00:00.000Z") });
+
+    const result = await deleteCatalogProduct(actorA, PROD_A);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.deleted).toBe(true);
+    expect(result.data.id).toBe(PROD_A);
+    expect(catalogWritesFinancialTables()).toBe(false);
+  });
+
+  it("treats a repeated delete as success", async () => {
+    mocks.mockSelect.mockReturnValueOnce({
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([
+        { id: PROD_A, deletedAt: new Date("2026-11-27T08:00:00.000Z") },
+      ]),
+    });
+    const result = await deleteCatalogProduct(actorA, PROD_A);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.deleted).toBe(true);
+    expect(mocks.mockUpdate).not.toHaveBeenCalled();
+  });
+
   it("builds a complete POS catalog including inactive products and TND precision", async () => {
     mocks.mockSelect
       .mockReturnValueOnce({
@@ -318,7 +429,40 @@ describe("catalogProductService", () => {
     expect(result.data.products[0]?.active).toBe(false);
     expect(result.data.products[0]?.assignedToDevice).toBe(true);
     expect(result.data.products[0]?.availableOnDevice).toBe(false);
+    expect(result.data.products[0]?.deleted).toBe(false);
     expect(result.data.products[0]).not.toHaveProperty("orgId");
+  });
+
+  it("includes deleted products as POS tombstones", async () => {
+    mocks.mockSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([{ currency: "TND" }]),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        innerJoin: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        orderBy: vi.fn().mockResolvedValue([
+          {
+            product: {
+              ...productRow,
+              deletedAt: new Date("2026-11-27T08:00:00.000Z"),
+              status: "active",
+            },
+            categoryName: "Drinks",
+          },
+        ]),
+      });
+
+    const result = await getPosCatalogForOrg(ORG_A, "33333333-3333-3333-3333-333333333333");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.products[0]?.deleted).toBe(true);
+    expect(result.data.products[0]?.active).toBe(false);
+    expect(result.data.products[0]?.assignedToDevice).toBe(false);
+    expect(result.data.products[0]?.availableOnDevice).toBe(false);
   });
 
   it("returns an empty complete POS catalog", async () => {

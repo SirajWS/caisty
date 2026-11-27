@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ShieldAlert, TriangleAlert } from "lucide-react";
 
@@ -14,6 +14,7 @@ type DeviceConfirmDialogProps = {
   variant?: DeviceConfirmVariant;
   busy?: boolean;
   error?: string | null;
+  media?: ReactNode;
   onCancel: () => void;
   onConfirm: () => void;
 };
@@ -28,6 +29,7 @@ export function DeviceConfirmDialog({
   variant = "default",
   busy = false,
   error = null,
+  media = null,
   onCancel,
   onConfirm,
 }: DeviceConfirmDialogProps) {
@@ -93,6 +95,7 @@ export function DeviceConfirmDialog({
         <h2 id={titleId} className="devices-release-dialog-title">
           {title}
         </h2>
+        {media ? <div className="devices-confirm-dialog-media">{media}</div> : null}
         <p className="devices-release-dialog-description">{description}</p>
         {notice ? (
           <div className="devices-release-dialog-notice" role="note">
