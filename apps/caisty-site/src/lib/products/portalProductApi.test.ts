@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+
+import { parseCatalogListPayload } from "./portalProductApi";
+import { createSubmitGuard } from "./submitGuard";
+import { portalAr, portalDe, portalEn, portalFr } from "../translations/portal";
+
+describe("portal catalog API payload", () => {
+  it("requires ok:true and an array before treating the catalog as loaded", () => {
+    expect(parseCatalogListPayload({ ok: true, products: [] }, "products")).toEqual({
+      ok: true,
+      products: [],
+      categories: [],
+    });
+    expect(parseCatalogListPayload({ ok: false, products: [] }, "products").ok).toBe(false);
+    expect(parseCatalogListPayload({ ok: true }, "products").ok).toBe(false);
+    expect(
+      parseCatalogListPayload(
+        { ok: false, message: "Failed to load products.", products: [] },
+        "products",
+      ).ok,
+    ).toBe(false);
+  });
+
+  it("maps category conflict payloads", () => {
+    const parsed = parseCatalogListPayload(
+      { ok: false, code: "CATEGORY_NAME_CONFLICT", message: "A category with this name already exists." },
+      "categories",
+    );
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.code).toBe("CATEGORY_NAME_CONFLICT");
+  });
+});
+
+describe("product submit guard", () => {
+  it("prevents overlapping submissions", async () => {
+    const guard = createSubmitGuard();
+    let started = 0;
+    let finished = 0;
+    const slow = () =>
+      new Promise<string>((resolve) => {
+        started += 1;
+        setTimeout(() => {
+          finished += 1;
+          resolve("ok");
+        }, 20);
+      });
+    const first = guard.run(slow);
+    const second = await guard.run(slow);
+    expect(second).toBeNull();
+    expect(await first).toBe("ok");
+    expect(started).toBe(1);
+    expect(finished).toBe(1);
+  });
+});
+
+describe("portal products navigation i18n", () => {
+  it("exposes Products in all portal languages", () => {
+    expect(portalEn.layout.navProducts).toBe("Products");
+    expect(portalDe.layout.navProducts).toBe("Produkte");
+    expect(portalFr.layout.navProducts).toBe("Produits");
+    expect(portalAr.layout.navProducts).toBe("المنتجات");
+    expect(portalEn.products.title).toBe("Products");
+  });
+
+  it("keeps the Products route under protected portal navigation copy", () => {
+    expect(portalEn.layout.navProducts).toBe(portalEn.products.title);
+  });
+});

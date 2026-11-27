@@ -16,6 +16,7 @@ import {
   LogOut,
   Menu,
   Monitor,
+  Package,
   ShoppingBag,
   BarChart3,
   User,
@@ -84,6 +85,7 @@ function usePortalNav(): PortalNav {
         label: t.layout.navSectionBusiness,
         items: [
           { to: "/portal/business", label: t.layout.navBusiness, icon: <Building2 size={18} /> },
+          { to: "/portal/products", label: t.layout.navProducts, icon: <Package size={18} /> },
           { to: "/portal/channels", label: t.layout.navChannels, icon: <Share2 size={18} /> },
           { to: "/portal/account", label: t.layout.navAccount, icon: <User size={18} /> },
         ],

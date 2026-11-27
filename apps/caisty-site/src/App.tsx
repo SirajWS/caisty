@@ -43,6 +43,7 @@ const PortalOrdersPage = lazy(() => import("./routes/PortalOrdersPage"));
 const PortalReceiptsPage = lazy(() => import("./routes/PortalReceiptsPage"));
 const PortalReportsPage = lazy(() => import("./routes/PortalReportsPage"));
 const PortalChannelsPage = lazy(() => import("./routes/PortalChannelsPage"));
+const PortalProductsPage = lazy(() => import("./routes/PortalProductsPage"));
 
 function RouteFallback() {
   return (
@@ -99,6 +100,7 @@ export default function App() {
           <Route path="invoices/:id" element={<Lazy><PortalInvoiceDetailPage /></Lazy>} />
           <Route path="business" element={<Lazy><PortalBusinessPage /></Lazy>} />
           <Route path="channels" element={<Lazy><PortalChannelsPage /></Lazy>} />
+          <Route path="products" element={<Lazy><PortalProductsPage /></Lazy>} />
           <Route path="support" element={<Lazy><PortalSupportPage /></Lazy>} />
           <Route path="pos" element={<Lazy><PortalPosPage /></Lazy>} />
           <Route path="orders" element={<Lazy><PortalOrdersPage /></Lazy>} />
