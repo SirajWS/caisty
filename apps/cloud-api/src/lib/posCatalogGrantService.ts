@@ -15,10 +15,9 @@ function failure(code: string, message: string, statusCode: number) {
   return { ok: false as const, code, message, statusCode };
 }
 
-async function assertEligiblePortalAndDevice(input: {
+async function assertEligiblePortalAccount(input: {
   customerId: string;
   orgId: string;
-  deviceId: string;
 }) {
   const [customer] = await db
     .select()
@@ -48,6 +47,36 @@ async function assertEligiblePortalAndDevice(input: {
       403,
     );
   }
+
+  return { ok: true as const, customer, customerOrgId };
+}
+
+export async function assertActivePortalCatalogAccount(portal: PortalJwtPayload) {
+  const checked = await assertEligiblePortalAccount({
+    customerId: portal.customerId,
+    orgId: portal.orgId,
+  });
+  if (!checked.ok) {
+    return failure(
+      checked.code === "GRANT_WRONG_ORG" ? "ACCOUNT_WRONG_ORG" : "ACCOUNT_INACTIVE",
+      checked.message,
+      checked.statusCode,
+    );
+  }
+  return { ok: true as const, orgId: checked.customerOrgId };
+}
+
+async function assertEligiblePortalAndDevice(input: {
+  customerId: string;
+  orgId: string;
+  deviceId: string;
+}) {
+  const account = await assertEligiblePortalAccount({
+    customerId: input.customerId,
+    orgId: input.orgId,
+  });
+  if (!account.ok) return account;
+  const { customer, customerOrgId } = account;
 
   const device = await findDeviceById(input.deviceId);
   if (!device) {

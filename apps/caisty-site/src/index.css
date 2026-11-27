@@ -10359,6 +10359,11 @@ body:has(.portal-root--dark) .receipt-detail-panel {
   gap: 0.75rem;
 }
 
+.portal-product-dialog-foot {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
 .portal-product-dialog-body {
   display: flex;
   flex-direction: column;
@@ -10369,6 +10374,50 @@ body:has(.portal-root--dark) .receipt-detail-panel {
   display: grid;
   grid-template-columns: 1fr 7rem;
   gap: 0.75rem;
+}
+
+.portal-product-form-grid--equal {
+  grid-template-columns: 1fr 1fr;
+}
+
+.portal-product-category-row,
+.portal-product-new-category,
+.portal-product-image-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.portal-product-category-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.portal-product-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1;
+}
+
+.portal-product-file-input {
+  display: none;
+}
+
+.portal-product-image-preview .portal-product-thumb {
+  width: 120px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 0.65rem;
+}
+
+.portal-product-active {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  margin-top: 0.25rem;
 }
 
 .portal-product-form-error {
@@ -10416,8 +10465,14 @@ body:has(.portal-root--dark) .receipt-detail-panel {
 }
 
 @media (max-width: 720px) {
-  .portal-product-form-grid {
+  .portal-product-form-grid,
+  .portal-product-form-grid--equal,
+  .portal-product-category-row,
+  .portal-product-new-category,
+  .portal-product-image-row {
     grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .portal-product-filters {

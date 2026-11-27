@@ -78,6 +78,7 @@ describe("catalog price conversion", () => {
           taxPercent: "19",
           baseUnit: "",
           saleUnitLabel: "",
+          active: true,
         },
         {
           originalPriceRaw: null,
@@ -98,6 +99,7 @@ describe("catalog price conversion", () => {
           taxPercent: "",
           baseUnit: "",
           saleUnitLabel: "",
+          active: true,
         },
         {
           originalPriceRaw: null,

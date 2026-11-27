@@ -76,4 +76,12 @@ describe("portal products navigation i18n", () => {
     expect(portalAr.products.subtitle).toMatch(/تلقائي/);
     expect(portalAr.products.subtitle).toMatch(/استيرادًا صريحًا/);
   });
+
+  it("exposes product image upload and new-category copy in all languages", () => {
+    expect(portalEn.products.formImageChoose).toBeTruthy();
+    expect(portalDe.products.formNewCategory).toBe("Neue Kategorie");
+    expect(portalFr.products.formActive).toBe("Actif");
+    expect(portalAr.products.formDescriptionToggle).toMatch(/اختياري/);
+    expect(portalEn.products.formImageHint).not.toMatch(/not available/i);
+  });
 });

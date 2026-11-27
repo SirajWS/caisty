@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { ChevronDown, X } from "lucide-react";
 
 import type { CatalogCategory, CatalogProduct } from "../../lib/products/portalProductApi";
+import { PORTAL_BASE_UNIT_IDS } from "../../lib/products/catalogBaseUnits";
+import { resizePickedCatalogImage } from "../../lib/products/catalogImageResize";
 import {
   formatPriceInputFromMinor,
   formatTaxRateBpsInput,
@@ -22,6 +24,7 @@ export type ProductFormValues = {
   taxPercent: string;
   baseUnit: string;
   saleUnitLabel: string;
+  active: boolean;
 };
 
 export function emptyProductForm(categoryId = ""): ProductFormValues {
@@ -32,8 +35,9 @@ export function emptyProductForm(categoryId = ""): ProductFormValues {
     categoryId,
     imageUrl: "",
     taxPercent: "",
-    baseUnit: "",
+    baseUnit: "piece",
     saleUnitLabel: "",
+    active: true,
   };
 }
 
@@ -47,21 +51,32 @@ export function productToFormValues(product: CatalogProduct): ProductFormValues 
     taxPercent: formatTaxRateBpsInput(product.taxRateBps),
     baseUnit: product.baseUnit ?? "",
     saleUnitLabel: product.saleUnitLabel ?? "",
+    active: product.status !== "inactive",
   };
 }
 
-type Labels = {
+export type ProductFormLabels = {
   name: string;
   description: string;
+  descriptionToggle: string;
   price: string;
   currency: string;
   category: string;
-  imageUrl: string;
+  newCategory: string;
+  newCategoryPlaceholder: string;
+  addCategory: string;
+  image: string;
   imageHint: string;
+  imageChoose: string;
+  imageReplace: string;
+  imageRemove: string;
+  imageUploading: string;
+  imageUrl: string;
+  imageUrlHint: string;
   taxRate: string;
   baseUnit: string;
   saleUnitLabel: string;
-  advanced: string;
+  active: string;
   cancel: string;
   save: string;
   saving: string;
@@ -70,6 +85,8 @@ type Labels = {
   errorCategory: string;
   errorImage: string;
   errorTax: string;
+  errorCategoryName: string;
+  baseUnitLabels: Record<string, string>;
 };
 
 type ProductFormDialogProps = {
@@ -81,10 +98,12 @@ type ProductFormDialogProps = {
   error: string | null;
   busy: boolean;
   isLight: boolean;
-  labels: Labels;
+  labels: ProductFormLabels;
   onChange: (next: ProductFormValues) => void;
   onCancel: () => void;
   onSave: () => void;
+  onUploadImage: (dataUrl: string) => Promise<string>;
+  onCreateCategory: (name: string) => Promise<CatalogCategory | null>;
 };
 
 const FOCUSABLE_SELECTOR = [
@@ -102,7 +121,7 @@ export function validateProductForm(
     originalPriceRaw: string | null;
     originalPriceCents: number | null;
     currency: string;
-    labels: Pick<Labels, "errorName" | "errorPrice" | "errorCategory" | "errorImage" | "errorTax">;
+    labels: Pick<ProductFormLabels, "errorName" | "errorPrice" | "errorCategory" | "errorImage" | "errorTax">;
   },
 ): string | null {
   if (!values.name.trim()) return input.labels.errorName;
@@ -133,10 +152,24 @@ export function ProductFormDialog({
   onChange,
   onCancel,
   onSave,
+  onUploadImage,
+  onCreateCategory,
 }: ProductFormDialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const uploadGen = useRef(0);
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const [newCategoryOpen, setNewCategoryOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [categoryBusy, setCategoryBusy] = useState(false);
+  const [localPreview, setLocalPreview] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+
+  const locked = busy || uploading || categoryBusy;
 
   useEffect(() => {
     if (!open) return;
@@ -148,17 +181,22 @@ export function ProductFormDialog({
   }, [open]);
 
   useEffect(() => {
-    if (open) {
-      setAdvancedOpen(false);
-      panelRef.current?.focus();
-    }
+    if (!open) return;
+    setDescriptionOpen(Boolean(values.description.trim()));
+    setNewCategoryOpen(false);
+    setNewCategoryName("");
+    setLocalPreview(null);
+    setUploading(false);
+    setImageError(null);
+    uploadGen.current += 1;
+    panelRef.current?.focus();
   }, [open]);
 
   useEffect(() => {
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        if (busy) return;
+        if (locked) return;
         e.preventDefault();
         onCancel();
         return;
@@ -180,7 +218,50 @@ export function ProductFormDialog({
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, busy, onCancel]);
+  }, [open, locked, onCancel]);
+
+  const previewSrc = localPreview || (isHttpImageUrl(values.imageUrl) ? values.imageUrl : "");
+
+  const pickImage = async (file: File | undefined) => {
+    if (!file || uploading) return;
+    const gen = ++uploadGen.current;
+    setImageError(null);
+    try {
+      const resized = await resizePickedCatalogImage(file);
+      if (gen !== uploadGen.current) return;
+      setLocalPreview(resized);
+      setUploading(true);
+      const imageUrl = await onUploadImage(resized);
+      if (gen !== uploadGen.current) return;
+      onChange({ ...valuesRef.current, imageUrl });
+      setLocalPreview(null);
+    } catch (err) {
+      if (gen !== uploadGen.current) return;
+      setImageError(err instanceof Error && err.message ? err.message : labels.errorImage);
+    } finally {
+      if (gen === uploadGen.current) setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  const createCategory = async () => {
+    const name = newCategoryName.trim();
+    if (!name) {
+      setImageError(null);
+      return;
+    }
+    if (categoryBusy) return;
+    setCategoryBusy(true);
+    try {
+      const created = await onCreateCategory(name);
+      if (!created) return;
+      onChange({ ...valuesRef.current, categoryId: created.id });
+      setNewCategoryOpen(false);
+      setNewCategoryName("");
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
 
   if (!open) return null;
 
@@ -190,9 +271,9 @@ export function ProductFormDialog({
         type="button"
         className="portal-product-dialog-backdrop"
         aria-label={labels.cancel}
-        disabled={busy}
+        disabled={locked}
         onClick={() => {
-          if (!busy) onCancel();
+          if (!locked) onCancel();
         }}
       />
       <div
@@ -209,7 +290,7 @@ export function ProductFormDialog({
             type="button"
             className="portal-channel-icon-btn"
             onClick={onCancel}
-            disabled={busy}
+            disabled={locked}
             aria-label={labels.cancel}
           >
             <X size={18} />
@@ -217,6 +298,8 @@ export function ProductFormDialog({
         </header>
         <div className="portal-product-dialog-body">
           {error ? <p className="portal-product-form-error">{error}</p> : null}
+          {imageError ? <p className="portal-product-form-error">{imageError}</p> : null}
+
           <label className={portalSectionLabel(isLight)} htmlFor="catalog-product-name">
             {labels.name}
           </label>
@@ -224,86 +307,82 @@ export function ProductFormDialog({
             id="catalog-product-name"
             className={portalInputClass(isLight)}
             value={values.name}
-            disabled={busy}
+            disabled={locked}
             onChange={(e) => onChange({ ...values, name: e.target.value })}
           />
-          <label className={portalSectionLabel(isLight)} htmlFor="catalog-product-description">
-            {labels.description}
-          </label>
-          <textarea
-            id="catalog-product-description"
-            className={portalInputClass(isLight)}
-            rows={3}
-            value={values.description}
-            disabled={busy}
-            onChange={(e) => onChange({ ...values, description: e.target.value })}
-          />
-          <div className="portal-product-form-grid">
+
+          <div className="portal-product-category-row">
+            <div className="portal-product-category-select">
+              <label className={portalSectionLabel(isLight)} htmlFor="catalog-product-category">
+                {labels.category}
+              </label>
+              <select
+                id="catalog-product-category"
+                className={portalInputClass(isLight)}
+                value={values.categoryId}
+                disabled={locked}
+                onChange={(e) => onChange({ ...values, categoryId: e.target.value })}
+              >
+                <option value="" />
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              className={portalSecondaryCta(isLight)}
+              disabled={locked}
+              onClick={() => setNewCategoryOpen((openNow) => !openNow)}
+            >
+              {labels.newCategory}
+            </button>
+          </div>
+          {newCategoryOpen ? (
+            <div className="portal-product-new-category">
+              <input
+                className={portalInputClass(isLight)}
+                value={newCategoryName}
+                disabled={locked}
+                placeholder={labels.newCategoryPlaceholder}
+                aria-label={labels.newCategoryPlaceholder}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void createCategory();
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className={portalSecondaryCta(isLight)}
+                disabled={locked || !newCategoryName.trim()}
+                onClick={() => void createCategory()}
+              >
+                {labels.addCategory}
+              </button>
+            </div>
+          ) : null}
+
+          <div className="portal-product-form-grid portal-product-form-grid--equal">
             <div>
               <label className={portalSectionLabel(isLight)} htmlFor="catalog-product-price">
                 {labels.price}
+                {orgCurrency ? ` (${orgCurrency})` : ""}
               </label>
               <input
                 id="catalog-product-price"
                 className={portalInputClass(isLight)}
                 inputMode="decimal"
                 value={values.price}
-                disabled={busy}
+                disabled={locked}
                 onChange={(e) => onChange({ ...values, price: e.target.value })}
               />
             </div>
             <div>
-              <span className={portalSectionLabel(isLight)}>{labels.currency}</span>
-              <input
-                className={portalInputClass(isLight)}
-                value={orgCurrency}
-                readOnly
-                aria-readonly="true"
-              />
-            </div>
-          </div>
-          <label className={portalSectionLabel(isLight)} htmlFor="catalog-product-category">
-            {labels.category}
-          </label>
-          <select
-            id="catalog-product-category"
-            className={portalInputClass(isLight)}
-            value={values.categoryId}
-            disabled={busy}
-            onChange={(e) => onChange({ ...values, categoryId: e.target.value })}
-          >
-            <option value="" />
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-          <label className={portalSectionLabel(isLight)} htmlFor="catalog-product-image">
-            {labels.imageUrl}
-          </label>
-          <input
-            id="catalog-product-image"
-            className={portalInputClass(isLight)}
-            value={values.imageUrl}
-            disabled={busy}
-            placeholder="https://"
-            onChange={(e) => onChange({ ...values, imageUrl: e.target.value })}
-          />
-          <p className="portal-product-hint">{labels.imageHint}</p>
-          <div className="portal-product-image-preview">
-            <ProductImage src={isHttpImageUrl(values.imageUrl) ? values.imageUrl : null} alt="" />
-          </div>
-          <button
-            type="button"
-            className="portal-product-advanced-toggle"
-            onClick={() => setAdvancedOpen((openNow) => !openNow)}
-          >
-            <ChevronDown size={16} className={advancedOpen ? "is-open" : ""} />
-            {labels.advanced}
-          </button>
-          {advancedOpen ? (
-            <div className="portal-product-advanced">
               <label className={portalSectionLabel(isLight)} htmlFor="catalog-product-tax">
                 {labels.taxRate}
               </label>
@@ -312,19 +391,37 @@ export function ProductFormDialog({
                 className={portalInputClass(isLight)}
                 inputMode="decimal"
                 value={values.taxPercent}
-                disabled={busy}
+                disabled={locked}
                 onChange={(e) => onChange({ ...values, taxPercent: e.target.value })}
               />
+            </div>
+          </div>
+
+          <div className="portal-product-form-grid portal-product-form-grid--equal">
+            <div>
               <label className={portalSectionLabel(isLight)} htmlFor="catalog-product-base-unit">
                 {labels.baseUnit}
               </label>
-              <input
+              <select
                 id="catalog-product-base-unit"
                 className={portalInputClass(isLight)}
                 value={values.baseUnit}
-                disabled={busy}
+                disabled={locked}
                 onChange={(e) => onChange({ ...values, baseUnit: e.target.value })}
-              />
+              >
+                <option value="" />
+                {values.baseUnit &&
+                !(PORTAL_BASE_UNIT_IDS as readonly string[]).includes(values.baseUnit) ? (
+                  <option value={values.baseUnit}>{values.baseUnit}</option>
+                ) : null}
+                {PORTAL_BASE_UNIT_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {labels.baseUnitLabels[id] ?? id}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
               <label className={portalSectionLabel(isLight)} htmlFor="catalog-product-sale-unit">
                 {labels.saleUnitLabel}
               </label>
@@ -332,8 +429,107 @@ export function ProductFormDialog({
                 id="catalog-product-sale-unit"
                 className={portalInputClass(isLight)}
                 value={values.saleUnitLabel}
-                disabled={busy}
+                disabled={locked}
                 onChange={(e) => onChange({ ...values, saleUnitLabel: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <span className={portalSectionLabel(isLight)}>{labels.image}</span>
+          <div className="portal-product-image-row">
+            <div className="portal-product-image-preview">
+              {localPreview ? (
+                <img src={localPreview} alt="" className="portal-product-thumb" />
+              ) : (
+                <ProductImage src={previewSrc || null} alt="" />
+              )}
+            </div>
+            <div className="portal-product-image-actions">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="portal-product-file-input"
+                disabled={locked}
+                onChange={(e) => void pickImage(e.target.files?.[0])}
+              />
+              <button
+                type="button"
+                className={portalSecondaryCta(isLight)}
+                disabled={locked}
+                onClick={() => fileRef.current?.click()}
+              >
+                {uploading
+                  ? labels.imageUploading
+                  : previewSrc
+                    ? labels.imageReplace
+                    : labels.imageChoose}
+              </button>
+              {previewSrc ? (
+                <button
+                  type="button"
+                  className={portalSecondaryCta(isLight)}
+                  disabled={locked}
+                  onClick={() => {
+                    uploadGen.current += 1;
+                    setLocalPreview(null);
+                    setImageError(null);
+                    onChange({ ...valuesRef.current, imageUrl: "" });
+                  }}
+                >
+                  {labels.imageRemove}
+                </button>
+              ) : null}
+              <p className="portal-product-hint">{labels.imageHint}</p>
+            </div>
+          </div>
+
+          <label className={portalSectionLabel(isLight)} htmlFor="catalog-product-image-url">
+            {labels.imageUrl}
+          </label>
+          <input
+            id="catalog-product-image-url"
+            className={portalInputClass(isLight)}
+            value={values.imageUrl}
+            disabled={locked}
+            placeholder="https://"
+            onChange={(e) => {
+              setLocalPreview(null);
+              onChange({ ...values, imageUrl: e.target.value });
+            }}
+          />
+          <p className="portal-product-hint">{labels.imageUrlHint}</p>
+
+          <label className="portal-product-active">
+            <input
+              type="checkbox"
+              checked={values.active}
+              disabled={locked}
+              onChange={(e) => onChange({ ...values, active: e.target.checked })}
+            />
+            <span>{labels.active}</span>
+          </label>
+
+          <button
+            type="button"
+            className="portal-product-advanced-toggle"
+            onClick={() => setDescriptionOpen((openNow) => !openNow)}
+          >
+            <ChevronDown size={16} className={descriptionOpen ? "is-open" : ""} />
+            {labels.descriptionToggle}
+          </button>
+          {descriptionOpen ? (
+            <div className="portal-product-advanced">
+              <label className={portalSectionLabel(isLight)} htmlFor="catalog-product-description">
+                {labels.description}
+              </label>
+              <textarea
+                id="catalog-product-description"
+                className={portalInputClass(isLight)}
+                rows={3}
+                value={values.description}
+                disabled={locked}
+                onChange={(e) => onChange({ ...values, description: e.target.value })}
               />
             </div>
           ) : null}
@@ -343,11 +539,16 @@ export function ProductFormDialog({
             type="button"
             className={portalSecondaryCta(isLight)}
             onClick={onCancel}
-            disabled={busy}
+            disabled={locked}
           >
             {labels.cancel}
           </button>
-          <button type="button" className={portalPrimaryCta()} onClick={onSave} disabled={busy}>
+          <button
+            type="button"
+            className={portalPrimaryCta()}
+            onClick={onSave}
+            disabled={locked}
+          >
             {busy ? labels.saving : labels.save}
           </button>
         </footer>

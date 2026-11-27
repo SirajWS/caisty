@@ -60,6 +60,15 @@ export type CatalogProductWriteBody = {
   taxRateBps?: number | null;
   baseUnit?: string | null;
   saleUnitLabel?: string | null;
+  status?: CatalogProductStatus;
+  active?: boolean;
+};
+
+export type CatalogUploadedImage = {
+  imageId: string;
+  contentType: string;
+  byteSize: number;
+  imageUrl: string;
 };
 
 type CatalogEnvelope = {
@@ -71,6 +80,7 @@ type CatalogEnvelope = {
   product?: CatalogProduct;
   categories?: CatalogCategory[];
   category?: CatalogCategory;
+  image?: CatalogUploadedImage;
 };
 
 export function parseCatalogListPayload(
@@ -214,6 +224,17 @@ export async function updatePortalCatalogProduct(
   });
   if (!data.product) throw new PortalProductApiError("Update product failed.");
   return data.product;
+}
+
+export async function uploadPortalCatalogImage(dataUrl: string): Promise<CatalogUploadedImage> {
+  const body = { dataUrl };
+  assertNoOrgOverride(body);
+  const data = await portalCatalogFetch("/portal/catalog/images", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+  if (!data.image?.imageUrl) throw new PortalProductApiError("Image upload failed.");
+  return data.image;
 }
 
 export async function activatePortalCatalogProduct(id: string): Promise<CatalogProduct> {

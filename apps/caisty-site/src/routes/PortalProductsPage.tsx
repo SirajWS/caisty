@@ -21,6 +21,7 @@ import {
 import { deriveProductsPageState } from "../lib/products/deriveProductsPageState";
 import {
   PortalProductApiError,
+  uploadPortalCatalogImage,
   type CatalogProduct,
   type CatalogProductWriteBody,
 } from "../lib/products/portalProductApi";
@@ -144,6 +145,7 @@ export default function PortalProductsPage() {
       taxRateBps: tax.taxRateBps,
       baseUnit: formValues.baseUnit.trim() ? formValues.baseUnit.trim() : null,
       saleUnitLabel: formValues.saleUnitLabel.trim() ? formValues.saleUnitLabel.trim() : null,
+      status: formValues.active ? "active" : "inactive",
     };
     if (!editing || formValues.price.trim() !== (originalPriceRaw ?? "")) {
       body.priceCents = price.priceCents;
@@ -345,15 +347,25 @@ export default function PortalProductsPage() {
         labels={{
           name: t.formName,
           description: t.formDescription,
+          descriptionToggle: t.formDescriptionToggle,
           price: t.formPrice,
           currency: t.formCurrency,
           category: t.formCategory,
-          imageUrl: t.formImageUrl,
+          newCategory: t.formNewCategory,
+          newCategoryPlaceholder: t.formNewCategoryPlaceholder,
+          addCategory: t.addCategory,
+          image: t.formImage,
           imageHint: t.formImageHint,
+          imageChoose: t.formImageChoose,
+          imageReplace: t.formImageReplace,
+          imageRemove: t.formImageRemove,
+          imageUploading: t.formImageUploading,
+          imageUrl: t.formImageUrl,
+          imageUrlHint: t.formImageUrlHint,
           taxRate: t.formTaxRate,
           baseUnit: t.formBaseUnit,
           saleUnitLabel: t.formSaleUnit,
-          advanced: t.formAdvanced,
+          active: t.formActive,
           cancel: t.cancel,
           save: t.save,
           saving: t.saving,
@@ -362,6 +374,17 @@ export default function PortalProductsPage() {
           errorCategory: t.errorCategory,
           errorImage: t.errorImage,
           errorTax: t.errorTax,
+          errorCategoryName: t.errorCategoryName,
+          baseUnitLabels: {
+            piece: t.unitPiece,
+            gram: t.unitGram,
+            kilogram: t.unitKilogram,
+            milliliter: t.unitMilliliter,
+            liter: t.unitLiter,
+            meter: t.unitMeter,
+            square_meter: t.unitSquareMeter,
+            hour: t.unitHour,
+          },
         }}
         onChange={setFormValues}
         onCancel={() => {
@@ -369,6 +392,20 @@ export default function PortalProductsPage() {
           setFormOpen(false);
         }}
         onSave={() => void saveForm()}
+        onUploadImage={async (dataUrl) => {
+          const uploaded = await uploadPortalCatalogImage(dataUrl);
+          return uploaded.imageUrl;
+        }}
+        onCreateCategory={async (name) => {
+          try {
+            const saved = await mgmt.saveCategory(name);
+            if (saved) showToast(t.toastCategoryCreated);
+            return saved;
+          } catch (err) {
+            setFormError(mapCatalogError(err, t, translations.errors));
+            return null;
+          }
+        }}
       />
 
       <CategoryManagerDialog

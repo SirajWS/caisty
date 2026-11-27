@@ -96,6 +96,7 @@ describe("catalog mutation application", () => {
       taxPercent: "19",
       baseUnit: "kg",
       saleUnitLabel: "cup",
+      active: true,
     });
   });
 

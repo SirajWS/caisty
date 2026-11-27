@@ -39,6 +39,7 @@ import { registerPortalInvoiceRoutes } from "./routes/portal-invoices.js";
 import { registerPortalBusinessRoutes } from "./routes/portal-business.js";
 import { registerPortalChannelsRoutes } from "./routes/portal-channels.js";
 import { registerPortalProductRoutes } from "./routes/portal-products.js";
+import { registerPortalCatalogImageRoutes } from "./routes/portal-catalog-images.js";
 import { registerPortalPosCatalogGrantRoutes } from "./routes/portal-pos-catalog-grants.js";
 import { registerPosConfigRoutes } from "./routes/pos-config.js";
 import { registerPosCatalogRoutes } from "./routes/pos-catalog.js";
@@ -144,6 +145,7 @@ export async function buildServer() {
   await registerPortalBusinessRoutes(app); // Business profile (company, tax, fiscal)
   await registerPortalChannelsRoutes(app); // Org-scoped delivery channels
   await registerPortalProductRoutes(app); // Org-scoped product catalog
+  await registerPortalCatalogImageRoutes(app); // Portal-authenticated catalog image uploads
   await registerPortalPosCatalogGrantRoutes(app); // Short-lived POS catalog-write grants
 
   // ---------------------------------------------------------------------------

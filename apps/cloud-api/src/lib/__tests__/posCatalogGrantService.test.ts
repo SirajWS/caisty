@@ -13,7 +13,11 @@ vi.mock("../deviceLifecycleService.js", () => ({
   findDeviceById: mocks.findDeviceById,
 }));
 
-import { assertCatalogGrantAccount, issuePosCatalogGrant } from "../posCatalogGrantService.js";
+import {
+  assertActivePortalCatalogAccount,
+  assertCatalogGrantAccount,
+  issuePosCatalogGrant,
+} from "../posCatalogGrantService.js";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const OTHER = "99999999-9999-9999-9999-999999999999";
@@ -127,5 +131,59 @@ describe("assertCatalogGrantAccount", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.code).toBe("GRANT_INSUFFICIENT");
+  });
+});
+
+describe("assertActivePortalCatalogAccount", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("allows an active portal member of the organization", async () => {
+    selectCustomer({
+      id: CUSTOMER,
+      orgId: ORG,
+      portalStatus: "active",
+      status: "active",
+    });
+    const result = await assertActivePortalCatalogAccount({
+      customerId: CUSTOMER,
+      orgId: ORG,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.orgId).toBe(ORG);
+  });
+
+  it("rejects a blocked portal account", async () => {
+    selectCustomer({
+      id: CUSTOMER,
+      orgId: ORG,
+      portalStatus: "blocked",
+      status: "active",
+    });
+    const result = await assertActivePortalCatalogAccount({
+      customerId: CUSTOMER,
+      orgId: ORG,
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("ACCOUNT_INACTIVE");
+  });
+
+  it("rejects an organization mismatch", async () => {
+    selectCustomer({
+      id: CUSTOMER,
+      orgId: ORG,
+      portalStatus: "active",
+      status: "active",
+    });
+    const result = await assertActivePortalCatalogAccount({
+      customerId: CUSTOMER,
+      orgId: OTHER,
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("ACCOUNT_WRONG_ORG");
   });
 });
