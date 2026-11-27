@@ -1,0 +1,268 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => {
+  const mockSelect = vi.fn();
+  const mockInsert = vi.fn();
+  const mockUpdate = vi.fn();
+  return { mockSelect, mockInsert, mockUpdate };
+});
+
+vi.mock("../../db/client.js", () => ({
+  db: {
+    select: mocks.mockSelect,
+    insert: mocks.mockInsert,
+    update: mocks.mockUpdate,
+  },
+}));
+
+import {
+  catalogWritesFinancialTables,
+  createCatalogProduct,
+  getCatalogProduct,
+  listCatalogProducts,
+  setCatalogProductStatus,
+  updateCatalogProduct,
+} from "../catalogProductService.js";
+
+const ORG_A = "11111111-1111-1111-1111-111111111111";
+const ORG_B = "99999999-9999-9999-9999-999999999999";
+const CAT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const PROD_A = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+const actorA = { customerId: "cust-a", orgId: ORG_A };
+
+function chainSelect(rows: unknown[]) {
+  const chain = {
+    from: vi.fn().mockReturnThis(),
+    innerJoin: vi.fn().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
+    orderBy: vi.fn().mockResolvedValue(rows),
+    limit: vi.fn().mockResolvedValue(rows),
+  };
+  mocks.mockSelect.mockReturnValue(chain);
+  return chain;
+}
+
+function chainInsert(row: unknown) {
+  const returning = vi.fn().mockResolvedValue([row]);
+  mocks.mockInsert.mockReturnValue({
+    values: vi.fn().mockReturnValue({ returning }),
+  });
+  return returning;
+}
+
+function chainUpdate(row: unknown) {
+  const returning = vi.fn().mockResolvedValue([row]);
+  mocks.mockUpdate.mockReturnValue({
+    set: vi.fn().mockReturnValue({
+      where: vi.fn().mockReturnValue({ returning }),
+    }),
+  });
+  return returning;
+}
+
+const productRow = {
+  id: PROD_A,
+  orgId: ORG_A,
+  categoryId: CAT_A,
+  name: "Coffee",
+  description: null,
+  priceCents: 350,
+  currency: "EUR",
+  imageUrl: null,
+  status: "active",
+  taxRateBps: 1900,
+  baseUnit: "piece",
+  saleUnitLabel: "Stück",
+  createdAt: new Date("2026-11-27T00:00:00.000Z"),
+  updatedAt: new Date("2026-11-27T00:00:00.000Z"),
+};
+
+describe("catalogProductService", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("never writes financial POS tables", () => {
+    expect(catalogWritesFinancialTables()).toBe(false);
+  });
+
+  it("creates a product using organization currency", async () => {
+    mocks.mockSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([{ currency: "EUR" }]),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([
+          { id: CAT_A, orgId: ORG_A, name: "Drinks" },
+        ]),
+      });
+    chainInsert(productRow);
+
+    const result = await createCatalogProduct(actorA, {
+      name: "Coffee",
+      priceCents: 350,
+      categoryId: CAT_A,
+      taxRateBps: 1900,
+      baseUnit: "piece",
+      saleUnitLabel: "Stück",
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.priceCents).toBe(350);
+    expect(result.data.currency).toBe("EUR");
+    expect(result.data.category.name).toBe("Drinks");
+    expect(result.data.active).toBe(true);
+    expect(mocks.mockInsert).toHaveBeenCalled();
+  });
+
+  it("rejects TND payload when organization currency is EUR", async () => {
+    mocks.mockSelect.mockReturnValueOnce({
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([{ currency: "EUR" }]),
+    });
+
+    const result = await createCatalogProduct(actorA, {
+      name: "Coffee",
+      priceCents: 1250,
+      currency: "TND",
+      categoryId: CAT_A,
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("currency_mismatch");
+    expect(mocks.mockInsert).not.toHaveBeenCalled();
+  });
+
+  it("accepts TND millimes when organization currency is TND", async () => {
+    mocks.mockSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([{ currency: "TND" }]),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([
+          { id: CAT_A, orgId: ORG_A, name: "Drinks" },
+        ]),
+      });
+    chainInsert({ ...productRow, priceCents: 1250, currency: "TND" });
+
+    const result = await createCatalogProduct(actorA, {
+      name: "Coffee",
+      priceCents: 1250,
+      currency: "TND",
+      categoryId: CAT_A,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.currency).toBe("TND");
+    expect(result.data.priceCents).toBe(1250);
+  });
+
+  it("rejects a category that belongs to another organization", async () => {
+    mocks.mockSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([{ currency: "EUR" }]),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([]),
+      });
+
+    const result = await createCatalogProduct(actorA, {
+      name: "Coffee",
+      priceCents: 350,
+      categoryId: CAT_A,
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("CATEGORY_NOT_FOUND");
+  });
+
+  it("lists only the authenticated organization products", async () => {
+    const chain = chainSelect([
+      { product: productRow, categoryName: "Drinks" },
+    ]);
+
+    const result = await listCatalogProducts(actorA);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data).toHaveLength(1);
+    expect(result.data[0]?.orgId).toBe(ORG_A);
+    expect(chain.where).toHaveBeenCalled();
+  });
+
+  it("does not return a product from another organization", async () => {
+    chainSelect([]);
+    const result = await getCatalogProduct(
+      { customerId: "cust-b", orgId: ORG_B },
+      PROD_A,
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("PRODUCT_NOT_FOUND");
+  });
+
+  it("updates price without touching historical sale tables", async () => {
+    mocks.mockSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        innerJoin: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([
+          { product: productRow, categoryName: "Drinks" },
+        ]),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([{ currency: "EUR" }]),
+      });
+    chainUpdate({ ...productRow, priceCents: 400 });
+
+    const result = await updateCatalogProduct(actorA, PROD_A, { priceCents: 400 });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.priceCents).toBe(400);
+    expect(catalogWritesFinancialTables()).toBe(false);
+  });
+
+  it("deactivates a product instead of deleting it", async () => {
+    mocks.mockSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        innerJoin: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([
+          { product: productRow, categoryName: "Drinks" },
+        ]),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([{ currency: "EUR" }]),
+      });
+    chainUpdate({ ...productRow, status: "inactive" });
+
+    const result = await setCatalogProductStatus(actorA, PROD_A, "inactive");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.status).toBe("inactive");
+    expect(result.data.active).toBe(false);
+  });
+});

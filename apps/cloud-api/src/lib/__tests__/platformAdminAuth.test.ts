@@ -13,6 +13,9 @@ describe("platform admin route classification", () => {
     expect(isPublicUnauthenticatedRoute("/portal/invoices/inv/html", "GET", "production")).toBe(
       true,
     );
+    expect(isPublicUnauthenticatedRoute("/portal/products", "GET", "production")).toBe(
+      true,
+    );
     expect(isPublicUnauthenticatedRoute("/devices/bind", "POST", "production")).toBe(
       true,
     );
@@ -62,6 +65,8 @@ describe("platform admin route classification", () => {
     expect(isPlatformAdminRoute("/licenses/verify", "POST")).toBe(false);
     expect(isPlatformAdminRoute("/portal/invoices/abc/html", "GET")).toBe(false);
     expect(isPlatformAdminRoute("/portal/receipts", "GET")).toBe(false);
+    expect(isPlatformAdminRoute("/portal/products", "GET")).toBe(false);
+    expect(isPlatformAdminRoute("/portal/product-categories", "POST")).toBe(false);
     expect(isPlatformAdminRoute("/webhooks/stripe", "POST")).toBe(false);
     expect(isPlatformAdminRoute("/admin/auth/login", "POST")).toBe(false);
     expect(isPlatformAdminRoute("/admin/auth/me", "GET")).toBe(false);
