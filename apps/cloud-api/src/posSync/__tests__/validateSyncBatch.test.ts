@@ -67,6 +67,191 @@ describe("validateSyncBatchRequest", () => {
     }
   });
 
+  it("accepts explicit financialCalculationVersion 1 and 2 on receipts", () => {
+    const result = validateSyncBatchRequest({
+      deviceId: DEVICE_ID,
+      licenseKey: "CSTY-TEST",
+      batch: { batchId: BATCH_ID },
+      events: [
+        {
+          eventId: EVENT_ID,
+          type: "receipt",
+          payload: {
+            localReceiptId: "rcpt-v1",
+            netCents: 11340,
+            taxCents: 2660,
+            grossCents: 14000,
+            soldAt: "2026-11-29T10:00:00.000Z",
+            financialCalculationVersion: 1,
+          },
+        },
+        {
+          eventId: "33333333-3333-4333-8333-333333333333",
+          type: "receipt",
+          payload: {
+            localReceiptId: "rcpt-v2",
+            netCents: 11765,
+            taxCents: 2235,
+            grossCents: 14000,
+            soldAt: "2026-11-29T10:00:00.000Z",
+            financialCalculationVersion: 2,
+            originalLines: [
+              {
+                lineIndex: 0,
+                quantity: 2,
+                unitPriceCents: 7000,
+                preDiscountGrossCents: 14000,
+                itemDiscountCents: 0,
+                cartDiscountCents: 0,
+                finalGrossCents: 14000,
+                taxCents: 2235,
+                netCents: 11765,
+                taxRateBps: 1900,
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.request.events[0]?.ingestError).toBeUndefined();
+    expect(result.request.events[1]?.ingestError).toBeUndefined();
+    expect(
+      (result.request.events[0]?.payload as { financialCalculationVersion?: number })
+        .financialCalculationVersion,
+    ).toBe(1);
+    expect(
+      (result.request.events[1]?.payload as { financialCalculationVersion?: number })
+        .financialCalculationVersion,
+    ).toBe(2);
+  });
+
+  it("requires reconciling originalLines for version 2 receipts", () => {
+    const incomplete = validateSyncBatchRequest({
+      deviceId: DEVICE_ID,
+      licenseKey: "CSTY-TEST",
+      batch: { batchId: BATCH_ID },
+      events: [
+        {
+          eventId: EVENT_ID,
+          type: "receipt",
+          payload: {
+            localReceiptId: "rcpt-v2",
+            netCents: 11765,
+            taxCents: 2235,
+            grossCents: 14000,
+            soldAt: "2026-11-29T10:00:00.000Z",
+            financialCalculationVersion: 2,
+          },
+        },
+      ],
+    });
+    expect(incomplete.ok).toBe(true);
+    if (!incomplete.ok) return;
+    expect(incomplete.request.events[0]?.ingestError?.code).toBe("invalid_payload");
+
+    const complete = validateSyncBatchRequest({
+      deviceId: DEVICE_ID,
+      licenseKey: "CSTY-TEST",
+      batch: { batchId: BATCH_ID },
+      events: [
+        {
+          eventId: EVENT_ID,
+          type: "receipt",
+          payload: {
+            localReceiptId: "rcpt-v2",
+            netCents: 11765,
+            taxCents: 2235,
+            grossCents: 14000,
+            soldAt: "2026-11-29T10:00:00.000Z",
+            financialCalculationVersion: 2,
+            originalLines: [
+              {
+                lineIndex: 0,
+                originalLineId: "line-a",
+                quantity: 2,
+                unitPriceCents: 7000,
+                preDiscountGrossCents: 14000,
+                itemDiscountCents: 0,
+                cartDiscountCents: 0,
+                finalGrossCents: 14000,
+                taxCents: 2235,
+                netCents: 11765,
+                taxRateBps: 1900,
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(complete.ok).toBe(true);
+    if (!complete.ok) return;
+    expect(complete.request.events[0]?.ingestError).toBeUndefined();
+  });
+
+  it("keeps an omitted financialCalculationVersion backward compatible", () => {
+    const result = validateSyncBatchRequest({
+      deviceId: DEVICE_ID,
+      licenseKey: "CSTY-TEST",
+      batch: { batchId: BATCH_ID },
+      events: [
+        {
+          eventId: EVENT_ID,
+          type: "receipt",
+          payload: {
+            localReceiptId: "rcpt-legacy-client",
+            netCents: 1000,
+            grossCents: 1190,
+            soldAt: "2026-07-08T10:05:00.000Z",
+          },
+        },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.request.events[0]?.ingestError).toBeUndefined();
+    expect(result.request.events[0]?.payload).not.toHaveProperty("financialCalculationVersion");
+  });
+
+  it("isolates unknown and invalid financialCalculationVersion as ingest errors", () => {
+    const result = validateSyncBatchRequest({
+      deviceId: DEVICE_ID,
+      licenseKey: "CSTY-TEST",
+      batch: { batchId: BATCH_ID },
+      events: [
+        {
+          eventId: EVENT_ID,
+          type: "receipt",
+          payload: {
+            localReceiptId: "rcpt-unknown",
+            netCents: 11765,
+            taxCents: 2235,
+            grossCents: 14000,
+            soldAt: "2026-11-29T10:00:00.000Z",
+            financialCalculationVersion: 3,
+          },
+        },
+        {
+          eventId: "33333333-3333-4333-8333-333333333333",
+          type: "receipt",
+          payload: {
+            localReceiptId: "rcpt-invalid-type",
+            netCents: 11765,
+            taxCents: 2235,
+            grossCents: 14000,
+            soldAt: "2026-11-29T10:00:00.000Z",
+            financialCalculationVersion: "2",
+          },
+        },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.request.events[0]?.ingestError?.code).toBe("invalid_payload");
+    expect(result.request.events[1]?.ingestError?.code).toBe("invalid_payload");
+  });
+
   it("accepts receipt and payment events", () => {
     const result = validateSyncBatchRequest({
       deviceId: DEVICE_ID,

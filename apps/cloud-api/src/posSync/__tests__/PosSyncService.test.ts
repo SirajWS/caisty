@@ -597,6 +597,377 @@ describe("PosSyncService entity upserts", () => {
     expect(result.code).toBe("currency_mismatch");
   });
 
+  const fixtureAOriginalLines = [
+    {
+      lineIndex: 0,
+      originalLineId: "line-a",
+      productName: "Burger",
+      sku: "BRG",
+      quantity: 2,
+      unitPriceCents: 7000,
+      preDiscountGrossCents: 14000,
+      itemDiscountCents: 0,
+      cartDiscountCents: 0,
+      finalGrossCents: 14000,
+      taxCents: 2235,
+      netCents: 11765,
+      taxRateBps: 1900,
+    },
+  ];
+
+  it("persists explicit version 2 amounts without rewriting them as additive VAT", async () => {
+    chainSelect([]);
+    const values = vi.fn().mockReturnValue({
+      returning: vi.fn().mockResolvedValue([{ id: "cloud-v2" }]),
+    });
+    mocks.mockInsert.mockReturnValue({ values });
+
+    const result = await service.upsertReceipt(
+      {
+        localReceiptId: "s-v2",
+        receiptNumber: "R20261129-K01-0009",
+        netCents: 11765,
+        taxCents: 2235,
+        grossCents: 14000,
+        currency: "TND",
+        soldAt: "2026-11-29T12:00:00.000Z",
+        financialCalculationVersion: 2,
+        originalLines: fixtureAOriginalLines,
+      },
+      auth,
+      "batch-v2",
+      "TND",
+      "K01",
+    );
+
+    expect(result.status).toBe("accepted");
+    expect(values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        netCents: 11765,
+        taxCents: 2235,
+        grossCents: 14000,
+        financialCalculationVersion: 2,
+      }),
+    );
+    expect(values).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          finalGrossCents: 14000,
+          taxCents: 2235,
+          netCents: 11765,
+          taxRateBps: 1900,
+        }),
+      ]),
+    );
+  });
+
+  it("rejects version 2 receipts without original line snapshots", async () => {
+    const result = await service.upsertReceipt(
+      {
+        localReceiptId: "s-v2-incomplete",
+        receiptNumber: "R20261129-K01-0010",
+        netCents: 11765,
+        taxCents: 2235,
+        grossCents: 14000,
+        currency: "TND",
+        soldAt: "2026-11-29T12:00:00.000Z",
+        financialCalculationVersion: 2,
+      },
+      auth,
+      "batch-v2-incomplete",
+      "TND",
+      "K01",
+    );
+    expect(result.status).toBe("failed");
+    expect(result.code).toBe("invalid_payload");
+    expect(mocks.mockInsert).not.toHaveBeenCalled();
+  });
+
+  it("persists explicit version 1 amounts unchanged", async () => {
+    chainSelect([]);
+    const values = vi.fn().mockReturnValue({
+      returning: vi.fn().mockResolvedValue([{ id: "cloud-v1" }]),
+    });
+    mocks.mockInsert.mockReturnValue({ values });
+
+    const result = await service.upsertReceipt(
+      {
+        localReceiptId: "s-v1",
+        receiptNumber: "R20261129-K01-0008",
+        netCents: 11340,
+        taxCents: 2660,
+        grossCents: 14000,
+        currency: "TND",
+        soldAt: "2026-11-29T12:00:00.000Z",
+        financialCalculationVersion: 1,
+      },
+      auth,
+      "batch-v1",
+      "TND",
+      "K01",
+    );
+
+    expect(result.status).toBe("accepted");
+    expect(values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        netCents: 11340,
+        taxCents: 2660,
+        grossCents: 14000,
+        financialCalculationVersion: 1,
+      }),
+    );
+  });
+
+  it("stores omitted financialCalculationVersion as null", async () => {
+    chainSelect([]);
+    const values = vi.fn().mockReturnValue({
+      returning: vi.fn().mockResolvedValue([{ id: "cloud-omitted" }]),
+    });
+    mocks.mockInsert.mockReturnValue({ values });
+
+    await service.upsertReceipt(
+      {
+        localReceiptId: "s-omit",
+        receiptNumber: "R20261129-K01-0007",
+        netCents: 11340,
+        taxCents: 2660,
+        grossCents: 14000,
+        currency: "TND",
+        soldAt: "2026-11-29T12:00:00.000Z",
+      },
+      auth,
+      "batch-omit",
+      "TND",
+      "K01",
+    );
+
+    expect(values).toHaveBeenCalledWith(
+      expect.objectContaining({ financialCalculationVersion: null }),
+    );
+  });
+
+  it("acknowledges an identical versioned replay without rewriting financials", async () => {
+    mocks.mockSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([
+          {
+            id: "rcpt-v2",
+            netCents: 11765,
+            taxCents: 2235,
+            grossCents: 14000,
+            currency: "TND",
+            receiptNumber: "R20261129-K01-0009",
+            financialCalculationVersion: 2,
+          },
+        ]),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockResolvedValue(fixtureAOriginalLines),
+        limit: vi.fn().mockResolvedValue(fixtureAOriginalLines),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([
+          { id: "rcpt-v2", receiptNumber: "R20261129-K01-0009" },
+        ]),
+      });
+    const update = chainUpdate();
+
+    const result = await service.upsertReceipt(
+      {
+        localReceiptId: "s-v2",
+        receiptNumber: "R20261129-K01-0009",
+        netCents: 11765,
+        taxCents: 2235,
+        grossCents: 14000,
+        currency: "TND",
+        soldAt: "2026-11-29T12:00:00.000Z",
+        financialCalculationVersion: 2,
+        originalLines: fixtureAOriginalLines,
+      },
+      auth,
+      "batch-v2-retry",
+      "TND",
+      "K01",
+    );
+
+    expect(result.status).toBe("accepted");
+    expect(update.set).toHaveBeenCalledWith(
+      expect.not.objectContaining({ financialCalculationVersion: expect.anything() }),
+    );
+  });
+
+  it("rejects a conflicting original line snapshot without rewriting", async () => {
+    mocks.mockSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([
+          {
+            id: "rcpt-v2",
+            netCents: 11765,
+            taxCents: 2235,
+            grossCents: 14000,
+            currency: "TND",
+            receiptNumber: "R20261129-K01-0009",
+            financialCalculationVersion: 2,
+          },
+        ]),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockResolvedValue(fixtureAOriginalLines),
+      });
+
+    const result = await service.upsertReceipt(
+      {
+        localReceiptId: "s-v2",
+        receiptNumber: "R20261129-K01-0009",
+        netCents: 11765,
+        taxCents: 2235,
+        grossCents: 14000,
+        currency: "TND",
+        soldAt: "2026-11-29T12:00:00.000Z",
+        financialCalculationVersion: 2,
+        originalLines: [
+          {
+            ...fixtureAOriginalLines[0],
+            originalLineId: "line-other",
+          },
+        ],
+      },
+      auth,
+      "batch-line-conflict",
+      "TND",
+      "K01",
+    );
+
+    expect(result.status).toBe("failed");
+    expect(result.code).toBe("financial_conflict");
+    expect(mocks.mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("rejects a conflicting explicit financial version without rewriting", async () => {
+    chainSelect([
+      {
+        id: "rcpt-v2",
+        netCents: 11765,
+        taxCents: 2235,
+        grossCents: 14000,
+        currency: "TND",
+        receiptNumber: "R20261129-K01-0009",
+        financialCalculationVersion: 2,
+      },
+    ]);
+
+    const result = await service.upsertReceipt(
+      {
+        localReceiptId: "s-v2",
+        receiptNumber: "R20261129-K01-0009",
+        netCents: 11765,
+        taxCents: 2235,
+        grossCents: 14000,
+        currency: "TND",
+        soldAt: "2026-11-29T12:00:00.000Z",
+        financialCalculationVersion: 1,
+      },
+      auth,
+      "batch-v-conflict",
+      "TND",
+      "K01",
+    );
+
+    expect(result.status).toBe("failed");
+    expect(result.code).toBe("financial_version_conflict");
+    expect(mocks.mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("does not backfill a version onto an already ingested unversioned receipt", async () => {
+    chainSelect([
+      {
+        id: "rcpt-unknown",
+        netCents: 11340,
+        taxCents: 2660,
+        grossCents: 14000,
+        currency: "TND",
+        receiptNumber: "R20261129-K01-0001",
+        financialCalculationVersion: null,
+      },
+    ]);
+
+    const result = await service.upsertReceipt(
+      {
+        localReceiptId: "s-unknown",
+        receiptNumber: "R20261129-K01-0001",
+        netCents: 11340,
+        taxCents: 2660,
+        grossCents: 14000,
+        currency: "TND",
+        soldAt: "2026-11-29T12:00:00.000Z",
+        financialCalculationVersion: 1,
+      },
+      auth,
+      "batch-no-backfill",
+      "TND",
+      "K01",
+    );
+
+    expect(result.status).toBe("failed");
+    expect(result.code).toBe("financial_version_conflict");
+    expect(mocks.mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("accepts an older client replay of a versioned receipt without clearing the version", async () => {
+    mocks.mockSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([
+          {
+            id: "rcpt-v2",
+            netCents: 11765,
+            taxCents: 2235,
+            grossCents: 14000,
+            currency: "TND",
+            receiptNumber: "R20261129-K01-0009",
+            financialCalculationVersion: 2,
+          },
+        ]),
+      })
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue([
+          { id: "rcpt-v2", receiptNumber: "R20261129-K01-0009" },
+        ]),
+      });
+    const update = chainUpdate();
+
+    const result = await service.upsertReceipt(
+      {
+        localReceiptId: "s-v2",
+        receiptNumber: "R20261129-K01-0009",
+        netCents: 11765,
+        taxCents: 2235,
+        grossCents: 14000,
+        currency: "TND",
+        soldAt: "2026-11-29T12:00:00.000Z",
+      },
+      auth,
+      "batch-old-client",
+      "TND",
+      "K01",
+    );
+
+    expect(result.status).toBe("accepted");
+    expect(update.set).toHaveBeenCalled();
+    expect(update.set.mock.calls[0]?.[0]).not.toHaveProperty("financialCalculationVersion");
+  });
+
   it("records a payload ingestError as a failed event", async () => {
     chainSelect([]);
     const values = vi.fn().mockResolvedValue(undefined);

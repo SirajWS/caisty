@@ -1,7 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import {
+  asPosQuantity,
+  FINANCIAL_CALCULATION_VERSION,
+  isKnownFinancialCalculationVersion,
   isPosMoneyInteger,
   isSupportedBusinessCurrency,
+  validateOriginalLineFinancial,
+  validateOriginalReceiptFinancials,
 } from "../../../../packages/business-currency/src/index.ts";
 
 import { IdempotencyService } from "../billing/IdempotencyService.js";
@@ -11,6 +16,7 @@ import { devices } from "../db/schema/devices.js";
 import {
   posOrderLines,
   posOrders,
+  posReceiptOriginalLines,
   posReceipts,
   posSalePayments,
   posSyncBatches,
@@ -40,6 +46,7 @@ import type {
   PosSyncOrderPayload,
   PosSyncPaymentPayload,
   PosSyncReceiptEventPayload,
+  PosSyncReceiptOriginalLinePayload,
   PosSyncReceiptPayload,
   PosSyncShiftPayload,
   PosSyncChannelPayload,
@@ -69,6 +76,62 @@ function isUniqueViolation(err: unknown): boolean {
     "code" in err &&
     (err as { code?: string }).code === "23505"
   );
+}
+
+function snapshotLineKey(line: {
+  lineIndex: number;
+  originalLineId?: string | null;
+  sku?: string | null;
+  productName?: string | null;
+  quantity: number | string;
+  unitPriceCents: number;
+  preDiscountGrossCents: number;
+  itemDiscountCents: number;
+  cartDiscountCents: number;
+  finalGrossCents: number;
+  taxCents: number;
+  netCents: number;
+  taxRateBps: number;
+}) {
+  return JSON.stringify({
+    lineIndex: line.lineIndex,
+    originalLineId: line.originalLineId ?? null,
+    sku: line.sku ?? null,
+    productName: line.productName ?? null,
+    quantity: asPosQuantity(line.quantity),
+    unitPriceCents: line.unitPriceCents,
+    preDiscountGrossCents: line.preDiscountGrossCents,
+    itemDiscountCents: line.itemDiscountCents,
+    cartDiscountCents: line.cartDiscountCents,
+    finalGrossCents: line.finalGrossCents,
+    taxCents: line.taxCents,
+    netCents: line.netCents,
+    taxRateBps: line.taxRateBps,
+  });
+}
+
+function originalLinesMatch(
+  stored: Array<{
+    lineIndex: number;
+    originalLineId: string | null;
+    sku: string | null;
+    productName: string | null;
+    quantity: unknown;
+    unitPriceCents: number;
+    preDiscountGrossCents: number;
+    itemDiscountCents: number;
+    cartDiscountCents: number;
+    finalGrossCents: number;
+    taxCents: number;
+    netCents: number;
+    taxRateBps: number;
+  }>,
+  incoming: PosSyncReceiptOriginalLinePayload[],
+) {
+  if (stored.length !== incoming.length) return false;
+  const left = [...stored].sort((a, b) => a.lineIndex - b.lineIndex).map(snapshotLineKey);
+  const right = [...incoming].sort((a, b) => a.lineIndex - b.lineIndex).map(snapshotLineKey);
+  return left.every((value, i) => value === right[i]);
 }
 
 function isReceiptNumberUniqueViolation(err: unknown): boolean {
@@ -792,6 +855,94 @@ export class PosSyncService {
     };
   }
 
+  private financialVersionConflict() {
+    return {
+      status: "failed" as const,
+      code: "financial_version_conflict",
+      error:
+        "Receipt was already synced with a different or unknown financialCalculationVersion.",
+    };
+  }
+
+  private originalLinesConflict() {
+    return {
+      status: "failed" as const,
+      code: "financial_conflict",
+      error: "Receipt was already synced with different original line financials.",
+    };
+  }
+
+  private validateVersion2OriginalLines(payload: PosSyncReceiptPayload) {
+    if (payload.financialCalculationVersion !== FINANCIAL_CALCULATION_VERSION.INCLUSIVE) {
+      return { ok: true as const, lines: payload.originalLines ?? [] };
+    }
+    const parsed = [];
+    for (const line of payload.originalLines ?? []) {
+      const result = validateOriginalLineFinancial(
+        {
+          lineIndex: line.lineIndex,
+          originalLineId: line.originalLineId,
+          sku: line.sku,
+          productName: line.productName,
+          quantity: line.quantity,
+          unitPriceMinor: line.unitPriceCents,
+          preDiscountGrossMinor: line.preDiscountGrossCents,
+          itemDiscountMinor: line.itemDiscountCents,
+          allocatedCartDiscountMinor: line.cartDiscountCents,
+          finalGrossMinor: line.finalGrossCents,
+          taxMinor: line.taxCents,
+          netMinor: line.netCents,
+          taxRateBps: line.taxRateBps,
+        },
+        { requireInclusiveVat: true },
+      );
+      if (!result.ok) {
+        return {
+          ok: false as const,
+          status: "failed" as const,
+          code: "invalid_payload",
+          error: result.message,
+        };
+      }
+      parsed.push(result);
+    }
+    const reconciled = validateOriginalReceiptFinancials(parsed, {
+      grossMinor: payload.grossCents,
+      netMinor: payload.netCents,
+      taxMinor: payload.taxCents ?? 0,
+    });
+    if (!reconciled.ok) {
+      return {
+        ok: false as const,
+        status: "failed" as const,
+        code: "invalid_payload",
+        error: reconciled.message,
+      };
+    }
+    return { ok: true as const, lines: payload.originalLines ?? [] };
+  }
+
+  private async loadStoredOriginalLines(receiptId: string) {
+    return db
+      .select({
+        lineIndex: posReceiptOriginalLines.lineIndex,
+        originalLineId: posReceiptOriginalLines.originalLineId,
+        sku: posReceiptOriginalLines.sku,
+        productName: posReceiptOriginalLines.productName,
+        quantity: posReceiptOriginalLines.quantity,
+        unitPriceCents: posReceiptOriginalLines.unitPriceCents,
+        preDiscountGrossCents: posReceiptOriginalLines.preDiscountGrossCents,
+        itemDiscountCents: posReceiptOriginalLines.itemDiscountCents,
+        cartDiscountCents: posReceiptOriginalLines.cartDiscountCents,
+        finalGrossCents: posReceiptOriginalLines.finalGrossCents,
+        taxCents: posReceiptOriginalLines.taxCents,
+        netCents: posReceiptOriginalLines.netCents,
+        taxRateBps: posReceiptOriginalLines.taxRateBps,
+      })
+      .from(posReceiptOriginalLines)
+      .where(eq(posReceiptOriginalLines.receiptId, receiptId));
+  }
+
   private async upsertEntity(
     event: PosSyncEvent,
     auth: PosDeviceAuthContext,
@@ -1085,6 +1236,7 @@ export class PosSyncService {
         grossCents: posReceipts.grossCents,
         currency: posReceipts.currency,
         receiptNumber: posReceipts.receiptNumber,
+        financialCalculationVersion: posReceipts.financialCalculationVersion,
       })
       .from(posReceipts)
       .where(
@@ -1104,6 +1256,28 @@ export class PosSyncService {
       existing.currency !== currencyResult.currency
     ) {
       return this.financialConflict("Receipt");
+    }
+    const storedVersion = isKnownFinancialCalculationVersion(
+      existing.financialCalculationVersion,
+    )
+      ? existing.financialCalculationVersion
+      : null;
+    const incomingVersion = payload.financialCalculationVersion;
+    if (incomingVersion != null) {
+      if (storedVersion == null || storedVersion !== incomingVersion) {
+        return this.financialVersionConflict();
+      }
+    }
+    if (
+      storedVersion === FINANCIAL_CALCULATION_VERSION.INCLUSIVE &&
+      payload.originalLines
+    ) {
+      const incomingLines = this.validateVersion2OriginalLines(payload);
+      if (!incomingLines.ok) return incomingLines;
+      const storedLines = await this.loadStoredOriginalLines(existing.id);
+      if (!originalLinesMatch(storedLines, incomingLines.lines)) {
+        return this.originalLinesConflict();
+      }
     }
     if (
       existing.receiptNumber &&
@@ -1154,6 +1328,11 @@ export class PosSyncService {
         error: "Receipt money amounts must be integer minor units.",
       };
     }
+    const originalLines = this.validateVersion2OriginalLines({
+      ...payload,
+      taxCents,
+    });
+    if (!originalLines.ok) return originalLines;
 
     const numberCheck = this.validateIncomingReceiptNumber(
       payload.receiptNumber,
@@ -1203,26 +1382,55 @@ export class PosSyncService {
     }
 
     try {
-      const inserted = await db
-        .insert(posReceipts)
-        .values({
-          orgId: auth.orgId,
-          customerId: auth.customerId,
-          deviceId: auth.deviceId,
-          localReceiptId: payload.localReceiptId,
-          localOrderId: payload.localOrderId ?? null,
-          receiptNumber: payload.receiptNumber ?? null,
-          netCents: payload.netCents,
-          taxCents,
-          grossCents: payload.grossCents,
-          currency: currencyResult.currency,
-          soldAt,
-          fiscalStatus: payload.fiscalStatus ?? "pending",
-          status: DEFAULT_RECEIPT_STATUS,
-          syncBatchId: batchId,
-        })
-        .returning({ id: posReceipts.id });
-      const cloudReceiptId = inserted[0]?.id;
+      const inserted = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(posReceipts)
+          .values({
+            orgId: auth.orgId,
+            customerId: auth.customerId,
+            deviceId: auth.deviceId,
+            localReceiptId: payload.localReceiptId,
+            localOrderId: payload.localOrderId ?? null,
+            receiptNumber: payload.receiptNumber ?? null,
+            netCents: payload.netCents,
+            taxCents,
+            grossCents: payload.grossCents,
+            financialCalculationVersion: payload.financialCalculationVersion ?? null,
+            currency: currencyResult.currency,
+            soldAt,
+            fiscalStatus: payload.fiscalStatus ?? "pending",
+            status: DEFAULT_RECEIPT_STATUS,
+            syncBatchId: batchId,
+          })
+          .returning({ id: posReceipts.id });
+        if (
+          row &&
+          payload.financialCalculationVersion === FINANCIAL_CALCULATION_VERSION.INCLUSIVE &&
+          originalLines.lines.length
+        ) {
+          await tx.insert(posReceiptOriginalLines).values(
+            originalLines.lines.map((line) => ({
+              orgId: auth.orgId,
+              receiptId: row.id,
+              lineIndex: line.lineIndex,
+              originalLineId: line.originalLineId ?? null,
+              sku: line.sku ?? null,
+              productName: line.productName ?? null,
+              quantity: String(line.quantity),
+              unitPriceCents: line.unitPriceCents,
+              preDiscountGrossCents: line.preDiscountGrossCents,
+              itemDiscountCents: line.itemDiscountCents,
+              cartDiscountCents: line.cartDiscountCents,
+              finalGrossCents: line.finalGrossCents,
+              taxCents: line.taxCents,
+              netCents: line.netCents,
+              taxRateBps: line.taxRateBps,
+            })),
+          );
+        }
+        return row;
+      });
+      const cloudReceiptId = inserted?.id;
       return cloudReceiptId
         ? {
             status: "accepted" as const,

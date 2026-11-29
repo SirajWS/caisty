@@ -31,6 +31,7 @@ const receiptA = {
   taxCents: 2235,
   grossCents: 14000,
   currency: "TND",
+  financialCalculationVersion: null,
   soldAt: new Date("2026-11-28T10:00:00.000Z"),
   status: "active",
 };
@@ -97,5 +98,6 @@ describe("loadReceiptByIdentity", () => {
     expect(published.localReceiptId).toBe(LOCAL_UUID);
     expect(published).not.toHaveProperty("orgId");
     expect(published).not.toHaveProperty("customerId");
+    expect(published.financialCalculationVersion).toBeNull();
   });
 });

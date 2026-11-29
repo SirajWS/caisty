@@ -126,6 +126,153 @@ describe("composeReceiptSnapshot", () => {
     });
     expect(snapshot.currencyPrecision).toBe(3);
     expect(snapshot.grossCents).toBe(14000);
+    expect(snapshot.financialCalculationVersion).toBeNull();
+  });
+
+  it("exposes explicit version 2 without replacing stored inclusive amounts", () => {
+    const snapshot = composeReceiptSnapshot({
+      receipt: receipt({
+        currency: "TND",
+        netCents: 11765,
+        taxCents: 2235,
+        grossCents: 14000,
+        financialCalculationVersion: 2,
+      }),
+      payments: [payment("card", { currency: "TND", amountCents: 14000 })],
+      orderLines: [line({ unitPriceCents: 7000, lineTotalCents: 14000 })],
+      events: [],
+      localPaymentId: "pay-1",
+    });
+    expect(snapshot.financialCalculationVersion).toBe(2);
+    expect(snapshot.taxCents).toBe(2235);
+    expect(snapshot.netCents).toBe(11765);
+    expect(snapshot.grossCents).toBe(14000);
+    expect(snapshot.originalLineFinancialSource).toBe("legacy_reconstructed");
+    expect(snapshot.originalLinesAuthoritative).toBe(false);
+  });
+
+  it("exposes stored original line financials as authoritative and not reconstructed", () => {
+    const snapshot = composeReceiptSnapshot({
+      receipt: receipt({
+        currency: "TND",
+        netCents: 11765,
+        taxCents: 2235,
+        grossCents: 14000,
+        financialCalculationVersion: 2,
+      }),
+      payments: [payment("card", { currency: "TND", amountCents: 14000 })],
+      orderLines: [line({ unitPriceCents: 9999, lineTotalCents: 9999, taxRateBps: 700 })],
+      events: [],
+      localPaymentId: "pay-1",
+      storedOriginalLines: [
+        {
+          id: LINE_ID,
+          receiptId: RECEIPT_ID,
+          lineIndex: 0,
+          originalLineId: "line-a",
+          sku: "BRG",
+          productName: "Burger",
+          quantity: "2",
+          unitPriceCents: 7000,
+          preDiscountGrossCents: 14000,
+          itemDiscountCents: 0,
+          cartDiscountCents: 0,
+          finalGrossCents: 14000,
+          taxCents: 2235,
+          netCents: 11765,
+          taxRateBps: 1900,
+        },
+      ],
+    });
+    expect(snapshot.originalLinesAuthoritative).toBe(true);
+    expect(snapshot.originalLineFinancialSource).toBe("authoritative");
+    expect(snapshot.originalLines?.[0]?.originalLineTaxCents).toBe(2235);
+    expect(snapshot.originalLines?.[0]?.originalLineNetCents).toBe(11765);
+    expect(snapshot.originalLines?.[0]?.preDiscountGrossCents).toBe(14000);
+    expect(snapshot.originalLines?.[0]?.unitPriceCents).toBe(7000);
+    expect(snapshot.remainingAmountCents).toBe(14000);
+    expect(snapshot.remainingTaxCents).toBe(2235);
+  });
+
+  it("keeps leftover stored VAT after a version 2 partial refund", () => {
+    const snapshot = composeReceiptSnapshot({
+      receipt: receipt({
+        currency: "TND",
+        netCents: 11765,
+        taxCents: 2235,
+        grossCents: 14000,
+        financialCalculationVersion: 2,
+        status: "partial_refund",
+      }),
+      payments: [payment("card", { currency: "TND", amountCents: 14000 })],
+      orderLines: [line({ unitPriceCents: 7000, lineTotalCents: 14000 })],
+      events: [
+        {
+          eventId: EVENT_A,
+          receiptId: RECEIPT_ID,
+          eventType: "partial_refund",
+          occurredAt: new Date("2026-11-28T11:00:00.000Z"),
+          payload: {
+            amountCents: 7000,
+            taxCents: 1118,
+            netCents: 5882,
+            lines: [
+              {
+                lineIndex: 0,
+                originalLineId: "line-a",
+                qty: 1,
+                amountCents: 7000,
+                taxCents: 1118,
+                netCents: 5882,
+              },
+            ],
+          },
+        },
+      ],
+      localPaymentId: "pay-1",
+      storedOriginalLines: [
+        {
+          id: LINE_ID,
+          receiptId: RECEIPT_ID,
+          lineIndex: 0,
+          originalLineId: "line-a",
+          sku: "BRG",
+          productName: "Burger",
+          quantity: "2",
+          unitPriceCents: 7000,
+          preDiscountGrossCents: 14000,
+          itemDiscountCents: 0,
+          cartDiscountCents: 0,
+          finalGrossCents: 14000,
+          taxCents: 2235,
+          netCents: 11765,
+          taxRateBps: 1900,
+        },
+      ],
+    });
+    expect(snapshot.remainingAmountCents).toBe(7000);
+    expect(snapshot.remainingTaxCents).toBe(1117);
+    expect(snapshot.remainingNetCents).toBe(5883);
+    expect(snapshot.originalLines?.[0]?.remainingLineTaxCents).toBe(1117);
+    expect(snapshot.originalLines?.[0]?.remainingQty).toBe(1);
+  });
+
+  it("exposes explicit version 1 next to stored additive amounts", () => {
+    const snapshot = composeReceiptSnapshot({
+      receipt: receipt({
+        currency: "TND",
+        netCents: 11340,
+        taxCents: 2660,
+        grossCents: 14000,
+        financialCalculationVersion: 1,
+      }),
+      payments: [payment("card", { currency: "TND", amountCents: 14000 })],
+      orderLines: [line({ unitPriceCents: 7000, lineTotalCents: 14000 })],
+      events: [],
+      localPaymentId: "pay-1",
+    });
+    expect(snapshot.financialCalculationVersion).toBe(1);
+    expect(snapshot.taxCents).toBe(2660);
   });
 
   it("marks missing original lines as incomplete and blocks quantity refunds", () => {

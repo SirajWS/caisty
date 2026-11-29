@@ -11,6 +11,7 @@ import {
   posOrderLines,
   posOrders,
   posReceiptEvents,
+  posReceiptOriginalLines,
   posReceipts,
   posSalePayments,
 } from "../db/schema/posSync.js";
@@ -153,6 +154,23 @@ export type PortalReceiptDetailData = {
     netCents: number;
     taxCents: number;
     grossCents: number;
+    financialCalculationVersion: number | null;
+    originalLineFinancialSource: "authoritative" | "legacy_reconstructed" | "unavailable";
+    authoritativeOriginalLines: Array<{
+      lineIndex: number;
+      originalLineId: string | null;
+      productName: string | null;
+      sku: string | null;
+      quantity: string | number;
+      unitPriceCents: number;
+      preDiscountGrossCents: number;
+      itemDiscountCents: number;
+      cartDiscountCents: number;
+      finalGrossCents: number;
+      taxCents: number;
+      netCents: number;
+      taxRateBps: number;
+    }>;
   };
   events: PortalReceiptEventRecord[];
   timeline: PortalReceiptTimelineEntry[];
@@ -816,6 +834,7 @@ export async function fetchPortalReceiptDetail(
       fiscalStatus: posReceipts.fiscalStatus,
       status: posReceipts.status,
       localOrderId: posReceipts.localOrderId,
+      financialCalculationVersion: posReceipts.financialCalculationVersion,
       deviceName: devices.name,
       stationCode: devices.stationCode,
     })
@@ -906,6 +925,31 @@ export async function fetchPortalReceiptDetail(
     )
     .orderBy(asc(posReceiptEvents.occurredAt), asc(posReceiptEvents.createdAt));
 
+  const originalLineRows = await db
+    .select({
+      lineIndex: posReceiptOriginalLines.lineIndex,
+      originalLineId: posReceiptOriginalLines.originalLineId,
+      productName: posReceiptOriginalLines.productName,
+      sku: posReceiptOriginalLines.sku,
+      quantity: posReceiptOriginalLines.quantity,
+      unitPriceCents: posReceiptOriginalLines.unitPriceCents,
+      preDiscountGrossCents: posReceiptOriginalLines.preDiscountGrossCents,
+      itemDiscountCents: posReceiptOriginalLines.itemDiscountCents,
+      cartDiscountCents: posReceiptOriginalLines.cartDiscountCents,
+      finalGrossCents: posReceiptOriginalLines.finalGrossCents,
+      taxCents: posReceiptOriginalLines.taxCents,
+      netCents: posReceiptOriginalLines.netCents,
+      taxRateBps: posReceiptOriginalLines.taxRateBps,
+    })
+    .from(posReceiptOriginalLines)
+    .where(
+      and(
+        eq(posReceiptOriginalLines.orgId, orgId),
+        eq(posReceiptOriginalLines.receiptId, receiptId),
+      ),
+    )
+    .orderBy(asc(posReceiptOriginalLines.lineIndex));
+
   const events = eventRows.map(mapPortalReceiptEventRecord);
   const portalEvents = events.map(sanitizeEventForPortal);
   const refundedAmountCents = computeRefundedAmountCents(events);
@@ -931,6 +975,10 @@ export async function fetchPortalReceiptDetail(
       netCents: row.netCents,
       taxCents: row.taxCents,
       grossCents: row.grossCents,
+      financialCalculationVersion: row.financialCalculationVersion ?? null,
+      originalLineFinancialSource:
+        originalLineRows.length > 0 ? "authoritative" : "legacy_reconstructed",
+      authoritativeOriginalLines: originalLineRows,
     },
     events: portalEvents,
     timeline: buildPortalReceiptTimeline({

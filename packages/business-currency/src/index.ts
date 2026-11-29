@@ -25,3 +25,27 @@ export {
   formatPosQuantity,
   parsePosSyncQuantity,
 } from "./quantity";
+export {
+  FINANCIAL_CALCULATION_VERSION,
+  TAX_RATE_BPS_MAX,
+  TAX_RATE_BPS_SCALE,
+  allocateLargestRemainder,
+  allocateStoredFinancialShare,
+  applyBpsDiscount,
+  buildInclusiveReceiptFromDiscountedLines,
+  extractInclusiveVat,
+  extractInclusiveVatLines,
+  extractLegacyAdditiveVat,
+  isKnownFinancialCalculationVersion,
+  parseFinancialCalculationVersion,
+  roundMulDiv,
+  type FinancialCalculationVersion,
+  type InclusiveBreakdown,
+  type InclusiveVatErrorCode,
+  type InclusiveVatResult,
+} from "./inclusiveVat";
+export {
+  validateOriginalLineFinancial,
+  validateOriginalReceiptFinancials,
+  type OriginalLineFinancial,
+} from "./originalLineSnapshot";

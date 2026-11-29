@@ -4,18 +4,25 @@
  * stored receipt gross/net/tax from catalog.
  */
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
-import { asPosQuantity, getCurrencyPrecision } from "../../../../packages/business-currency/src/index.ts";
+import {
+  asPosQuantity,
+  FINANCIAL_CALCULATION_VERSION,
+  getCurrencyPrecision,
+  isKnownFinancialCalculationVersion,
+} from "../../../../packages/business-currency/src/index.ts";
 
 import { db } from "../db/client.js";
 import {
   posOrderLines,
   posOrders,
   posReceiptEvents,
+  posReceiptOriginalLines,
   posReceipts,
   posSalePayments,
 } from "../db/schema/posSync.js";
 import {
   buildOriginalLineSnapshots,
+  remainingAuthoritativeRefundable,
   remainingRefundable,
   type PreviousRefundRow,
 } from "./posRefundCalc.js";
@@ -46,6 +53,7 @@ type ReceiptRow = {
   taxCents: number;
   grossCents: number;
   currency: string;
+  financialCalculationVersion?: number | null;
   fiscalStatus: string;
   status: string;
   soldAt: Date;
@@ -74,6 +82,24 @@ type LineRow = {
   unitPriceCents: number;
   lineTotalCents: number;
   taxRateBps: number | null;
+};
+
+type StoredOriginalLineRow = {
+  id: string;
+  receiptId: string;
+  lineIndex: number;
+  originalLineId: string | null;
+  sku: string | null;
+  productName: string | null;
+  quantity: unknown;
+  unitPriceCents: number;
+  preDiscountGrossCents: number;
+  itemDiscountCents: number;
+  cartDiscountCents: number;
+  finalGrossCents: number;
+  taxCents: number;
+  netCents: number;
+  taxRateBps: number;
 };
 
 type EventRow = {
@@ -204,6 +230,7 @@ export function composeReceiptSnapshot(input: {
   orderLines: LineRow[];
   events: EventRow[];
   localPaymentId: string | null;
+  storedOriginalLines?: StoredOriginalLineRow[];
 }): PosPullReceiptSnapshot {
   const receipt = input.receipt;
   const events = uniqueByEventId(input.events);
@@ -215,42 +242,168 @@ export function composeReceiptSnapshot(input: {
     })),
   );
 
-  const rawLines = input.orderLines
-    .map((line) => ({
-      originalLineId: line.id,
-      lineIndex: line.lineIndex,
-      productName: line.productName,
-      sku: line.sku,
-      quantity: asPosQuantity(line.quantity),
-      unitPriceCents: line.unitPriceCents,
-      lineTotalCents: line.lineTotalCents,
-      taxRateBps: line.taxRateBps,
-    }))
-    .filter((line) => Number.isFinite(line.quantity) && line.quantity > 0);
+  const authoritativeRows = (input.storedOriginalLines ?? []).filter(
+    (line) => line.receiptId === receipt.id,
+  );
+  const originalLinesAuthoritative = authoritativeRows.length > 0;
+
+  const rawLines = originalLinesAuthoritative
+    ? authoritativeRows.map((line) => ({
+        originalLineId: line.originalLineId ?? line.id,
+        lineIndex: line.lineIndex,
+        productName: line.productName,
+        sku: line.sku,
+        quantity: asPosQuantity(line.quantity),
+        unitPriceCents: line.unitPriceCents,
+        lineTotalCents: line.preDiscountGrossCents,
+        taxRateBps: line.taxRateBps,
+        afterCartCents: line.finalGrossCents,
+        taxCents: line.taxCents,
+        netCents: line.netCents,
+        itemDiscountCents: line.itemDiscountCents,
+        cartDiscountCents: line.cartDiscountCents,
+        preDiscountGrossCents: line.preDiscountGrossCents,
+      }))
+    : input.orderLines
+        .map((line) => ({
+          originalLineId: line.id,
+          lineIndex: line.lineIndex,
+          productName: line.productName,
+          sku: line.sku,
+          quantity: asPosQuantity(line.quantity),
+          unitPriceCents: line.unitPriceCents,
+          lineTotalCents: line.lineTotalCents,
+          taxRateBps: line.taxRateBps,
+        }))
+        .filter((line) => Number.isFinite(line.quantity) && line.quantity > 0);
 
   const originalLinesComplete =
-    rawLines.length > 0 && rawLines.every((line) => lineComplete(line));
-  const snapshots = originalLinesComplete
-    ? buildOriginalLineSnapshots({
-        grossCents: receipt.grossCents,
-        taxCents: receipt.taxCents,
-        lines: rawLines,
-      })
-    : [];
-  const remaining = remainingRefundable({
+    rawLines.length > 0 &&
+    rawLines.every((line) =>
+      originalLinesAuthoritative
+        ? Number.isFinite(line.quantity) && line.quantity > 0
+        : lineComplete(line),
+    );
+  const version2 =
+    isKnownFinancialCalculationVersion(receipt.financialCalculationVersion) &&
+    receipt.financialCalculationVersion === FINANCIAL_CALCULATION_VERSION.INCLUSIVE;
+
+  const snapshots = originalLinesAuthoritative
+    ? authoritativeRows.map((line) => ({
+        lineIndex: line.lineIndex,
+        productName: line.productName,
+        sku: line.sku,
+        originalQty: asPosQuantity(line.quantity),
+        unitPriceCents: line.unitPriceCents,
+        lineTotalCents: line.preDiscountGrossCents,
+        taxRateBps: line.taxRateBps,
+        afterCartCents: line.finalGrossCents,
+        taxCents: line.taxCents,
+      }))
+    : originalLinesComplete
+      ? buildOriginalLineSnapshots({
+          grossCents: receipt.grossCents,
+          taxCents: receipt.taxCents,
+          lines: rawLines,
+        })
+      : [];
+
+  let remaining = remainingRefundable({
     originalGrossCents: receipt.grossCents,
     originalTaxCents: receipt.taxCents,
     lines: snapshots,
     previous,
   });
+  let remainingTaxCents = remaining.remainingTaxMinor;
+  let remainingNetCents = remaining.remainingNetMinor;
+  let quantityRefundsSupported = originalLinesComplete && !remaining.ambiguousLineQty;
+  const remainingByLine = new Map<
+    number,
+    {
+      remainingQty: number;
+      refundedQty: number;
+      remainingAmountMinor: number;
+      remainingTaxMinor: number;
+      remainingNetMinor: number;
+      refundedGrossMinor?: number;
+      refundedTaxMinor?: number;
+      refundedNetMinor?: number;
+    }
+  >();
+  for (const line of remaining.lines) {
+    remainingByLine.set(line.lineIndex, line);
+  }
 
+  if (version2) {
+    const authoritative = remainingAuthoritativeRefundable({
+      originalGrossCents: receipt.grossCents,
+      originalTaxCents: receipt.taxCents,
+      originalNetCents: receipt.netCents,
+      lines: authoritativeRows.map((line) => ({
+        originalLineId: line.originalLineId ?? line.id,
+        lineIndex: line.lineIndex,
+        productName: line.productName,
+        sku: line.sku,
+        originalQty: asPosQuantity(line.quantity),
+        unitPriceCents: line.unitPriceCents,
+        preDiscountGrossCents: line.preDiscountGrossCents,
+        itemDiscountCents: line.itemDiscountCents,
+        cartDiscountCents: line.cartDiscountCents,
+        finalGrossCents: line.finalGrossCents,
+        taxCents: line.taxCents,
+        netCents: line.netCents,
+        taxRateBps: line.taxRateBps,
+      })),
+      previous,
+    });
+    if (!authoritative.ok) {
+      remaining = {
+        remainingTotalMinor: 0,
+        remainingTaxMinor: 0,
+        remainingNetMinor: 0,
+        ambiguousLineQty: false,
+        fullyRefunded: false,
+        lines: [],
+      };
+      remainingTaxCents = 0;
+      remainingNetCents = 0;
+      quantityRefundsSupported = false;
+      remainingByLine.clear();
+    } else {
+      remaining = authoritative;
+      remainingTaxCents = authoritative.remainingTaxMinor;
+      remainingNetCents = authoritative.remainingNetMinor;
+      quantityRefundsSupported = originalLinesComplete && !authoritative.ambiguousLineQty;
+      remainingByLine.clear();
+      for (const line of authoritative.lines) {
+        remainingByLine.set(line.lineIndex, line);
+      }
+    }
+  }
+
+  const displayLines =
+    remaining.lines.length > 0
+      ? remaining.lines
+      : snapshots.map((line) => ({
+          ...line,
+          refundedQty: 0,
+          remainingQty: 0,
+          remainingAmountMinor: 0,
+          remainingTaxMinor: 0,
+          remainingNetMinor: 0,
+        }));
   const originalLines: PosPullReceiptOriginalLine[] = originalLinesComplete
-    ? remaining.lines.map((line) => {
+    ? displayLines.map((line) => {
         const stored = rawLines.find((row) => row.lineIndex === line.lineIndex);
-        const originalDiscountCents = Math.max(
-          0,
-          (stored?.lineTotalCents ?? line.lineTotalCents) - line.afterCartCents,
-        );
+        const originalDiscountCents = originalLinesAuthoritative
+          ? (stored && "itemDiscountCents" in stored
+              ? Number(stored.itemDiscountCents) + Number(stored.cartDiscountCents)
+              : 0)
+          : Math.max(
+              0,
+              (stored?.lineTotalCents ?? ("lineTotalCents" in line ? Number(line.lineTotalCents) : line.afterCartCents)) -
+                line.afterCartCents,
+            );
         return {
           originalLineId: stored?.originalLineId ?? null,
           lineIndex: line.lineIndex,
@@ -260,12 +413,27 @@ export function composeReceiptSnapshot(input: {
           unitPriceCents: line.unitPriceCents,
           originalDiscountCents,
           originalLineGrossCents: line.afterCartCents,
-          originalLineNetCents: Math.max(0, line.afterCartCents - line.taxCents),
+          originalLineNetCents: originalLinesAuthoritative
+            ? Number(stored && "netCents" in stored ? stored.netCents : line.afterCartCents - line.taxCents)
+            : Math.max(0, line.afterCartCents - line.taxCents),
           originalLineTaxCents: line.taxCents,
           taxRateBps: line.taxRateBps,
           complete: true,
-          refundedQty: line.refundedQty,
-          remainingQty: line.remainingQty,
+          refundedQty: remainingByLine.get(line.lineIndex)?.refundedQty ?? line.refundedQty,
+          remainingQty: remainingByLine.get(line.lineIndex)?.remainingQty ?? line.remainingQty,
+          remainingLineGrossCents: remainingByLine.get(line.lineIndex)?.remainingAmountMinor,
+          remainingLineTaxCents: remainingByLine.get(line.lineIndex)?.remainingTaxMinor,
+          remainingLineNetCents: remainingByLine.get(line.lineIndex)?.remainingNetMinor,
+          refundedLineGrossCents: remainingByLine.get(line.lineIndex)?.refundedGrossMinor,
+          refundedLineTaxCents: remainingByLine.get(line.lineIndex)?.refundedTaxMinor,
+          refundedLineNetCents: remainingByLine.get(line.lineIndex)?.refundedNetMinor,
+          ...(originalLinesAuthoritative
+            ? {
+                preDiscountGrossCents: stored && "preDiscountGrossCents" in stored ? stored.preDiscountGrossCents : undefined,
+                itemDiscountCents: stored && "itemDiscountCents" in stored ? stored.itemDiscountCents : undefined,
+                cartDiscountCents: stored && "cartDiscountCents" in stored ? stored.cartDiscountCents : undefined,
+              }
+            : {}),
         };
       })
     : [];
@@ -300,6 +468,11 @@ export function composeReceiptSnapshot(input: {
     taxCents: receipt.taxCents,
     grossCents: receipt.grossCents,
     currency: receipt.currency,
+    financialCalculationVersion: isKnownFinancialCalculationVersion(
+      receipt.financialCalculationVersion,
+    )
+      ? receipt.financialCalculationVersion
+      : null,
     fiscalStatus: receipt.fiscalStatus,
     status: receipt.status,
     soldAt: iso(receipt.soldAt),
@@ -312,9 +485,17 @@ export function composeReceiptSnapshot(input: {
     originalPayments: payment.originalPayments,
     originalLinesComplete,
     originalLines,
-    quantityRefundsSupported: originalLinesComplete && !remaining.ambiguousLineQty,
+    originalLinesAuthoritative,
+    originalLineFinancialSource: originalLinesAuthoritative
+      ? "authoritative"
+      : originalLinesComplete
+        ? "legacy_reconstructed"
+        : "unavailable",
+    quantityRefundsSupported,
     refundedAmountCents,
     remainingAmountCents: remaining.remainingTotalMinor,
+    remainingTaxCents,
+    remainingNetCents,
     refundEventCount,
     correctionEvents,
     correctionEventsTruncated: correctionSource.length > MAX_RECEIPT_CORRECTION_EVENTS,
@@ -413,6 +594,36 @@ export async function hydrateReceiptSnapshots(
           .orderBy(asc(posReceiptEvents.occurredAt), asc(posReceiptEvents.id))
       : [];
 
+  const storedOriginalLines: StoredOriginalLineRow[] =
+    receiptIds.length > 0
+      ? await db
+          .select({
+            id: posReceiptOriginalLines.id,
+            receiptId: posReceiptOriginalLines.receiptId,
+            lineIndex: posReceiptOriginalLines.lineIndex,
+            originalLineId: posReceiptOriginalLines.originalLineId,
+            sku: posReceiptOriginalLines.sku,
+            productName: posReceiptOriginalLines.productName,
+            quantity: posReceiptOriginalLines.quantity,
+            unitPriceCents: posReceiptOriginalLines.unitPriceCents,
+            preDiscountGrossCents: posReceiptOriginalLines.preDiscountGrossCents,
+            itemDiscountCents: posReceiptOriginalLines.itemDiscountCents,
+            cartDiscountCents: posReceiptOriginalLines.cartDiscountCents,
+            finalGrossCents: posReceiptOriginalLines.finalGrossCents,
+            taxCents: posReceiptOriginalLines.taxCents,
+            netCents: posReceiptOriginalLines.netCents,
+            taxRateBps: posReceiptOriginalLines.taxRateBps,
+          })
+          .from(posReceiptOriginalLines)
+          .where(
+            and(
+              eq(posReceiptOriginalLines.orgId, orgId),
+              inArray(posReceiptOriginalLines.receiptId, receiptIds),
+            ),
+          )
+          .orderBy(asc(posReceiptOriginalLines.lineIndex))
+      : [];
+
   const orderIdByDeviceLocal = new Map(
     orders.map((row) => [`${row.deviceId}:${row.localOrderId}`, row.id]),
   );
@@ -427,6 +638,7 @@ export async function hydrateReceiptSnapshots(
       orderLines: orderId ? lines.filter((line) => line.orderId === orderId) : [],
       events: events.filter((event) => event.receiptId === receipt.id),
       localPaymentId: localPaymentIdByReceipt.get(receipt.id) ?? null,
+      storedOriginalLines: storedOriginalLines.filter((line) => line.receiptId === receipt.id),
     });
   });
 }

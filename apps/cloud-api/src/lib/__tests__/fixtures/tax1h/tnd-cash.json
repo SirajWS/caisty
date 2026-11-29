@@ -1,0 +1,73 @@
+{
+  "generatedBy": "Caisty-Pos/src/lib/tax1hPosGeneratedPayload.js",
+  "events": [
+    {
+      "eventId": "b7d63979-615e-42ed-b5e0-1f11a635e517",
+      "type": "order",
+      "payload": {
+        "localOrderId": "tax1h-tnd-cash",
+        "currency": "TND",
+        "status": "closed",
+        "totalCents": 14000,
+        "soldAt": "2026-11-29T12:00:00.000Z",
+        "lines": [
+          {
+            "lineIndex": 0,
+            "productName": "BURGER",
+            "sku": "p-burger",
+            "quantity": 2,
+            "unitPriceCents": 7000,
+            "lineTotalCents": 14000,
+            "taxRateBps": 1900
+          }
+        ]
+      }
+    },
+    {
+      "eventId": "4fd99e8b-69e0-4665-a801-f76759b141b4",
+      "type": "receipt",
+      "payload": {
+        "localOrderId": "tax1h-tnd-cash",
+        "currency": "TND",
+        "localReceiptId": "tax1h-tnd-cash",
+        "receiptNumber": "tax1h-tnd-cash",
+        "netCents": 11765,
+        "taxCents": 2235,
+        "grossCents": 14000,
+        "soldAt": "2026-11-29T12:00:00.000Z",
+        "fiscalStatus": "pending",
+        "financialCalculationVersion": 2,
+        "originalLines": [
+          {
+            "lineIndex": 0,
+            "originalLineId": "tax1h-burger-line",
+            "sku": "p-burger",
+            "productName": "BURGER",
+            "quantity": 2,
+            "unitPriceCents": 7000,
+            "preDiscountGrossCents": 14000,
+            "itemDiscountCents": 0,
+            "cartDiscountCents": 0,
+            "finalGrossCents": 14000,
+            "taxCents": 2235,
+            "netCents": 11765,
+            "taxRateBps": 1900
+          }
+        ]
+      }
+    },
+    {
+      "eventId": "53fb0279-317b-416f-984c-cd2eeafe71c0",
+      "type": "payment",
+      "payload": {
+        "localOrderId": "tax1h-tnd-cash",
+        "currency": "TND",
+        "localPaymentId": "tax1h-tnd-cash-pay",
+        "localReceiptId": "tax1h-tnd-cash",
+        "method": "cash",
+        "amountCents": 14000,
+        "paidAt": "2026-11-29T12:00:00.000Z"
+      }
+    }
+  ]
+}

@@ -1,0 +1,823 @@
+{
+  "generatedBy": "Caisty-Pos/src/lib/tax1hPosGeneratedPayload.js",
+  "cases": {
+    "eur": [
+      {
+        "eventId": "909fa8b7-e7a4-4f4b-a2f7-1e65747cfd60",
+        "type": "order",
+        "payload": {
+          "localOrderId": "tax1h-eur",
+          "currency": "EUR",
+          "status": "closed",
+          "totalCents": 1400,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "lines": [
+            {
+              "lineIndex": 0,
+              "productName": "BURGER",
+              "sku": "p-burger",
+              "quantity": 2,
+              "unitPriceCents": 700,
+              "lineTotalCents": 1400,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "28c7f982-029d-42f3-ab26-80ebd4da827e",
+        "type": "receipt",
+        "payload": {
+          "localOrderId": "tax1h-eur",
+          "currency": "EUR",
+          "localReceiptId": "tax1h-eur",
+          "receiptNumber": "tax1h-eur",
+          "netCents": 1176,
+          "taxCents": 224,
+          "grossCents": 1400,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "fiscalStatus": "pending",
+          "financialCalculationVersion": 2,
+          "originalLines": [
+            {
+              "lineIndex": 0,
+              "originalLineId": "eur-line",
+              "sku": "p-burger",
+              "productName": "BURGER",
+              "quantity": 2,
+              "unitPriceCents": 700,
+              "preDiscountGrossCents": 1400,
+              "itemDiscountCents": 0,
+              "cartDiscountCents": 0,
+              "finalGrossCents": 1400,
+              "taxCents": 224,
+              "netCents": 1176,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "92313528-2fee-4187-afe1-01dbe46d7301",
+        "type": "payment",
+        "payload": {
+          "localOrderId": "tax1h-eur",
+          "currency": "EUR",
+          "localPaymentId": "tax1h-eur-pay",
+          "localReceiptId": "tax1h-eur",
+          "method": "card",
+          "amountCents": 1400,
+          "paidAt": "2026-11-29T12:00:00.000Z"
+        }
+      }
+    ],
+    "lyd": [
+      {
+        "eventId": "1592fb35-5cac-4c4d-a99f-5a7f4762a07a",
+        "type": "order",
+        "payload": {
+          "localOrderId": "tax1h-lyd",
+          "currency": "LYD",
+          "status": "closed",
+          "totalCents": 14000,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "lines": [
+            {
+              "lineIndex": 0,
+              "productName": "BURGER",
+              "sku": "p-burger",
+              "quantity": 2,
+              "unitPriceCents": 7000,
+              "lineTotalCents": 14000,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "8fcba47e-8319-4473-b080-c2560a2fe7aa",
+        "type": "receipt",
+        "payload": {
+          "localOrderId": "tax1h-lyd",
+          "currency": "LYD",
+          "localReceiptId": "tax1h-lyd",
+          "receiptNumber": "tax1h-lyd",
+          "netCents": 11765,
+          "taxCents": 2235,
+          "grossCents": 14000,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "fiscalStatus": "pending",
+          "financialCalculationVersion": 2,
+          "originalLines": [
+            {
+              "lineIndex": 0,
+              "originalLineId": "lyd-line",
+              "sku": "p-burger",
+              "productName": "BURGER",
+              "quantity": 2,
+              "unitPriceCents": 7000,
+              "preDiscountGrossCents": 14000,
+              "itemDiscountCents": 0,
+              "cartDiscountCents": 0,
+              "finalGrossCents": 14000,
+              "taxCents": 2235,
+              "netCents": 11765,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "313d2048-14ee-4a7b-ad8a-0b25404cc963",
+        "type": "payment",
+        "payload": {
+          "localOrderId": "tax1h-lyd",
+          "currency": "LYD",
+          "localPaymentId": "tax1h-lyd-pay",
+          "localReceiptId": "tax1h-lyd",
+          "method": "cash",
+          "amountCents": 14000,
+          "paidAt": "2026-11-29T12:00:00.000Z"
+        }
+      }
+    ],
+    "zeroRated": [
+      {
+        "eventId": "b6c37ea1-0cec-41ba-87e2-7f64a12f655f",
+        "type": "order",
+        "payload": {
+          "localOrderId": "tax1h-zero",
+          "currency": "TND",
+          "status": "closed",
+          "totalCents": 14000,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "lines": [
+            {
+              "lineIndex": 0,
+              "productName": "WATER",
+              "sku": "p-water",
+              "quantity": 2,
+              "unitPriceCents": 7000,
+              "lineTotalCents": 14000,
+              "taxRateBps": 0
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "40fcdc8c-fa8b-441e-b66e-461c12da666d",
+        "type": "receipt",
+        "payload": {
+          "localOrderId": "tax1h-zero",
+          "currency": "TND",
+          "localReceiptId": "tax1h-zero",
+          "receiptNumber": "tax1h-zero",
+          "netCents": 14000,
+          "taxCents": 0,
+          "grossCents": 14000,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "fiscalStatus": "pending",
+          "financialCalculationVersion": 2,
+          "originalLines": [
+            {
+              "lineIndex": 0,
+              "originalLineId": "zero-line",
+              "sku": "p-water",
+              "productName": "WATER",
+              "quantity": 2,
+              "unitPriceCents": 7000,
+              "preDiscountGrossCents": 14000,
+              "itemDiscountCents": 0,
+              "cartDiscountCents": 0,
+              "finalGrossCents": 14000,
+              "taxCents": 0,
+              "netCents": 14000,
+              "taxRateBps": 0
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "d657dccf-4fba-4c12-a889-ccb4bdfac271",
+        "type": "payment",
+        "payload": {
+          "localOrderId": "tax1h-zero",
+          "currency": "TND",
+          "localPaymentId": "tax1h-zero-pay",
+          "localReceiptId": "tax1h-zero",
+          "method": "cash",
+          "amountCents": 14000,
+          "paidAt": "2026-11-29T12:00:00.000Z"
+        }
+      }
+    ],
+    "mixed": [
+      {
+        "eventId": "297269d6-44ff-4dec-bf7f-0341f310c0ca",
+        "type": "order",
+        "payload": {
+          "localOrderId": "tax1h-mixed",
+          "currency": "TND",
+          "status": "closed",
+          "totalCents": 14000,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "lines": [
+            {
+              "lineIndex": 0,
+              "productName": "BURGER",
+              "sku": "p-burger",
+              "quantity": 1,
+              "unitPriceCents": 7000,
+              "lineTotalCents": 7000,
+              "taxRateBps": 1900
+            },
+            {
+              "lineIndex": 1,
+              "productName": "WATER",
+              "sku": "p-water",
+              "quantity": 1,
+              "unitPriceCents": 7000,
+              "lineTotalCents": 7000,
+              "taxRateBps": 0
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "cb37440e-2f51-4a71-aee6-9ca51c009e30",
+        "type": "receipt",
+        "payload": {
+          "localOrderId": "tax1h-mixed",
+          "currency": "TND",
+          "localReceiptId": "tax1h-mixed",
+          "receiptNumber": "tax1h-mixed",
+          "netCents": 12882,
+          "taxCents": 1118,
+          "grossCents": 14000,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "fiscalStatus": "pending",
+          "financialCalculationVersion": 2,
+          "originalLines": [
+            {
+              "lineIndex": 0,
+              "originalLineId": "mix-a",
+              "sku": "p-burger",
+              "productName": "BURGER",
+              "quantity": 1,
+              "unitPriceCents": 7000,
+              "preDiscountGrossCents": 7000,
+              "itemDiscountCents": 0,
+              "cartDiscountCents": 0,
+              "finalGrossCents": 7000,
+              "taxCents": 1118,
+              "netCents": 5882,
+              "taxRateBps": 1900
+            },
+            {
+              "lineIndex": 1,
+              "originalLineId": "mix-b",
+              "sku": "p-water",
+              "productName": "WATER",
+              "quantity": 1,
+              "unitPriceCents": 7000,
+              "preDiscountGrossCents": 7000,
+              "itemDiscountCents": 0,
+              "cartDiscountCents": 0,
+              "finalGrossCents": 7000,
+              "taxCents": 0,
+              "netCents": 7000,
+              "taxRateBps": 0
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "15262b99-2a44-4c22-baa7-341844d2f43f",
+        "type": "payment",
+        "payload": {
+          "localOrderId": "tax1h-mixed",
+          "currency": "TND",
+          "localPaymentId": "tax1h-mixed-pay",
+          "localReceiptId": "tax1h-mixed",
+          "method": "cash",
+          "amountCents": 14000,
+          "paidAt": "2026-11-29T12:00:00.000Z"
+        }
+      }
+    ],
+    "itemDisc": [
+      {
+        "eventId": "fb044177-a773-411b-b06e-7ca9b5cf2cbb",
+        "type": "order",
+        "payload": {
+          "localOrderId": "tax1h-item-disc",
+          "currency": "TND",
+          "status": "closed",
+          "totalCents": 12600,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "lines": [
+            {
+              "lineIndex": 0,
+              "productName": "BURGER",
+              "sku": "p-burger",
+              "quantity": 2,
+              "unitPriceCents": 7000,
+              "lineTotalCents": 14000,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "92b2a887-80db-41d5-b83d-2218110f306a",
+        "type": "receipt",
+        "payload": {
+          "localOrderId": "tax1h-item-disc",
+          "currency": "TND",
+          "localReceiptId": "tax1h-item-disc",
+          "receiptNumber": "tax1h-item-disc",
+          "netCents": 10588,
+          "taxCents": 2012,
+          "grossCents": 12600,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "fiscalStatus": "pending",
+          "financialCalculationVersion": 2,
+          "originalLines": [
+            {
+              "lineIndex": 0,
+              "originalLineId": "item-disc",
+              "sku": "p-burger",
+              "productName": "BURGER",
+              "quantity": 2,
+              "unitPriceCents": 7000,
+              "preDiscountGrossCents": 14000,
+              "itemDiscountCents": 1400,
+              "cartDiscountCents": 0,
+              "finalGrossCents": 12600,
+              "taxCents": 2012,
+              "netCents": 10588,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "b65f1c5e-f20e-44c3-a713-25bdab7b081f",
+        "type": "payment",
+        "payload": {
+          "localOrderId": "tax1h-item-disc",
+          "currency": "TND",
+          "localPaymentId": "tax1h-item-disc-pay",
+          "localReceiptId": "tax1h-item-disc",
+          "method": "cash",
+          "amountCents": 12600,
+          "paidAt": "2026-11-29T12:00:00.000Z"
+        }
+      }
+    ],
+    "cartDisc": [
+      {
+        "eventId": "4ad76e22-b31e-4b5a-92e6-3d70c4bf2616",
+        "type": "order",
+        "payload": {
+          "localOrderId": "tax1h-cart-disc",
+          "currency": "TND",
+          "status": "closed",
+          "totalCents": 12600,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "lines": [
+            {
+              "lineIndex": 0,
+              "productName": "BURGER",
+              "sku": "p-burger",
+              "quantity": 2,
+              "unitPriceCents": 7000,
+              "lineTotalCents": 14000,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "e8f8856c-9169-4735-bf75-f21ff33424ff",
+        "type": "receipt",
+        "payload": {
+          "localOrderId": "tax1h-cart-disc",
+          "currency": "TND",
+          "localReceiptId": "tax1h-cart-disc",
+          "receiptNumber": "tax1h-cart-disc",
+          "netCents": 10588,
+          "taxCents": 2012,
+          "grossCents": 12600,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "fiscalStatus": "pending",
+          "financialCalculationVersion": 2,
+          "originalLines": [
+            {
+              "lineIndex": 0,
+              "originalLineId": "cart-disc",
+              "sku": "p-burger",
+              "productName": "BURGER",
+              "quantity": 2,
+              "unitPriceCents": 7000,
+              "preDiscountGrossCents": 14000,
+              "itemDiscountCents": 0,
+              "cartDiscountCents": 1400,
+              "finalGrossCents": 12600,
+              "taxCents": 2012,
+              "netCents": 10588,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "cca18f0f-ccdc-45ca-947c-be2db54fc5f0",
+        "type": "payment",
+        "payload": {
+          "localOrderId": "tax1h-cart-disc",
+          "currency": "TND",
+          "localPaymentId": "tax1h-cart-disc-pay",
+          "localReceiptId": "tax1h-cart-disc",
+          "method": "cash",
+          "amountCents": 12600,
+          "paidAt": "2026-11-29T12:00:00.000Z"
+        }
+      }
+    ],
+    "combined": [
+      {
+        "eventId": "393758bc-1098-41c4-b67b-658618547489",
+        "type": "order",
+        "payload": {
+          "localOrderId": "tax1h-combined",
+          "currency": "TND",
+          "status": "closed",
+          "totalCents": 11340,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "lines": [
+            {
+              "lineIndex": 0,
+              "productName": "BURGER",
+              "sku": "p-burger",
+              "quantity": 2,
+              "unitPriceCents": 7000,
+              "lineTotalCents": 14000,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "fc7e00a2-243b-4c15-8c45-7ae98b5488cd",
+        "type": "receipt",
+        "payload": {
+          "localOrderId": "tax1h-combined",
+          "currency": "TND",
+          "localReceiptId": "tax1h-combined",
+          "receiptNumber": "tax1h-combined",
+          "netCents": 9529,
+          "taxCents": 1811,
+          "grossCents": 11340,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "fiscalStatus": "pending",
+          "financialCalculationVersion": 2,
+          "originalLines": [
+            {
+              "lineIndex": 0,
+              "originalLineId": "combined",
+              "sku": "p-burger",
+              "productName": "BURGER",
+              "quantity": 2,
+              "unitPriceCents": 7000,
+              "preDiscountGrossCents": 14000,
+              "itemDiscountCents": 1400,
+              "cartDiscountCents": 1260,
+              "finalGrossCents": 11340,
+              "taxCents": 1811,
+              "netCents": 9529,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "e821d274-c5d1-4a75-9bf8-baf9dcdb16a3",
+        "type": "payment",
+        "payload": {
+          "localOrderId": "tax1h-combined",
+          "currency": "TND",
+          "localPaymentId": "tax1h-combined-pay",
+          "localReceiptId": "tax1h-combined",
+          "method": "cash",
+          "amountCents": 11340,
+          "paidAt": "2026-11-29T12:00:00.000Z"
+        }
+      }
+    ],
+    "fractional": [
+      {
+        "eventId": "609bc473-ddef-4d1b-a00b-2a8dd58b7bdc",
+        "type": "order",
+        "payload": {
+          "localOrderId": "tax1h-frac",
+          "currency": "TND",
+          "status": "closed",
+          "totalCents": 3500,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "lines": [
+            {
+              "lineIndex": 0,
+              "productName": "BURGER",
+              "sku": "p-burger",
+              "quantity": 0.5,
+              "unitPriceCents": 7000,
+              "lineTotalCents": 3500,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "8a055956-5324-4aed-ac6d-765de9ab39dc",
+        "type": "receipt",
+        "payload": {
+          "localOrderId": "tax1h-frac",
+          "currency": "TND",
+          "localReceiptId": "tax1h-frac",
+          "receiptNumber": "tax1h-frac",
+          "netCents": 2941,
+          "taxCents": 559,
+          "grossCents": 3500,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "fiscalStatus": "pending",
+          "financialCalculationVersion": 2,
+          "originalLines": [
+            {
+              "lineIndex": 0,
+              "originalLineId": "frac",
+              "sku": "p-burger",
+              "productName": "BURGER",
+              "quantity": 0.5,
+              "unitPriceCents": 7000,
+              "preDiscountGrossCents": 3500,
+              "itemDiscountCents": 0,
+              "cartDiscountCents": 0,
+              "finalGrossCents": 3500,
+              "taxCents": 559,
+              "netCents": 2941,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "1d0fb873-07b9-45ef-b20e-49b569d0369e",
+        "type": "payment",
+        "payload": {
+          "localOrderId": "tax1h-frac",
+          "currency": "TND",
+          "localPaymentId": "tax1h-frac-pay",
+          "localReceiptId": "tax1h-frac",
+          "method": "cash",
+          "amountCents": 3500,
+          "paidAt": "2026-11-29T12:00:00.000Z"
+        }
+      }
+    ],
+    "twoLines": [
+      {
+        "eventId": "1edfafca-3c71-4216-ac6a-afd269810cb1",
+        "type": "order",
+        "payload": {
+          "localOrderId": "tax1h-two-lines",
+          "currency": "TND",
+          "status": "closed",
+          "totalCents": 14000,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "lines": [
+            {
+              "lineIndex": 0,
+              "productName": "BURGER",
+              "sku": "p-burger",
+              "quantity": 1,
+              "unitPriceCents": 7000,
+              "lineTotalCents": 7000,
+              "taxRateBps": 1900
+            },
+            {
+              "lineIndex": 1,
+              "productName": "BURGER",
+              "sku": "p-burger",
+              "quantity": 1,
+              "unitPriceCents": 7000,
+              "lineTotalCents": 7000,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "c6b6149a-2b73-41df-a4f7-0db146210870",
+        "type": "receipt",
+        "payload": {
+          "localOrderId": "tax1h-two-lines",
+          "currency": "TND",
+          "localReceiptId": "tax1h-two-lines",
+          "receiptNumber": "tax1h-two-lines",
+          "netCents": 11764,
+          "taxCents": 2236,
+          "grossCents": 14000,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "fiscalStatus": "pending",
+          "financialCalculationVersion": 2,
+          "originalLines": [
+            {
+              "lineIndex": 0,
+              "originalLineId": "same-a",
+              "sku": "p-burger",
+              "productName": "BURGER",
+              "quantity": 1,
+              "unitPriceCents": 7000,
+              "preDiscountGrossCents": 7000,
+              "itemDiscountCents": 0,
+              "cartDiscountCents": 0,
+              "finalGrossCents": 7000,
+              "taxCents": 1118,
+              "netCents": 5882,
+              "taxRateBps": 1900
+            },
+            {
+              "lineIndex": 1,
+              "originalLineId": "same-b",
+              "sku": "p-burger",
+              "productName": "BURGER",
+              "quantity": 1,
+              "unitPriceCents": 7000,
+              "preDiscountGrossCents": 7000,
+              "itemDiscountCents": 0,
+              "cartDiscountCents": 0,
+              "finalGrossCents": 7000,
+              "taxCents": 1118,
+              "netCents": 5882,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "93ff31df-acc1-4c08-9506-11f6556559e1",
+        "type": "payment",
+        "payload": {
+          "localOrderId": "tax1h-two-lines",
+          "currency": "TND",
+          "localPaymentId": "tax1h-two-lines-pay",
+          "localReceiptId": "tax1h-two-lines",
+          "method": "cash",
+          "amountCents": 14000,
+          "paidAt": "2026-11-29T12:00:00.000Z"
+        }
+      }
+    ],
+    "zeroPrice": [
+      {
+        "eventId": "8442d3f4-9c51-4aa5-8444-a60160f2a3c4",
+        "type": "order",
+        "payload": {
+          "localOrderId": "tax1h-zero-price",
+          "currency": "TND",
+          "status": "closed",
+          "totalCents": 0,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "lines": [
+            {
+              "lineIndex": 0,
+              "productName": "COMP",
+              "sku": "p-comp",
+              "quantity": 1,
+              "unitPriceCents": 0,
+              "lineTotalCents": 0,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "5544b343-8e76-446c-a7a0-1e88dbc1a4a6",
+        "type": "receipt",
+        "payload": {
+          "localOrderId": "tax1h-zero-price",
+          "currency": "TND",
+          "localReceiptId": "tax1h-zero-price",
+          "receiptNumber": "tax1h-zero-price",
+          "netCents": 0,
+          "taxCents": 0,
+          "grossCents": 0,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "fiscalStatus": "pending",
+          "financialCalculationVersion": 2,
+          "originalLines": [
+            {
+              "lineIndex": 0,
+              "originalLineId": "zero-price",
+              "sku": "p-comp",
+              "productName": "COMP",
+              "quantity": 1,
+              "unitPriceCents": 0,
+              "preDiscountGrossCents": 0,
+              "itemDiscountCents": 0,
+              "cartDiscountCents": 0,
+              "finalGrossCents": 0,
+              "taxCents": 0,
+              "netCents": 0,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "71104090-fcb5-44fa-a09f-c1cb6b7decaa",
+        "type": "payment",
+        "payload": {
+          "localOrderId": "tax1h-zero-price",
+          "currency": "TND",
+          "localPaymentId": "tax1h-zero-price-pay",
+          "localReceiptId": "tax1h-zero-price",
+          "method": "cash",
+          "amountCents": 0,
+          "paidAt": "2026-11-29T12:00:00.000Z"
+        }
+      }
+    ],
+    "fullDisc": [
+      {
+        "eventId": "2e1f0907-9a52-4550-95cc-6a9297da9d14",
+        "type": "order",
+        "payload": {
+          "localOrderId": "tax1h-full-disc",
+          "currency": "TND",
+          "status": "closed",
+          "totalCents": 0,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "lines": [
+            {
+              "lineIndex": 0,
+              "productName": "BURGER",
+              "sku": "p-burger",
+              "quantity": 1,
+              "unitPriceCents": 7000,
+              "lineTotalCents": 7000,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "278f7baf-5437-4aac-9b00-6386ac10c57c",
+        "type": "receipt",
+        "payload": {
+          "localOrderId": "tax1h-full-disc",
+          "currency": "TND",
+          "localReceiptId": "tax1h-full-disc",
+          "receiptNumber": "tax1h-full-disc",
+          "netCents": 0,
+          "taxCents": 0,
+          "grossCents": 0,
+          "soldAt": "2026-11-29T12:00:00.000Z",
+          "fiscalStatus": "pending",
+          "financialCalculationVersion": 2,
+          "originalLines": [
+            {
+              "lineIndex": 0,
+              "originalLineId": "full-disc",
+              "sku": "p-burger",
+              "productName": "BURGER",
+              "quantity": 1,
+              "unitPriceCents": 7000,
+              "preDiscountGrossCents": 7000,
+              "itemDiscountCents": 7000,
+              "cartDiscountCents": 0,
+              "finalGrossCents": 0,
+              "taxCents": 0,
+              "netCents": 0,
+              "taxRateBps": 1900
+            }
+          ]
+        }
+      },
+      {
+        "eventId": "da0cc76c-e59a-4bc0-8f6d-7456c43e8c21",
+        "type": "payment",
+        "payload": {
+          "localOrderId": "tax1h-full-disc",
+          "currency": "TND",
+          "localPaymentId": "tax1h-full-disc-pay",
+          "localReceiptId": "tax1h-full-disc",
+          "method": "cash",
+          "amountCents": 0,
+          "paidAt": "2026-11-29T12:00:00.000Z"
+        }
+      }
+    ]
+  }
+}

@@ -68,6 +68,7 @@ function setupStore(options: {
   payments?: unknown[];
   orders?: unknown[];
   lines?: unknown[];
+  originalLines?: unknown[];
   existingEvent?: unknown;
 } = {}) {
   const events = [...(options.events || [])];
@@ -78,20 +79,8 @@ function setupStore(options: {
     if (n === 2) return chain(options.existingEvent ? [options.existingEvent] : []);
     if (n === 3) return chain(options.payments || [{ id: "p1", method: "cash", amountCents: 1000, deviceId: DEVICE }]);
     if (n === 4) return chain(events);
-    if (n === 5) return chain(options.orders || [{ id: ORDER }]);
-    return chain(
-      options.lines || [
-        {
-          lineIndex: 0,
-          productName: "Coffee",
-          sku: "C1",
-          quantity: "2",
-          unitPriceCents: 500,
-          lineTotalCents: 1000,
-          taxRateBps: 1900,
-        },
-      ],
-    );
+    if (n === 5) return chain(options.originalLines || []);
+    return chain(options.originalLines || []);
   };
   mocks.transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
     n = 0;
@@ -155,20 +144,20 @@ describe("posRefundService", () => {
       call += 1;
       if (call === 1) return chain([receipt]);
       if (call === 2) return chain([]);
-      if (call === 3) return chain([{ id: ORDER }]);
-      if (call === 4)
-        return chain([
-          {
-            lineIndex: 0,
-            productName: "Coffee",
-            sku: "C1",
-            quantity: "2",
-            unitPriceCents: 500,
-            lineTotalCents: 1000,
-            taxRateBps: 1900,
-          },
-        ]);
-      return chain([{ id: "p1", method: "cash", amountCents: 1000, deviceId: DEVICE }]);
+      if (call === 3) return chain([{ id: "p1", method: "cash", amountCents: 1000, deviceId: DEVICE }]);
+      if (call === 4) return chain([]);
+      if (call === 5) return chain([{ id: ORDER }]);
+      return chain([
+        {
+          lineIndex: 0,
+          productName: "Coffee",
+          sku: "C1",
+          quantity: "2",
+          unitPriceCents: 500,
+          lineTotalCents: 1000,
+          taxRateBps: 1900,
+        },
+      ]);
     });
     const result = await getPosRefundable({
       orgId: ORG,
@@ -179,6 +168,8 @@ describe("posRefundService", () => {
     if (!result.ok) return;
     expect(result.data.remainingAmountCents).toBe(1000);
     expect(result.data.itemBasedRefundSupported).toBe(true);
+    expect(result.data.financialCalculationVersion).toBeNull();
+    expect(result.data.originalLinesAuthoritative).toBe(false);
   });
 
   it("executes a partial POS refund and replays the same idempotency key", async () => {
@@ -336,5 +327,83 @@ describe("posRefundService", () => {
     });
     expect(admin.ok).toBe(false);
     if (!admin.ok) expect(admin.code).toBe("receipt_fully_refunded");
+  });
+
+  it("allocates version 2 refunds from authoritative original lines", async () => {
+    const v2 = {
+      ...receipt,
+      financialCalculationVersion: 2,
+      currency: "TND",
+      grossCents: 14000,
+      taxCents: 2235,
+      netCents: 11765,
+    };
+    setupStore({
+      receipt: v2,
+      payments: [{ id: "p1", method: "card", amountCents: 14000, deviceId: DEVICE }],
+      originalLines: [
+        {
+          id: "ol1",
+          originalLineId: "line-a",
+          lineIndex: 0,
+          sku: "C1",
+          productName: "Coffee",
+          quantity: "2",
+          unitPriceCents: 7000,
+          preDiscountGrossCents: 14000,
+          itemDiscountCents: 0,
+          cartDiscountCents: 0,
+          finalGrossCents: 14000,
+          taxCents: 2235,
+          netCents: 11765,
+          taxRateBps: 1900,
+        },
+      ],
+    });
+    mocks.select.mockImplementation(() => chain([v2]));
+    const result = await executePosLineRefund({
+      orgId: ORG,
+      deviceId: DEVICE,
+      receiptId: RECEIPT,
+      idempotencyKey: KEY2,
+      reasonCode: "customer_request",
+      refundPaymentMethod: "card",
+      lines: [{ lineIndex: 0, qty: 1 }],
+      grant,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.amountCents).toBe(7000);
+    expect(result.data.taxCents).toBe(1118);
+    expect(result.data.netCents).toBe(5882);
+    expect(result.data.financialCalculationVersion).toBe(2);
+  });
+
+  it("rejects admin amount-only refunds on version 2 receipts", async () => {
+    const v2 = { ...receipt, financialCalculationVersion: 2 };
+    mocks.select.mockImplementation(() => chain([{ id: RECEIPT, orgId: ORG }]));
+    mocks.transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
+      let n = 0;
+      const tx = {
+        select: vi.fn(() => {
+          n += 1;
+          if (n === 1) return chain([v2]);
+          return chain([]);
+        }),
+        insert: vi.fn(() => ({ values: vi.fn() })),
+        update: vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn() })) })),
+      };
+      return fn(tx);
+    });
+    const admin = await executeAdminAmountRefund({
+      receiptId: RECEIPT,
+      amountCents: 100,
+      reasonCode: "customer_request",
+      refundPaymentMethod: "cash",
+      idempotencyKey: KEY2,
+      adminUserId: "admin-1",
+    });
+    expect(admin.ok).toBe(false);
+    if (!admin.ok) expect(admin.code).toBe("version2_amount_only_unsupported");
   });
 });

@@ -19,14 +19,19 @@
  */
 
 import { and, eq, or, sql } from "drizzle-orm";
-import { getCurrencyPrecision } from "../../../../packages/business-currency/src/index.ts";
-import { asPosQuantity } from "../../../../packages/business-currency/src/index.ts";
+import {
+  asPosQuantity,
+  FINANCIAL_CALCULATION_VERSION,
+  getCurrencyPrecision,
+  isKnownFinancialCalculationVersion,
+} from "../../../../packages/business-currency/src/index.ts";
 
 import { db } from "../db/client.js";
 import {
   posOrderLines,
   posOrders,
   posReceiptEvents,
+  posReceiptOriginalLines,
   posReceipts,
   posSalePayments,
 } from "../db/schema/posSync.js";
@@ -40,8 +45,11 @@ import {
   allocateAmountOnlyTax,
   buildOriginalLineSnapshots,
   posLineRefundFingerprint,
+  prepareAuthoritativeLineRefund,
   prepareLineRefund,
+  remainingAuthoritativeRefundable,
   remainingRefundable,
+  type AuthoritativeOriginalLine,
   type PreviousRefundRow,
 } from "./posRefundCalc.js";
 import {
@@ -115,6 +123,7 @@ async function lockReceipt(
       taxCents: posReceipts.taxCents,
       grossCents: posReceipts.grossCents,
       currency: posReceipts.currency,
+      financialCalculationVersion: posReceipts.financialCalculationVersion,
       soldAt: posReceipts.soldAt,
       status: posReceipts.status,
     })
@@ -272,6 +281,79 @@ async function loadOrderLines(receipt: ReceiptRow) {
     .filter((line) => Number.isFinite(line.quantity) && line.quantity > 0);
 }
 
+function mapAuthoritativeLines(
+  rows: Array<{
+    id?: string;
+    originalLineId: string | null;
+    lineIndex: number;
+    sku: string | null;
+    productName: string | null;
+    quantity: unknown;
+    unitPriceCents: number;
+    preDiscountGrossCents: number;
+    itemDiscountCents: number;
+    cartDiscountCents: number;
+    finalGrossCents: number;
+    taxCents: number;
+    netCents: number;
+    taxRateBps: number;
+  }>,
+): AuthoritativeOriginalLine[] {
+  return rows
+    .filter((line) => Number.isInteger(line.lineIndex))
+    .map((line) => ({
+      originalLineId: line.originalLineId ?? line.id ?? null,
+      lineIndex: line.lineIndex,
+      productName: line.productName,
+      sku: line.sku,
+      originalQty: asPosQuantity(line.quantity),
+      unitPriceCents: line.unitPriceCents,
+      preDiscountGrossCents: line.preDiscountGrossCents,
+      itemDiscountCents: line.itemDiscountCents,
+      cartDiscountCents: line.cartDiscountCents,
+      finalGrossCents: line.finalGrossCents,
+      taxCents: line.taxCents,
+      netCents: line.netCents,
+      taxRateBps: line.taxRateBps,
+    }))
+    .filter((line) => Number.isFinite(line.originalQty) && line.originalQty > 0);
+}
+
+async function loadAuthoritativeLines(tx: Tx, receipt: ReceiptRow) {
+  const rows = await tx
+    .select({
+      id: posReceiptOriginalLines.id,
+      originalLineId: posReceiptOriginalLines.originalLineId,
+      lineIndex: posReceiptOriginalLines.lineIndex,
+      sku: posReceiptOriginalLines.sku,
+      productName: posReceiptOriginalLines.productName,
+      quantity: posReceiptOriginalLines.quantity,
+      unitPriceCents: posReceiptOriginalLines.unitPriceCents,
+      preDiscountGrossCents: posReceiptOriginalLines.preDiscountGrossCents,
+      itemDiscountCents: posReceiptOriginalLines.itemDiscountCents,
+      cartDiscountCents: posReceiptOriginalLines.cartDiscountCents,
+      finalGrossCents: posReceiptOriginalLines.finalGrossCents,
+      taxCents: posReceiptOriginalLines.taxCents,
+      netCents: posReceiptOriginalLines.netCents,
+      taxRateBps: posReceiptOriginalLines.taxRateBps,
+    })
+    .from(posReceiptOriginalLines)
+    .where(
+      and(
+        eq(posReceiptOriginalLines.orgId, receipt.orgId),
+        eq(posReceiptOriginalLines.receiptId, receipt.id),
+      ),
+    );
+  return mapAuthoritativeLines(rows);
+}
+
+function isInclusiveVersion(receipt: ReceiptRow) {
+  return (
+    isKnownFinancialCalculationVersion(receipt.financialCalculationVersion) &&
+    receipt.financialCalculationVersion === FINANCIAL_CALCULATION_VERSION.INCLUSIVE
+  );
+}
+
 function publicRefundResult(input: {
   receipt: ReceiptRow;
   eventId: string;
@@ -305,6 +387,7 @@ function publicRefundResult(input: {
     refundPaymentMethod: input.payload.refundPaymentMethod,
     financialStatus: input.payload.financialStatus,
     payoutStatus: input.payload.payoutStatus,
+    financialCalculationVersion: input.payload.financialCalculationVersion ?? null,
     lines: input.payload.lines || [],
     replayed: Boolean(input.replayed),
   };
@@ -346,24 +429,88 @@ export async function getPosRefundable(input: {
   const events = await loadEvents(db, receipt.orgId, receipt.id);
   const previous = previousFromEvents(events);
   const refundedSoFar = computeRefundedAmountCents(mappedRefundEvents(events));
-  const rawLines = await loadOrderLines(receipt);
-  const itemBasedSupported = rawLines.length > 0;
-  const snapshots = itemBasedSupported
-    ? buildOriginalLineSnapshots({
-        grossCents: receipt.grossCents,
-        taxCents: receipt.taxCents,
-        lines: rawLines,
-      })
-    : [];
-  const remaining = remainingRefundable({
-    originalGrossCents: receipt.grossCents,
-    originalTaxCents: receipt.taxCents,
-    lines: snapshots,
-    previous,
-  });
   const payments = await loadPayments(db, receipt);
   const mixed = mixedTenderError(payments);
   const statusError = canRefundStatus(receipt.status);
+  const authoritativeOriginalLines = await loadAuthoritativeLines(db, receipt);
+  const version2 = isInclusiveVersion(receipt);
+
+  let remaining: {
+    remainingTotalMinor: number;
+    remainingTaxMinor: number;
+    remainingNetMinor: number;
+    ambiguousLineQty: boolean;
+    fullyRefunded: boolean;
+    lines: Array<{
+      lineIndex: number;
+      productName: string | null;
+      sku: string | null;
+      originalQty: number;
+      unitPriceCents: number;
+      afterCartCents: number;
+      taxCents: number;
+      refundedQty: number;
+      remainingQty: number;
+      remainingAmountMinor: number;
+      remainingTaxMinor: number;
+      remainingNetMinor: number;
+      originalLineId?: string | null;
+      taxRateBps?: number | null;
+      refundedGrossMinor?: number;
+      refundedTaxMinor?: number;
+      refundedNetMinor?: number;
+    }>;
+  };
+  let itemBasedSupported = false;
+  let originalLineFinancialSource: "authoritative" | "legacy_reconstructed" | "unavailable" =
+    "unavailable";
+  let blockReason: string | null = null;
+
+  if (version2) {
+    const authoritative = remainingAuthoritativeRefundable({
+      originalGrossCents: receipt.grossCents,
+      originalTaxCents: receipt.taxCents,
+      originalNetCents: receipt.netCents,
+      lines: authoritativeOriginalLines,
+      previous,
+    });
+    if (!authoritative.ok) {
+      remaining = {
+        remainingTotalMinor: 0,
+        remainingTaxMinor: 0,
+        remainingNetMinor: 0,
+        ambiguousLineQty: false,
+        fullyRefunded: false,
+        lines: [],
+      };
+      blockReason = authoritative.code;
+      originalLineFinancialSource =
+        authoritative.code === "original_lines_unavailable" ? "unavailable" : "authoritative";
+    } else {
+      remaining = authoritative;
+      itemBasedSupported = !authoritative.ambiguousLineQty;
+      originalLineFinancialSource = "authoritative";
+      if (authoritative.ambiguousLineQty) blockReason = "ambiguous_previous_qty";
+    }
+  } else {
+    const rawLines = await loadOrderLines(receipt);
+    itemBasedSupported = rawLines.length > 0;
+    originalLineFinancialSource = itemBasedSupported ? "legacy_reconstructed" : "unavailable";
+    const snapshots = itemBasedSupported
+      ? buildOriginalLineSnapshots({
+          grossCents: receipt.grossCents,
+          taxCents: receipt.taxCents,
+          lines: rawLines,
+        })
+      : [];
+    remaining = remainingRefundable({
+      originalGrossCents: receipt.grossCents,
+      originalTaxCents: receipt.taxCents,
+      lines: snapshots,
+      previous,
+    });
+    if (remaining.ambiguousLineQty) blockReason = "ambiguous_previous_qty";
+  }
 
   return {
     ok: true,
@@ -381,10 +528,29 @@ export async function getPosRefundable(input: {
       originalGrossCents: receipt.grossCents,
       originalTaxCents: receipt.taxCents,
       originalNetCents: receipt.netCents,
+      financialCalculationVersion: receipt.financialCalculationVersion ?? null,
+      originalLinesAuthoritative: originalLineFinancialSource === "authoritative",
+      originalLineFinancialSource,
+      authoritativeOriginalLines: authoritativeOriginalLines.map((line) => ({
+        originalLineId: line.originalLineId,
+        lineIndex: line.lineIndex,
+        sku: line.sku,
+        productName: line.productName,
+        quantity: line.originalQty,
+        unitPriceCents: line.unitPriceCents,
+        preDiscountGrossCents: line.preDiscountGrossCents,
+        itemDiscountCents: line.itemDiscountCents,
+        cartDiscountCents: line.cartDiscountCents,
+        finalGrossCents: line.finalGrossCents,
+        taxCents: line.taxCents,
+        netCents: line.netCents,
+        taxRateBps: line.taxRateBps,
+      })),
       originalPaymentMethod: originalPaymentMethod(payments),
       paymentCount: payments.length,
       mixedTenderUnsupported: Boolean(mixed),
-      itemBasedRefundSupported: itemBasedSupported && !remaining.ambiguousLineQty && !mixed,
+      itemBasedRefundSupported:
+        itemBasedSupported && !remaining.ambiguousLineQty && !mixed && !blockReason,
       ambiguousPreviousQty: remaining.ambiguousLineQty,
       receiptStatus: normalizeReceiptStatus(receipt.status),
       refundedAmountCents: refundedSoFar,
@@ -392,8 +558,14 @@ export async function getPosRefundable(input: {
       remainingTaxCents: remaining.remainingTaxMinor,
       remainingNetCents: remaining.remainingNetMinor,
       fullyRefunded: remaining.fullyRefunded || Boolean(statusError),
-      refundable: !statusError && remaining.remainingTotalMinor > 0 && !mixed,
-      blockReason: mixed?.ok === false ? mixed.code : statusError && !statusError.ok ? statusError.code : remaining.ambiguousLineQty ? "ambiguous_previous_qty" : null,
+      refundable:
+        !statusError && remaining.remainingTotalMinor > 0 && !mixed && !blockReason,
+      blockReason:
+        mixed?.ok === false
+          ? mixed.code
+          : statusError && !statusError.ok
+            ? statusError.code
+            : blockReason,
       previousRefunds: previous.map((row) => ({
         eventId: row.eventId,
         amountCents: row.amountCents,
@@ -402,13 +574,22 @@ export async function getPosRefundable(input: {
       })),
       lines: remaining.lines.map((line) => ({
         lineIndex: line.lineIndex,
+        originalLineId: "originalLineId" in line ? line.originalLineId ?? null : null,
         productName: line.productName,
         sku: line.sku,
         originalQty: line.originalQty,
         unitPriceCents: line.unitPriceCents,
         originalAmountCents: line.afterCartCents,
         originalTaxCents: line.taxCents,
+        originalNetCents:
+          "netCents" in line && Number.isInteger(line.netCents)
+            ? line.netCents
+            : Math.max(0, line.afterCartCents - line.taxCents),
+        taxRateBps: "taxRateBps" in line ? line.taxRateBps ?? null : null,
         refundedQty: line.refundedQty,
+        refundedAmountCents: "refundedGrossMinor" in line ? line.refundedGrossMinor ?? 0 : undefined,
+        refundedTaxCents: "refundedTaxMinor" in line ? line.refundedTaxMinor ?? 0 : undefined,
+        refundedNetCents: "refundedNetMinor" in line ? line.refundedNetMinor ?? 0 : undefined,
         remainingQty: line.remainingQty,
         remainingAmountCents: line.remainingAmountMinor,
         remainingTaxCents: line.remainingTaxMinor,
@@ -522,26 +703,45 @@ export async function executePosLineRefund(input: {
 
       const events = await loadEvents(tx, receipt.orgId, receipt.id);
       const previous = previousFromEvents(events);
-      const rawLines = await loadOrderLines(receipt);
-      if (rawLines.length === 0) {
-        return invalid(
-          "item_refund_unsupported",
-          "Item-based refunds require original order line snapshots.",
-          409,
-        );
+      let prepared: ReturnType<typeof prepareLineRefund>;
+      let remainingTotalMinor: number;
+      if (isInclusiveVersion(receipt)) {
+        const originalLines = await loadAuthoritativeLines(tx, receipt);
+        const remaining = remainingAuthoritativeRefundable({
+          originalGrossCents: receipt.grossCents,
+          originalTaxCents: receipt.taxCents,
+          originalNetCents: receipt.netCents,
+          lines: originalLines,
+          previous,
+        });
+        if (!remaining.ok) {
+          return invalid(remaining.code, remaining.message, 409);
+        }
+        prepared = prepareAuthoritativeLineRefund(remaining, selections);
+        remainingTotalMinor = remaining.remainingTotalMinor;
+      } else {
+        const rawLines = await loadOrderLines(receipt);
+        if (rawLines.length === 0) {
+          return invalid(
+            "item_refund_unsupported",
+            "Item-based refunds require original order line snapshots.",
+            409,
+          );
+        }
+        const snapshots = buildOriginalLineSnapshots({
+          grossCents: receipt.grossCents,
+          taxCents: receipt.taxCents,
+          lines: rawLines,
+        });
+        const remaining = remainingRefundable({
+          originalGrossCents: receipt.grossCents,
+          originalTaxCents: receipt.taxCents,
+          lines: snapshots,
+          previous,
+        });
+        prepared = prepareLineRefund(remaining, selections);
+        remainingTotalMinor = remaining.remainingTotalMinor;
       }
-      const snapshots = buildOriginalLineSnapshots({
-        grossCents: receipt.grossCents,
-        taxCents: receipt.taxCents,
-        lines: rawLines,
-      });
-      const remaining = remainingRefundable({
-        originalGrossCents: receipt.grossCents,
-        originalTaxCents: receipt.taxCents,
-        lines: snapshots,
-        previous,
-      });
-      const prepared = prepareLineRefund(remaining, selections);
       if (!prepared.ok) {
         const status =
           prepared.code === "fully_refunded" || prepared.code === "ambiguous_previous_qty"
@@ -551,7 +751,7 @@ export async function executePosLineRefund(input: {
       }
 
       const refundedSoFar = computeRefundedAmountCents(mappedRefundEvents(events));
-      const eventType = pickRefundEventType(prepared.amountCents, remaining.remainingTotalMinor);
+      const eventType = pickRefundEventType(prepared.amountCents, remainingTotalMinor);
       const nextStatus = pickReceiptStatusAfterRefund(
         refundedSoFar + prepared.amountCents,
         receipt.grossCents,
@@ -584,6 +784,11 @@ export async function executePosLineRefund(input: {
         source: "pos",
         requestFingerprint: fingerprint,
         idempotencyKey: eventId,
+        financialCalculationVersion: isKnownFinancialCalculationVersion(
+          receipt.financialCalculationVersion,
+        )
+          ? receipt.financialCalculationVersion
+          : null,
         lines: prepared.lines,
         exhaustsRemaining: prepared.full,
         receiptFullyRefundedAfter: nextStatus === RECEIPT_STATUS.REFUNDED,
@@ -747,6 +952,13 @@ export async function executeAdminAmountRefund(input: {
 
       const statusError = canRefundStatus(receipt.status);
       if (statusError) return statusError;
+      if (isInclusiveVersion(receipt)) {
+        return invalid(
+          "version2_amount_only_unsupported",
+          "Amount-only corrections cannot be assigned to version 2 original lines.",
+          409,
+        );
+      }
 
       const events = await loadEvents(tx, receipt.orgId, receipt.id);
       const previous = previousFromEvents(events);
@@ -802,6 +1014,11 @@ export async function executeAdminAmountRefund(input: {
         financialStatus: REFUND_FINANCIAL_STATUS_CONFIRMED,
         payoutStatus: PAYOUT_STATUS,
         source: "admin",
+        financialCalculationVersion: isKnownFinancialCalculationVersion(
+          receipt.financialCalculationVersion,
+        )
+          ? receipt.financialCalculationVersion
+          : null,
         requestFingerprint: fingerprint,
         idempotencyKey: eventId,
         lines: [],

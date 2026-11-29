@@ -39,6 +39,22 @@ export type PosSyncOrderPayload = {
   paymentStatus?: string;
 };
 
+export type PosSyncReceiptOriginalLinePayload = {
+  lineIndex: number;
+  originalLineId?: string;
+  sku?: string;
+  productName?: string;
+  quantity: number;
+  unitPriceCents: number;
+  preDiscountGrossCents: number;
+  itemDiscountCents: number;
+  cartDiscountCents: number;
+  finalGrossCents: number;
+  taxCents: number;
+  netCents: number;
+  taxRateBps: number;
+};
+
 export type PosSyncReceiptPayload = {
   localReceiptId: string;
   localOrderId?: string;
@@ -49,6 +65,9 @@ export type PosSyncReceiptPayload = {
   currency?: string;
   soldAt: string;
   fiscalStatus?: "pending" | "signed" | "failed";
+  /** Explicit 1 or 2. Omitted means unknown; never defaulted. */
+  financialCalculationVersion?: 1 | 2;
+  originalLines?: PosSyncReceiptOriginalLinePayload[];
 };
 
 export type PosSyncPaymentPayload = {
@@ -231,6 +250,11 @@ export type PosPullReceiptOriginalPayment = {
   paidAt: string;
 };
 
+export type OriginalLineFinancialSource =
+  | "authoritative"
+  | "legacy_reconstructed"
+  | "unavailable";
+
 export type PosPullReceiptOriginalLine = {
   originalLineId: string | null;
   lineIndex: number;
@@ -246,6 +270,15 @@ export type PosPullReceiptOriginalLine = {
   complete: boolean;
   refundedQty: number;
   remainingQty: number;
+  preDiscountGrossCents?: number;
+  itemDiscountCents?: number;
+  cartDiscountCents?: number;
+  remainingLineGrossCents?: number;
+  remainingLineTaxCents?: number;
+  remainingLineNetCents?: number;
+  refundedLineGrossCents?: number;
+  refundedLineTaxCents?: number;
+  refundedLineNetCents?: number;
 };
 
 export type PosPullReceiptCorrectionEvent = {
@@ -265,6 +298,8 @@ export type PosPullReceiptSnapshot = {
   taxCents: number;
   grossCents: number;
   currency: string;
+  /** Explicit 1 or 2. null = omitted / unknown historical provenance. */
+  financialCalculationVersion?: number | null;
   fiscalStatus: string;
   status: string;
   soldAt: string;
@@ -278,9 +313,13 @@ export type PosPullReceiptSnapshot = {
   originalPayments?: PosPullReceiptOriginalPayment[];
   originalLinesComplete?: boolean;
   originalLines?: PosPullReceiptOriginalLine[];
+  originalLinesAuthoritative?: boolean;
+  originalLineFinancialSource?: OriginalLineFinancialSource;
   quantityRefundsSupported?: boolean;
   refundedAmountCents?: number;
   remainingAmountCents?: number;
+  remainingTaxCents?: number;
+  remainingNetCents?: number;
   refundEventCount?: number;
   correctionEvents?: PosPullReceiptCorrectionEvent[];
   correctionEventsTruncated?: boolean;

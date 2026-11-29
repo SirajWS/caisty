@@ -496,6 +496,291 @@ describe("buildReceiptDetailPdfModel", () => {
     );
     expect(model.activity).toHaveLength(1);
   });
+
+  it("formats TND/EUR/LYD receipt totals from stored minor units", async () => {
+    const { buildReceiptDetailPdfModel } = await import(
+      "./buildReceiptDetailPdfModel"
+    );
+    const { buildReceiptDetailDocumentLabels } = await import("./documentLabels");
+    const t = getPortalTranslations("en");
+    const labels = buildReceiptDetailDocumentLabels(t);
+    const tnd = buildReceiptDetailPdfModel({
+      meta: { ...buildInput().meta, currency: "TND", locale: "en-GB" },
+      labels,
+      detail: {
+        receipt: {
+          id: "k18",
+          localReceiptId: "k18",
+          receiptNumber: "R20261129-K18-0001",
+          issuedAt: "2026-11-29T10:00:00.000Z",
+          customer: null,
+          paymentMethod: "card",
+          status: "partial_refund",
+          fiscalStatus: "signed",
+          amountCents: 14000,
+          currency: "TND",
+          items: [
+            {
+              productName: "BURGER",
+              sku: "B1",
+              quantity: 2,
+              unitPriceCents: 7000,
+              lineTotalCents: 14000,
+            },
+          ],
+          deviceName: "K18",
+          localOrderId: "1",
+          netCents: 11340,
+          taxCents: 2660,
+          grossCents: 14000,
+        },
+        events: [],
+        timeline: [
+          {
+            id: "created",
+            kind: "created",
+            label: "Created",
+            occurredAt: "2026-11-29T10:00:00.000Z",
+            actor: null,
+            summary: null,
+          },
+          {
+            id: "partial",
+            kind: "partial_refund",
+            label: "Partial refund",
+            occurredAt: "2026-11-29T11:00:00.000Z",
+            actor: null,
+            summary: "TND 7.000",
+          },
+        ],
+        refundSummary: {
+          originalAmountCents: 14000,
+          refundedAmountCents: 7000,
+          refundableAmountCents: 7000,
+          currency: "TND",
+        },
+        hasPaymentChange: false,
+        printStats: {
+          status: "created",
+          printRequestCount: 1,
+          reprintRequestCount: 0,
+          hasOriginalPrint: true,
+          reprintCount: 0,
+          lastPrintAt: null,
+          reprintActor: null,
+        },
+      },
+    });
+    const totals = Object.fromEntries(tnd.totals);
+    expect(totals.Net).toMatch(/11[.,]340/);
+    expect(totals.Tax).toMatch(/2[.,]660/);
+    expect(totals.Gross).toMatch(/14[.,]000/);
+    expect(totals.Gross).not.toMatch(/140[.,]000/);
+    expect(tnd.activity.some(([, text]) => /Partial refund — TND 7\.000/.test(text))).toBe(
+      true,
+    );
+    expect(tnd.activity.some(([, text]) => /TND 70\.000/.test(text))).toBe(false);
+
+    const k17 = buildReceiptDetailPdfModel({
+      meta: { ...buildInput().meta, currency: "TND", locale: "en-GB" },
+      labels,
+      detail: {
+        receipt: {
+          id: "k17",
+          localReceiptId: "k17",
+          receiptNumber: "R20261129-K17-0001",
+          issuedAt: "2026-11-29T10:00:00.000Z",
+          customer: null,
+          paymentMethod: "card",
+          status: "refunded",
+          fiscalStatus: "signed",
+          amountCents: 14000,
+          currency: "TND",
+          items: [],
+          deviceName: "K17",
+          localOrderId: "1",
+          netCents: 11340,
+          taxCents: 2660,
+          grossCents: 14000,
+        },
+        events: [],
+        timeline: [
+          {
+            id: "full",
+            kind: "refund",
+            label: "Refunded",
+            occurredAt: "2026-11-29T11:00:00.000Z",
+            actor: null,
+            summary: "TND 14.000",
+          },
+        ],
+        refundSummary: {
+          originalAmountCents: 14000,
+          refundedAmountCents: 14000,
+          refundableAmountCents: 0,
+          currency: "TND",
+        },
+        hasPaymentChange: false,
+        printStats: {
+          status: "created",
+          printRequestCount: 1,
+          reprintRequestCount: 0,
+          hasOriginalPrint: true,
+          reprintCount: 0,
+          lastPrintAt: null,
+          reprintActor: null,
+        },
+      },
+    });
+    expect(k17.activity.some(([, text]) => /Refunded — TND 14\.000/.test(text))).toBe(
+      true,
+    );
+    expect(k17.activity.some(([, text]) => /TND 140\.000/.test(text))).toBe(false);
+
+    const v2 = buildReceiptDetailPdfModel({
+      meta: { ...buildInput().meta, currency: "TND", locale: "en-GB" },
+      labels,
+      detail: {
+        receipt: {
+          id: "v2",
+          localReceiptId: "v2",
+          receiptNumber: "R-V2",
+          issuedAt: "2026-11-29T10:00:00.000Z",
+          customer: null,
+          paymentMethod: "card",
+          status: "active",
+          fiscalStatus: "signed",
+          amountCents: 14000,
+          currency: "TND",
+          items: [],
+          deviceName: "K18",
+          localOrderId: "2",
+          netCents: 11765,
+          taxCents: 2235,
+          grossCents: 14000,
+        },
+        events: [],
+        timeline: [],
+        refundSummary: {
+          originalAmountCents: 14000,
+          refundedAmountCents: 0,
+          refundableAmountCents: 14000,
+          currency: "TND",
+        },
+        hasPaymentChange: false,
+        printStats: {
+          status: "created",
+          printRequestCount: 0,
+          reprintRequestCount: 0,
+          hasOriginalPrint: false,
+          reprintCount: 0,
+          lastPrintAt: null,
+          reprintActor: null,
+        },
+      },
+    });
+    const v2Totals = Object.fromEntries(v2.totals);
+    expect(v2Totals.Net).toMatch(/11[.,]765/);
+    expect(v2Totals.Tax).toMatch(/2[.,]235/);
+
+    const eur = buildReceiptDetailPdfModel({
+      meta: { ...buildInput().meta, currency: "EUR", locale: "en-GB" },
+      labels,
+      detail: {
+        receipt: {
+          id: "eur",
+          localReceiptId: "eur",
+          receiptNumber: "R-EUR",
+          issuedAt: "2026-11-29T10:00:00.000Z",
+          customer: null,
+          paymentMethod: "card",
+          status: "refunded",
+          fiscalStatus: "signed",
+          amountCents: 1400,
+          currency: "EUR",
+          items: [],
+          deviceName: "POS",
+          localOrderId: "3",
+          netCents: 1177,
+          taxCents: 223,
+          grossCents: 1400,
+        },
+        events: [],
+        timeline: [
+          {
+            id: "eur-refund",
+            kind: "refund",
+            label: "Refunded",
+            occurredAt: "2026-11-29T11:00:00.000Z",
+            actor: null,
+            summary: "€14.00",
+          },
+        ],
+        refundSummary: {
+          originalAmountCents: 1400,
+          refundedAmountCents: 1400,
+          refundableAmountCents: 0,
+          currency: "EUR",
+        },
+        hasPaymentChange: false,
+        printStats: {
+          status: "created",
+          printRequestCount: 0,
+          reprintRequestCount: 0,
+          hasOriginalPrint: false,
+          reprintCount: 0,
+          lastPrintAt: null,
+          reprintActor: null,
+        },
+      },
+    });
+    expect(Object.fromEntries(eur.totals).Gross).toMatch(/14[.,]00/);
+    expect(eur.activity[0]?.[1]).toContain("€14.00");
+
+    const lyd = buildReceiptDetailPdfModel({
+      meta: { ...buildInput().meta, currency: "LYD", locale: "en-GB" },
+      labels,
+      detail: {
+        receipt: {
+          id: "lyd",
+          localReceiptId: "lyd",
+          receiptNumber: "R-LYD",
+          issuedAt: "2026-11-29T10:00:00.000Z",
+          customer: null,
+          paymentMethod: "cash",
+          status: "active",
+          fiscalStatus: "signed",
+          amountCents: 14000,
+          currency: "LYD",
+          items: [],
+          deviceName: "POS",
+          localOrderId: "4",
+          netCents: 11765,
+          taxCents: 2235,
+          grossCents: 14000,
+        },
+        events: [],
+        timeline: [],
+        refundSummary: {
+          originalAmountCents: 14000,
+          refundedAmountCents: 0,
+          refundableAmountCents: 14000,
+          currency: "LYD",
+        },
+        hasPaymentChange: false,
+        printStats: {
+          status: "created",
+          printRequestCount: 0,
+          reprintRequestCount: 0,
+          hasOriginalPrint: false,
+          reprintCount: 0,
+          lastPrintAt: null,
+          reprintActor: null,
+        },
+      },
+    });
+    expect(Object.fromEntries(lyd.totals).Gross).toMatch(/14[.,]000/);
+  });
 });
 
 describe("buildReceiptsListPdfModel", () => {

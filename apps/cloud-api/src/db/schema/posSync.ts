@@ -199,6 +199,11 @@ export const posReceipts = pgTable(
     netCents: integer("net_cents").notNull(),
     taxCents: integer("tax_cents").notNull().default(0),
     grossCents: integer("gross_cents").notNull(),
+    /**
+     * TAX.1c: 1 = legacy additive VAT, 2 = inclusive VAT.
+     * NULL = omitted / unknown provenance. Never defaulted to 1.
+     */
+    financialCalculationVersion: integer("financial_calculation_version"),
     currency: varchar("currency", { length: 3 }).notNull().default("EUR"),
     soldAt: timestamp("sold_at", { withTimezone: true }).notNull(),
     fiscalStatus: varchar("fiscal_status", { length: 32 })
@@ -237,6 +242,48 @@ export const posReceipts = pgTable(
     )
       .on(t.orgId, t.receiptNumber)
       .where(sql`${t.receiptNumber} ~ '^R[0-9]{8}-K[0-9]{2,}-[0-9]{4}$'`),
+  }),
+);
+
+export const posReceiptOriginalLines = pgTable(
+  "pos_receipt_original_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => orgs.id, { onDelete: "cascade" }),
+    receiptId: uuid("receipt_id")
+      .notNull()
+      .references(() => posReceipts.id, { onDelete: "cascade" }),
+    lineIndex: integer("line_index").notNull(),
+    originalLineId: text("original_line_id"),
+    sku: text("sku"),
+    productName: text("product_name"),
+    quantity: numeric("quantity", { precision: 12, scale: 3 }).notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    preDiscountGrossCents: integer("pre_discount_gross_cents").notNull(),
+    itemDiscountCents: integer("item_discount_cents").notNull(),
+    cartDiscountCents: integer("cart_discount_cents").notNull(),
+    finalGrossCents: integer("final_gross_cents").notNull(),
+    taxCents: integer("tax_cents").notNull(),
+    netCents: integer("net_cents").notNull(),
+    taxRateBps: integer("tax_rate_bps").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => ({
+    uqReceiptLine: uniqueIndex("uq_pos_receipt_original_lines_receipt_index").on(
+      t.receiptId,
+      t.lineIndex,
+    ),
+    uqReceiptLocalId: uniqueIndex("uq_pos_receipt_original_lines_receipt_local_id")
+      .on(t.receiptId, t.originalLineId)
+      .where(sql`${t.originalLineId} IS NOT NULL`),
+    idxOrgReceipt: index("idx_pos_receipt_original_lines_org_receipt").on(
+      t.orgId,
+      t.receiptId,
+    ),
   }),
 );
 

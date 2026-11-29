@@ -16,6 +16,7 @@ export type ReceiptIdentityRow = {
   taxCents: number;
   grossCents: number;
   currency: string;
+  financialCalculationVersion: number | null;
   soldAt: Date;
   status: string | null;
 };
@@ -36,6 +37,7 @@ const RECEIPT_IDENTITY_COLUMNS = {
   taxCents: posReceipts.taxCents,
   grossCents: posReceipts.grossCents,
   currency: posReceipts.currency,
+  financialCalculationVersion: posReceipts.financialCalculationVersion,
   soldAt: posReceipts.soldAt,
   status: posReceipts.status,
 };
@@ -118,5 +120,6 @@ export function publicReceiptIdentity(receipt: ReceiptIdentityRow) {
     grossCents: receipt.grossCents,
     taxCents: receipt.taxCents,
     netCents: receipt.netCents,
+    financialCalculationVersion: receipt.financialCalculationVersion ?? null,
   };
 }

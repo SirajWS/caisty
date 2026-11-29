@@ -3,6 +3,7 @@
  * Excludes internal admin metadata.
  */
 
+import { formatMinorUnits } from "../../../../packages/business-currency/src/index.ts";
 import {
   formatPaymentMethodLabel,
   isRefundEventType,
@@ -38,11 +39,9 @@ function readString(payload: Record<string, unknown>, key: string): string | nul
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+/** Receipt activity amounts are ISO minor units; never divide by 100. */
 function formatMinorForSummary(amountCents: number, currency: string): string {
-  return new Intl.NumberFormat("en-GB", {
-    style: "currency",
-    currency: currency || "EUR",
-  }).format(amountCents / 100);
+  return formatMinorUnits(amountCents, currency, "en-GB");
 }
 
 function mapPortalTimelineEntry(

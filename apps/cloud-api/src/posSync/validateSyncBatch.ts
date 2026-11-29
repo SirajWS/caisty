@@ -1,4 +1,10 @@
-import { parsePosSyncQuantity } from "../../../../packages/business-currency/src/index.ts";
+import {
+  FINANCIAL_CALCULATION_VERSION,
+  parseFinancialCalculationVersion,
+  parsePosSyncQuantity,
+  validateOriginalLineFinancial,
+  validateOriginalReceiptFinancials,
+} from "../../../../packages/business-currency/src/index.ts";
 import type {
   PosSyncBatchRequest,
   PosSyncEvent,
@@ -7,6 +13,7 @@ import type {
   PosSyncOrderPayload,
   PosSyncPaymentPayload,
   PosSyncReceiptEventPayload,
+  PosSyncReceiptOriginalLinePayload,
   PosSyncReceiptPayload,
   PosSyncShiftPayload,
   PosSyncChannelPayload,
@@ -376,6 +383,62 @@ function validateEventPayload(
         ? payloadObj.fiscalStatus
         : undefined;
 
+    const versionPresent = Object.prototype.hasOwnProperty.call(
+      payloadObj,
+      "financialCalculationVersion",
+    );
+    const parsedVersion = parseFinancialCalculationVersion(
+      versionPresent ? payloadObj.financialCalculationVersion : undefined,
+    );
+    if (!parsedVersion.ok) {
+      return invalidPayload(index, parsedVersion.message);
+    }
+
+    const version = parsedVersion.omitted ? null : parsedVersion.version;
+    const linesPresent = Object.prototype.hasOwnProperty.call(payloadObj, "originalLines");
+    let originalLines: PosSyncReceiptOriginalLinePayload[] | undefined;
+    if (linesPresent) {
+      if (!Array.isArray(payloadObj.originalLines)) {
+        return invalidPayload(index, "originalLines must be an array.");
+      }
+      originalLines = [];
+      for (const rawLine of payloadObj.originalLines) {
+        const parsed = validateReceiptOriginalLinePayload(
+          rawLine,
+          version === FINANCIAL_CALCULATION_VERSION.INCLUSIVE,
+        );
+        if (!parsed.ok) return invalidPayload(index, parsed.error);
+        originalLines.push(parsed.line);
+      }
+    }
+    if (version === FINANCIAL_CALCULATION_VERSION.INCLUSIVE) {
+      if (!originalLines?.length) {
+        return invalidPayload(
+          index,
+          "Version 2 receipts require originalLines financial snapshots.",
+        );
+      }
+      const reconciled = validateOriginalReceiptFinancials(
+        originalLines.map((line) => ({
+          lineIndex: line.lineIndex,
+          originalLineId: line.originalLineId ?? null,
+          sku: line.sku ?? null,
+          productName: line.productName ?? null,
+          quantity: line.quantity,
+          unitPriceMinor: line.unitPriceCents,
+          preDiscountGrossMinor: line.preDiscountGrossCents,
+          itemDiscountMinor: line.itemDiscountCents,
+          allocatedCartDiscountMinor: line.cartDiscountCents,
+          finalGrossMinor: line.finalGrossCents,
+          taxMinor: line.taxCents,
+          netMinor: line.netCents,
+          taxRateBps: line.taxRateBps,
+        })),
+        { grossMinor: grossCents, netMinor: netCents, taxMinor: taxCents },
+      );
+      if (!reconciled.ok) return invalidPayload(index, reconciled.message);
+    }
+
     return {
       ok: true,
       payload: {
@@ -397,6 +460,10 @@ function validateEventPayload(
             : undefined,
         soldAt,
         fiscalStatus,
+        ...(parsedVersion.omitted
+          ? {}
+          : { financialCalculationVersion: parsedVersion.version }),
+        ...(originalLines ? { originalLines } : {}),
       },
     };
   }
@@ -747,6 +814,55 @@ function validateEventPayload(
           ? payloadObj.currency.trim().toUpperCase()
           : undefined,
       paidAt,
+    },
+  };
+}
+
+function validateReceiptOriginalLinePayload(
+  line: unknown,
+  requireInclusiveVat: boolean,
+):
+  | { ok: true; line: PosSyncReceiptOriginalLinePayload }
+  | { ok: false; error: string } {
+  if (!line || typeof line !== "object") {
+    return { ok: false, error: "originalLines entries must be objects." };
+  }
+  const lineObj = line as Record<string, unknown>;
+  const parsed = validateOriginalLineFinancial(
+    {
+      lineIndex: lineObj.lineIndex,
+      originalLineId: lineObj.originalLineId,
+      sku: lineObj.sku,
+      productName: lineObj.productName,
+      quantity: lineObj.quantity,
+      unitPriceMinor: lineObj.unitPriceCents,
+      preDiscountGrossMinor: lineObj.preDiscountGrossCents,
+      itemDiscountMinor: lineObj.itemDiscountCents,
+      allocatedCartDiscountMinor: lineObj.cartDiscountCents,
+      finalGrossMinor: lineObj.finalGrossCents,
+      taxMinor: lineObj.taxCents,
+      netMinor: lineObj.netCents,
+      taxRateBps: lineObj.taxRateBps,
+    },
+    { requireInclusiveVat },
+  );
+  if (!parsed.ok) return { ok: false, error: parsed.message };
+  return {
+    ok: true,
+    line: {
+      lineIndex: parsed.lineIndex,
+      originalLineId: parsed.originalLineId ?? undefined,
+      sku: parsed.sku ?? undefined,
+      productName: parsed.productName ?? undefined,
+      quantity: parsed.quantity,
+      unitPriceCents: parsed.unitPriceMinor,
+      preDiscountGrossCents: parsed.preDiscountGrossMinor,
+      itemDiscountCents: parsed.itemDiscountMinor,
+      cartDiscountCents: parsed.allocatedCartDiscountMinor,
+      finalGrossCents: parsed.finalGrossMinor,
+      taxCents: parsed.taxMinor,
+      netCents: parsed.netMinor,
+      taxRateBps: parsed.taxRateBps,
     },
   };
 }
