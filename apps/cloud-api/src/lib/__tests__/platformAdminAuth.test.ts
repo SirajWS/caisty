@@ -37,6 +37,23 @@ describe("platform admin route classification", () => {
     expect(isPublicUnauthenticatedRoute("/pos/sync/batch", "POST", "production")).toBe(
       true,
     );
+    expect(
+      isPublicUnauthenticatedRoute(
+        "/pos/receipts/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/refundable",
+        "GET",
+        "production",
+      ),
+    ).toBe(true);
+    expect(
+      isPublicUnauthenticatedRoute(
+        "/pos/receipts/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/refunds",
+        "POST",
+        "production",
+      ),
+    ).toBe(true);
+    expect(
+      isPublicUnauthenticatedRoute("/pos/receipts/identity", "POST", "production"),
+    ).toBe(true);
     expect(isPublicUnauthenticatedRoute("/webhooks/stripe", "POST", "production")).toBe(
       true,
     );

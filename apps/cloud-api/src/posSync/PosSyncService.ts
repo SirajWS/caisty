@@ -36,6 +36,7 @@ import type {
   PosSyncBatchResponse,
   PosSyncEvent,
   PosSyncFailedEvent,
+  PosSyncReceiptIdentityAck,
   PosSyncOrderPayload,
   PosSyncPaymentPayload,
   PosSyncReceiptEventPayload,
@@ -110,13 +111,13 @@ export class PosSyncService {
         auth.orgId,
       );
       if (cached.hit) {
-        return cached.value;
+        return this.ensureReceiptIdentities(cached.value, request, auth);
       }
     }
 
     const existingBatch = await this.findExistingBatch(auth, request.batch.batchId);
     if (existingBatch) {
-      return this.buildDuplicateBatchResponse(existingBatch);
+      return this.buildDuplicateBatchResponse(existingBatch, request, auth);
     }
 
     const response = await this.ingestBatch(request, auth, idempotencyKey);
@@ -158,9 +159,15 @@ export class PosSyncService {
     return batch ?? null;
   }
 
-  private buildDuplicateBatchResponse(
+  private async buildDuplicateBatchResponse(
     batch: typeof posSyncBatches.$inferSelect,
-  ): PosSyncBatchResponse {
+    request: PosSyncBatchRequest,
+    auth: PosDeviceAuthContext,
+  ): Promise<PosSyncBatchResponse> {
+    const receiptIdentities = await this.loadReceiptIdentitiesForEvents(
+      auth,
+      request.events,
+    );
     return {
       ok: true,
       batchId: batch.id,
@@ -174,6 +181,7 @@ export class PosSyncService {
         duplicate: batch.duplicateCount,
         failed: batch.failedCount,
       },
+      receiptIdentities,
     };
   }
 
@@ -185,6 +193,7 @@ export class PosSyncService {
     const accepted: string[] = [];
     const duplicate: string[] = [];
     const failed: PosSyncFailedEvent[] = [];
+    const receiptIdentities: PosSyncReceiptIdentityAck[] = [];
 
     const [batch] = await db
       .insert(posSyncBatches)
@@ -221,8 +230,10 @@ export class PosSyncService {
       );
       if (outcome.status === "accepted") {
         accepted.push(event.eventId);
+        if (outcome.receiptIdentity) receiptIdentities.push(outcome.receiptIdentity);
       } else if (outcome.status === "duplicate") {
         duplicate.push(event.eventId);
+        if (outcome.receiptIdentity) receiptIdentities.push(outcome.receiptIdentity);
       } else {
         failed.push({
           eventId: event.eventId,
@@ -259,6 +270,7 @@ export class PosSyncService {
         duplicate: duplicate.length,
         failed: failed.length,
       },
+      receiptIdentities,
     };
   }
 
@@ -402,7 +414,10 @@ export class PosSyncService {
     businessCurrency: string | null,
     stationCode: string | null,
   ): Promise<
-    | { status: "accepted" | "duplicate" }
+    | {
+        status: "accepted" | "duplicate";
+        receiptIdentity?: PosSyncReceiptIdentityAck;
+      }
     | { status: "failed"; code: string; error: string }
   > {
     const existingEvent = await this.findExistingSyncEvent(
@@ -464,7 +479,10 @@ export class PosSyncService {
       });
       return entityOutcome.status === "failed"
         ? entityOutcome
-        : { status: entityOutcome.status };
+        : {
+            status: entityOutcome.status,
+            receiptIdentity: await this.receiptIdentityAck(event, auth, entityOutcome),
+          };
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Unknown error";
       await db.insert(posSyncEvents).values({
@@ -490,7 +508,10 @@ export class PosSyncService {
     existingEventId: string,
     stationCode: string | null,
   ): Promise<
-    | { status: "accepted" | "duplicate" }
+    | {
+        status: "accepted" | "duplicate";
+        receiptIdentity?: PosSyncReceiptIdentityAck;
+      }
     | { status: "failed"; code: string; error: string }
   > {
     try {
@@ -519,7 +540,10 @@ export class PosSyncService {
         .where(eq(posSyncEvents.id, existingEventId));
       return entityOutcome.status === "failed"
         ? entityOutcome
-        : { status: entityOutcome.status };
+        : {
+            status: entityOutcome.status,
+            receiptIdentity: await this.receiptIdentityAck(event, auth, entityOutcome),
+          };
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Unknown error";
       await db
@@ -606,6 +630,69 @@ export class PosSyncService {
     }
   }
 
+  private async receiptIdentityAck(
+    event: PosSyncEvent,
+    auth: PosDeviceAuthContext,
+    outcome: {
+      status: "accepted" | "duplicate";
+      cloudReceiptId?: string;
+      localReceiptId?: string;
+    },
+  ): Promise<PosSyncReceiptIdentityAck | undefined> {
+    if (event.type !== "receipt") return undefined;
+    const localReceiptId =
+      outcome.localReceiptId ||
+      (event.payload as PosSyncReceiptPayload).localReceiptId;
+    if (!localReceiptId) return undefined;
+    const cloudReceiptId =
+      outcome.cloudReceiptId ||
+      (await this.findOwnedReceiptId(auth, localReceiptId));
+    if (!cloudReceiptId) return undefined;
+    return {
+      eventId: event.eventId,
+      localReceiptId,
+      cloudReceiptId,
+    };
+  }
+
+  private async findOwnedReceiptId(
+    auth: PosDeviceAuthContext,
+    localReceiptId: string,
+  ): Promise<string | null> {
+    const [row] = await db
+      .select({ id: posReceipts.id })
+      .from(posReceipts)
+      .where(
+        and(
+          eq(posReceipts.orgId, auth.orgId),
+          eq(posReceipts.deviceId, auth.deviceId),
+          eq(posReceipts.localReceiptId, localReceiptId),
+        ),
+      )
+      .limit(1);
+    return row?.id ?? null;
+  }
+
+  private async loadReceiptIdentitiesForEvents(
+    auth: PosDeviceAuthContext,
+    events: PosSyncEvent[],
+  ): Promise<PosSyncReceiptIdentityAck[]> {
+    const identities: PosSyncReceiptIdentityAck[] = [];
+    for (const event of events) {
+      if (event.type !== "receipt") continue;
+      const localReceiptId = (event.payload as PosSyncReceiptPayload).localReceiptId;
+      if (!localReceiptId) continue;
+      const cloudReceiptId = await this.findOwnedReceiptId(auth, localReceiptId);
+      if (!cloudReceiptId) continue;
+      identities.push({
+        eventId: event.eventId,
+        localReceiptId,
+        cloudReceiptId,
+      });
+    }
+    return identities;
+  }
+
   private entityLocalId(event: PosSyncEvent): string | null {
     if (event.type === "order") {
       return (event.payload as PosSyncOrderPayload).localOrderId;
@@ -625,13 +712,36 @@ export class PosSyncService {
     return (event.payload as PosSyncPaymentPayload).localPaymentId;
   }
 
+  private async ensureReceiptIdentities(
+    response: PosSyncBatchResponse,
+    request: PosSyncBatchRequest,
+    auth: PosDeviceAuthContext,
+  ): Promise<PosSyncBatchResponse> {
+    const hasReceiptEvents = request.events.some((event) => event.type === "receipt");
+    if (!hasReceiptEvents) {
+      return {
+        ...response,
+        receiptIdentities: response.receiptIdentities ?? [],
+      };
+    }
+    if (response.receiptIdentities?.length) return response;
+    const receiptIdentities = await this.loadReceiptIdentitiesForEvents(
+      auth,
+      request.events,
+    );
+    return { ...response, receiptIdentities };
+  }
+
   private async duplicateFinancialEvent(
     event: PosSyncEvent,
     auth: PosDeviceAuthContext,
     businessCurrency: string | null,
     stationCode: string | null,
   ): Promise<
-    | { status: "accepted" | "duplicate" }
+    | {
+        status: "accepted" | "duplicate";
+        receiptIdentity?: PosSyncReceiptIdentityAck;
+      }
     | { status: "failed"; code: string; error: string }
   > {
     if (event.type === "channel" || event.type === "receipt_event") {
@@ -645,12 +755,17 @@ export class PosSyncService {
       );
     }
     if (event.type === "receipt") {
-      return this.conflictOrDuplicateReceipt(
+      const check = await this.conflictOrDuplicateReceipt(
         event.payload as PosSyncReceiptPayload,
         auth,
         businessCurrency,
         stationCode,
       );
+      if (check.status === "failed") return check;
+      return {
+        status: check.status,
+        receiptIdentity: await this.receiptIdentityAck(event, auth, check),
+      };
     }
     if (event.type === "payment") {
       return this.conflictOrDuplicatePayment(
@@ -964,6 +1079,7 @@ export class PosSyncService {
     if ("status" in numberCheck) return numberCheck;
     const [existing] = await db
       .select({
+        id: posReceipts.id,
         netCents: posReceipts.netCents,
         taxCents: posReceipts.taxCents,
         grossCents: posReceipts.grossCents,
@@ -998,7 +1114,11 @@ export class PosSyncService {
         "Receipt was already synced with a different receipt number.",
       );
     }
-    return { status: "duplicate" as const };
+    return {
+      status: "duplicate" as const,
+      cloudReceiptId: existing.id,
+      localReceiptId: payload.localReceiptId,
+    };
   }
 
   private async upsertReceipt(
@@ -1074,28 +1194,42 @@ export class PosSyncService {
             updatedAt: new Date(),
           })
           .where(eq(posReceipts.id, existing.id));
-        return { status: "accepted" as const };
+        return {
+          status: "accepted" as const,
+          cloudReceiptId: existing.id,
+          localReceiptId: payload.localReceiptId,
+        };
       }
     }
 
     try {
-      await db.insert(posReceipts).values({
-        orgId: auth.orgId,
-        customerId: auth.customerId,
-        deviceId: auth.deviceId,
-        localReceiptId: payload.localReceiptId,
-        localOrderId: payload.localOrderId ?? null,
-        receiptNumber: payload.receiptNumber ?? null,
-        netCents: payload.netCents,
-        taxCents,
-        grossCents: payload.grossCents,
-        currency: currencyResult.currency,
-        soldAt,
-        fiscalStatus: payload.fiscalStatus ?? "pending",
-        status: DEFAULT_RECEIPT_STATUS,
-        syncBatchId: batchId,
-      });
-      return { status: "accepted" as const };
+      const inserted = await db
+        .insert(posReceipts)
+        .values({
+          orgId: auth.orgId,
+          customerId: auth.customerId,
+          deviceId: auth.deviceId,
+          localReceiptId: payload.localReceiptId,
+          localOrderId: payload.localOrderId ?? null,
+          receiptNumber: payload.receiptNumber ?? null,
+          netCents: payload.netCents,
+          taxCents,
+          grossCents: payload.grossCents,
+          currency: currencyResult.currency,
+          soldAt,
+          fiscalStatus: payload.fiscalStatus ?? "pending",
+          status: DEFAULT_RECEIPT_STATUS,
+          syncBatchId: batchId,
+        })
+        .returning({ id: posReceipts.id });
+      const cloudReceiptId = inserted[0]?.id;
+      return cloudReceiptId
+        ? {
+            status: "accepted" as const,
+            cloudReceiptId,
+            localReceiptId: payload.localReceiptId,
+          }
+        : { status: "accepted" as const };
     } catch (err: unknown) {
       if (isReceiptNumberUniqueViolation(err)) {
         return this.receiptNumberConflict(
@@ -1121,7 +1255,14 @@ export class PosSyncService {
             ),
           )
           .limit(1);
-        if (existing) return existingCheck;
+        if (existing) {
+          if (existingCheck.status === "failed") return existingCheck;
+          return {
+            status: existingCheck.status,
+            cloudReceiptId: existing.id,
+            localReceiptId: payload.localReceiptId,
+          };
+        }
         if (parseStationReceiptNumber(payload.receiptNumber)) {
           return this.receiptNumberConflict(
             "Receipt number is already used by another sale in this organization.",

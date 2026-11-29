@@ -142,6 +142,13 @@ export type PosSyncFailedEvent = {
   code: string;
 };
 
+/** Authoritative Cloud receipt identity for a POS receipt sync event. */
+export type PosSyncReceiptIdentityAck = {
+  eventId: string;
+  localReceiptId: string;
+  cloudReceiptId: string;
+};
+
 export type PosSyncBatchResponse = {
   ok: true;
   batchId: string;
@@ -155,6 +162,8 @@ export type PosSyncBatchResponse = {
     duplicate: number;
     failed: number;
   };
+  /** Optional for older POS clients; present when receipt events were ingested. */
+  receiptIdentities: PosSyncReceiptIdentityAck[];
 };
 
 export type PosSyncErrorResponse = {
@@ -214,6 +223,37 @@ export type PosPullOrderSnapshot = {
   lines: PosPullOrderLineSnapshot[];
 };
 
+export type PosPullReceiptOriginalPayment = {
+  localPaymentId: string;
+  method: string;
+  amountCents: number;
+  currency: string;
+  paidAt: string;
+};
+
+export type PosPullReceiptOriginalLine = {
+  originalLineId: string | null;
+  lineIndex: number;
+  sku: string | null;
+  productName: string | null;
+  originalQty: number;
+  unitPriceCents: number;
+  originalDiscountCents: number;
+  originalLineGrossCents: number;
+  originalLineNetCents: number;
+  originalLineTaxCents: number;
+  taxRateBps: number | null;
+  complete: boolean;
+  refundedQty: number;
+  remainingQty: number;
+};
+
+export type PosPullReceiptCorrectionEvent = {
+  eventId: string;
+  eventType: string;
+  occurredAt: string;
+};
+
 export type PosPullReceiptSnapshot = {
   id: string;
   localReceiptId: string;
@@ -230,6 +270,21 @@ export type PosPullReceiptSnapshot = {
   soldAt: string;
   createdAt: string;
   updatedAt: string;
+  /** Additive REFUND.2b.6c.1 fields. Older POS clients ignore them. */
+  currencyPrecision?: number | null;
+  originalPaymentMethod?: string | null;
+  originalPaymentPresent?: boolean;
+  mixedTender?: boolean;
+  originalPayments?: PosPullReceiptOriginalPayment[];
+  originalLinesComplete?: boolean;
+  originalLines?: PosPullReceiptOriginalLine[];
+  quantityRefundsSupported?: boolean;
+  refundedAmountCents?: number;
+  remainingAmountCents?: number;
+  refundEventCount?: number;
+  correctionEvents?: PosPullReceiptCorrectionEvent[];
+  correctionEventsTruncated?: boolean;
+  legacyIncomplete?: boolean;
 };
 
 export type PosPullPaymentSnapshot = {

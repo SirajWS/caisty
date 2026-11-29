@@ -1,0 +1,213 @@
+import type { FastifyInstance } from "fastify";
+
+import {
+  assertRefundGrantMatchesDevice,
+  extractRefundGrantToken,
+  verifyRefundGrant,
+} from "../lib/refundGrant.js";
+import { assertRefundGrantAccount } from "../lib/posRefundGrantService.js";
+import {
+  authenticatePosDevice,
+  formatPosDeviceAuthFailure,
+} from "../lib/posDeviceAuth.js";
+import { executePosLineRefund, getPosRefundable } from "../lib/posRefundService.js";
+import {
+  loadReceiptByIdentity,
+  publicReceiptIdentity,
+} from "../lib/receiptIdentity.js";
+import { loadReceiptSnapshotByIdentity } from "../lib/receiptSnapshot.js";
+
+function grantHttpStatus(code: string) {
+  return code === "GRANT_MISSING" || code === "GRANT_EXPIRED" ? 401 : 403;
+}
+
+type DeviceBody = {
+  deviceId?: string;
+  licenseKey?: string;
+};
+
+async function requirePosDevice(
+  input: { deviceId?: string; licenseKey?: string },
+  reply: { code: (n: number) => unknown },
+) {
+  const auth = await authenticatePosDevice({
+    deviceId: input.deviceId,
+    licenseKey: input.licenseKey,
+  });
+  if (!auth.ok) {
+    reply.code(auth.statusCode);
+    return { ok: false as const, failure: formatPosDeviceAuthFailure(auth) };
+  }
+  return { ok: true as const, auth: auth.context };
+}
+
+export async function registerPosRefundRoutes(app: FastifyInstance) {
+  app.post("/pos/receipts/identity", async (request, reply) => {
+    const body = (request.body || {}) as DeviceBody & {
+      localReceiptId?: unknown;
+      receiptId?: unknown;
+      cloudReceiptId?: unknown;
+    };
+    const auth = await requirePosDevice(body, reply);
+    if (!auth.ok) return auth.failure;
+
+    const receiptId = String(
+      body.receiptId || body.cloudReceiptId || body.localReceiptId || "",
+    ).trim();
+    if (!receiptId) {
+      reply.code(400);
+      return {
+        ok: false,
+        code: "invalid_payload",
+        message: "receiptId or localReceiptId is required.",
+      };
+    }
+
+    try {
+      const resolved = await loadReceiptByIdentity(
+        auth.auth.orgId,
+        receiptId,
+        auth.auth.deviceId,
+      );
+      if (!resolved.ok) {
+        reply.code(resolved.statusCode);
+        return { ok: false, code: resolved.code, message: resolved.message };
+      }
+      const detailed = await loadReceiptSnapshotByIdentity(
+        auth.auth.orgId,
+        resolved.receipt.id,
+        auth.auth.deviceId,
+      );
+      return {
+        ok: true,
+        identity: publicReceiptIdentity(resolved.receipt),
+        snapshot: detailed.ok ? detailed.snapshot : undefined,
+      };
+    } catch (err: unknown) {
+      request.log.error({ err }, "POST /pos/receipts/identity failed");
+      reply.code(500);
+      return { ok: false, error: "server_error" };
+    }
+  });
+
+  app.get("/pos/receipts/:receiptId/snapshot", async (request, reply) => {
+    const query = (request.query || {}) as DeviceBody;
+    const params = request.params as { receiptId: string };
+    const auth = await requirePosDevice(query, reply);
+    if (!auth.ok) return auth.failure;
+
+    try {
+      const resolved = await loadReceiptSnapshotByIdentity(
+        auth.auth.orgId,
+        params.receiptId,
+        auth.auth.deviceId,
+      );
+      if (!resolved.ok) {
+        reply.code(resolved.statusCode);
+        return { ok: false, code: resolved.code, message: resolved.message };
+      }
+      return { ok: true, snapshot: resolved.snapshot };
+    } catch (err: unknown) {
+      request.log.error({ err }, "GET /pos/receipts/:receiptId/snapshot failed");
+      reply.code(500);
+      return { ok: false, error: "server_error" };
+    }
+  });
+
+  app.get("/pos/receipts/:receiptId/refundable", async (request, reply) => {
+    const query = (request.query || {}) as DeviceBody;
+    const params = request.params as { receiptId: string };
+    const auth = await requirePosDevice(query, reply);
+    if (!auth.ok) return auth.failure;
+
+    try {
+      const result = await getPosRefundable({
+        orgId: auth.auth.orgId,
+        deviceId: auth.auth.deviceId,
+        receiptId: params.receiptId,
+      });
+      if (!result.ok) {
+        reply.code(result.statusCode);
+        return { ok: false, code: result.code, message: result.message };
+      }
+      return { ok: true, refundable: result.data };
+    } catch (err: unknown) {
+      request.log.error({ err }, "GET /pos/receipts/:receiptId/refundable failed");
+      reply.code(500);
+      return { ok: false, error: "server_error" };
+    }
+  });
+
+  app.post("/pos/receipts/:receiptId/refunds", async (request, reply) => {
+    const body = (request.body || {}) as DeviceBody & {
+      idempotencyKey?: unknown;
+      reasonCode?: unknown;
+      reasonText?: unknown;
+      refundPaymentMethod?: unknown;
+      lines?: unknown;
+    };
+    const params = request.params as { receiptId: string };
+    const auth = await requirePosDevice(body, reply);
+    if (!auth.ok) return auth.failure;
+
+    const grantToken = extractRefundGrantToken({ headers: request.headers });
+    const grant = verifyRefundGrant(grantToken);
+    if (!grant.ok) {
+      reply.code(grantHttpStatus(grant.code));
+      return {
+        ok: false,
+        code: grant.code,
+        error: grant.code,
+        message: grant.message,
+      };
+    }
+
+    const bound = assertRefundGrantMatchesDevice(grant.payload, {
+      orgId: auth.auth.orgId,
+      deviceId: auth.auth.deviceId,
+    });
+    if (!bound.ok) {
+      reply.code(403);
+      return {
+        ok: false,
+        code: bound.code,
+        error: bound.code,
+        message: bound.message,
+      };
+    }
+
+    const live = await assertRefundGrantAccount(grant.payload);
+    if (!live.ok) {
+      reply.code(live.statusCode);
+      return {
+        ok: false,
+        code: live.code,
+        error: live.code,
+        message: live.message,
+      };
+    }
+
+    try {
+      const result = await executePosLineRefund({
+        orgId: auth.auth.orgId,
+        deviceId: auth.auth.deviceId,
+        receiptId: params.receiptId,
+        idempotencyKey: String(body.idempotencyKey || ""),
+        reasonCode: String(body.reasonCode || ""),
+        reasonText: typeof body.reasonText === "string" ? body.reasonText : null,
+        refundPaymentMethod: String(body.refundPaymentMethod || ""),
+        lines: Array.isArray(body.lines) ? body.lines : [],
+        grant: grant.payload,
+      });
+      if (!result.ok) {
+        reply.code(result.statusCode);
+        return { ok: false, code: result.code, message: result.message };
+      }
+      return { ok: true, refund: result.data, replayed: Boolean(result.replayed) };
+    } catch (err: unknown) {
+      request.log.error({ err }, "POST /pos/receipts/:receiptId/refunds failed");
+      reply.code(500);
+      return { ok: false, error: "server_error" };
+    }
+  });
+}

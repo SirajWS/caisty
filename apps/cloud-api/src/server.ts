@@ -41,6 +41,8 @@ import { registerPortalChannelsRoutes } from "./routes/portal-channels.js";
 import { registerPortalProductRoutes } from "./routes/portal-products.js";
 import { registerPortalCatalogImageRoutes } from "./routes/portal-catalog-images.js";
 import { registerPortalPosCatalogGrantRoutes } from "./routes/portal-pos-catalog-grants.js";
+import { registerPortalPosRefundGrantRoutes } from "./routes/portal-pos-refund-grants.js";
+import { registerPosRefundRoutes } from "./routes/pos-refunds.js";
 import { registerPosConfigRoutes } from "./routes/pos-config.js";
 import { registerPosCatalogRoutes } from "./routes/pos-catalog.js";
 import { registerPosCatalogWriteRoutes } from "./routes/pos-catalog-write.js";
@@ -147,6 +149,7 @@ export async function buildServer() {
   await registerPortalProductRoutes(app); // Org-scoped product catalog
   await registerPortalCatalogImageRoutes(app); // Portal-authenticated catalog image uploads
   await registerPortalPosCatalogGrantRoutes(app); // Short-lived POS catalog-write grants
+  await registerPortalPosRefundGrantRoutes(app); // Short-lived POS refund.execute grants
 
   // ---------------------------------------------------------------------------
   // Admin-Auth (neues Admin-Auth-System)
@@ -182,6 +185,7 @@ export async function buildServer() {
   await registerPosConfigRoutes(app);
   await registerPosCatalogRoutes(app);
   await registerPosCatalogWriteRoutes(app);
+  await registerPosRefundRoutes(app);
   await registerPublicCatalogMediaRoutes(app);
   await registerPosSyncRoutes(app);
 

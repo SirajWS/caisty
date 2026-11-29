@@ -32,6 +32,7 @@ export function isPublicUnauthenticatedRoute(
   if (url === "/pos/catalog/images" && m === "POST") return true;
   if (url === "/pos/sync/batch" && m === "POST") return true;
   if (url === "/pos/sync/pull" && m === "POST") return true;
+  if (url.startsWith("/pos/receipts/") && (m === "GET" || m === "POST")) return true;
   if (url.startsWith("/country-config")) return true;
   if (nodeEnv === "development" && url.startsWith("/test-email")) return true;
   if (nodeEnv === "development" && url.startsWith("/test-reset-token")) {

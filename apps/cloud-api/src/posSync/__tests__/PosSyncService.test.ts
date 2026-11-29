@@ -500,9 +500,11 @@ describe("PosSyncService entity upserts", () => {
   it("rejects a parallel insert that reuses a new-format receipt number", async () => {
     chainSelect([]);
     mocks.mockInsert.mockReturnValue({
-      values: vi.fn().mockRejectedValue({
-        code: "23505",
-        constraint: "uq_pos_receipts_org_station_receipt_number",
+      values: vi.fn().mockReturnValue({
+        returning: vi.fn().mockRejectedValue({
+          code: "23505",
+          constraint: "uq_pos_receipts_org_station_receipt_number",
+        }),
       }),
     });
 
@@ -550,7 +552,9 @@ describe("PosSyncService entity upserts", () => {
   it("accepts legacy receipt numbers without a station segment", async () => {
     chainSelect([]);
     mocks.mockInsert.mockReturnValue({
-      values: vi.fn().mockResolvedValue(undefined),
+      values: vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([{ id: "cloud-legacy-receipt" }]),
+      }),
     });
 
     const result = await service.upsertReceipt(

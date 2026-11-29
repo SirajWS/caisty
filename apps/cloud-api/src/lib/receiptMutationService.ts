@@ -12,18 +12,13 @@ import {
   posReceipts,
   posSalePayments,
 } from "../db/schema/posSync.js";
+import { executeAdminAmountRefund } from "./posRefundService.js";
 import {
-  computeRefundableAmountCents,
-  computeRefundedAmountCents,
   isRefundReasonCode,
   normalizePaymentMethodBucket,
-  pickReceiptStatusAfterRefund,
-  pickRefundEventType,
-  resolveRefundReasonLabel,
   type PaymentMethodBucket,
   type RefundReasonCode,
 } from "./receiptEventPayload.js";
-import { mapPortalReceiptEventRecord } from "./portalReceiptEvents.js";
 import { RECEIPT_EVENT_TYPES } from "./receiptEventTypes.js";
 import { RECEIPT_STATUS, normalizeReceiptStatus } from "./receiptStatus.js";
 
@@ -100,32 +95,6 @@ async function loadReceiptForMutation(
     .limit(1);
 
   return row ?? null;
-}
-
-async function loadReceiptEvents(receiptId: string, orgId: string) {
-  const rows = await db
-    .select({
-      id: posReceiptEvents.id,
-      receiptId: posReceiptEvents.receiptId,
-      eventType: posReceiptEvents.eventType,
-      occurredAt: posReceiptEvents.occurredAt,
-      actor: posReceiptEvents.actor,
-      payload: posReceiptEvents.payload,
-      schemaVersion: posReceiptEvents.schemaVersion,
-      eventId: posReceiptEvents.eventId,
-    })
-    .from(posReceiptEvents)
-    .where(
-      and(
-        eq(posReceiptEvents.orgId, orgId),
-        eq(posReceiptEvents.receiptId, receiptId),
-      ),
-    );
-
-  return rows.map((row) => ({
-    mapped: mapPortalReceiptEventRecord(row),
-    eventId: row.eventId,
-  }));
 }
 
 async function findIdempotentEvent(eventId: string) {
@@ -238,109 +207,20 @@ export async function refundReceipt(
   const validationError = validateRefundInput(input);
   if (validationError) return validationError;
 
-  const existing = await findIdempotentEvent(input.idempotencyKey.trim());
-  if (existing) {
+  const result = await executeAdminAmountRefund(input);
+  if (!result.ok) {
     return {
-      ok: true,
-      receiptId: existing.receiptId,
-      eventId: input.idempotencyKey.trim(),
+      ok: false,
+      code: result.code,
+      message: result.message,
+      statusCode: result.statusCode,
     };
   }
-
-  const receipt = await loadReceiptForMutation(input.receiptId);
-  if (!receipt) {
-    return invalid("receipt_not_found", "Receipt not found.", 404);
-  }
-
-  const statusError = canRefundStatus(receipt.status);
-  if (statusError) return statusError;
-
-  const events = await loadReceiptEvents(receipt.id, receipt.orgId);
-  const refundedSoFar = computeRefundedAmountCents(
-    events.map((event) => event.mapped),
-  );
-  const refundable = computeRefundableAmountCents(
-    receipt.grossCents,
-    refundedSoFar,
-  );
-
-  if (refundable <= 0) {
-    return invalid(
-      "receipt_fully_refunded",
-      "No refundable amount remains on this receipt.",
-      409,
-    );
-  }
-
-  if (input.amountCents > refundable) {
-    return invalid(
-      "refund_exceeds_remaining",
-      `Refund amount exceeds remaining refundable amount (${refundable} minor units).`,
-    );
-  }
-
-  const refundMethod = normalizePaymentMethodBucket(
-    input.refundPaymentMethod,
-  ) as PaymentMethodBucket;
-  const eventType = pickRefundEventType(input.amountCents, refundable);
-  const totalAfter = refundedSoFar + input.amountCents;
-  const nextStatus = pickReceiptStatusAfterRefund(
-    totalAfter,
-    receipt.grossCents,
-  );
-
-  const actor = input.adminEmail?.trim() || `admin:${input.adminUserId}`;
-  const occurredAt = new Date();
-  const eventId = input.idempotencyKey.trim();
-
-  const payload = {
-    amountCents: input.amountCents,
-    currency: receipt.currency,
-    reasonCode: input.reasonCode,
-    reasonLabel: resolveRefundReasonLabel(input.reasonCode, input.reasonText),
-    reasonText:
-      input.reasonCode === "other" ? input.reasonText?.trim() ?? null : null,
-    refundPaymentMethod: refundMethod,
-    internalNote: input.internalNote?.trim() || null,
-    adminUserId: input.adminUserId,
+  return {
+    ok: true,
+    receiptId: String(result.data.receiptId),
+    eventId: String(result.data.eventId),
   };
-
-  try {
-    await db.transaction(async (tx) => {
-      await tx.insert(posReceiptEvents).values({
-        orgId: receipt.orgId,
-        customerId: receipt.customerId,
-        deviceId: receipt.deviceId,
-        receiptId: receipt.id,
-        receiptNumber: receipt.receiptNumber,
-        eventId,
-        eventType,
-        occurredAt,
-        actor,
-        payload,
-        schemaVersion: 1,
-        syncBatchId: null,
-      });
-
-      await tx
-        .update(posReceipts)
-        .set({
-          status: nextStatus,
-          updatedAt: new Date(),
-        })
-        .where(eq(posReceipts.id, receipt.id));
-    });
-  } catch (err: unknown) {
-    if (isUniqueViolation(err)) {
-      const raced = await findIdempotentEvent(eventId);
-      if (raced) {
-        return { ok: true, receiptId: raced.receiptId, eventId };
-      }
-    }
-    throw err;
-  }
-
-  return { ok: true, receiptId: receipt.id, eventId };
 }
 
 export async function changeReceiptPayment(

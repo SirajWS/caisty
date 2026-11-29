@@ -5,7 +5,8 @@ const mocks = vi.hoisted(() => {
   const mockInsert = vi.fn();
   const mockUpdate = vi.fn();
   const mockTransaction = vi.fn();
-  return { mockSelect, mockInsert, mockUpdate, mockTransaction };
+  const executeAdminAmountRefund = vi.fn();
+  return { mockSelect, mockInsert, mockUpdate, mockTransaction, executeAdminAmountRefund };
 });
 
 vi.mock("../../db/client.js", () => ({
@@ -15,6 +16,10 @@ vi.mock("../../db/client.js", () => ({
     update: mocks.mockUpdate,
     transaction: mocks.mockTransaction,
   },
+}));
+
+vi.mock("../posRefundService.js", () => ({
+  executeAdminAmountRefund: mocks.executeAdminAmountRefund,
 }));
 
 import {
@@ -98,16 +103,6 @@ describe("refundReceipt", () => {
     mocks.mockTransaction.mockReset();
   });
 
-  function mockRefundSelectSequence(eventRows: unknown[] = []) {
-    let call = 0;
-    mocks.mockSelect.mockImplementation(() => {
-      call += 1;
-      if (call === 1) return makeSelectChain([], "limit");
-      if (call === 2) return makeSelectChain([baseReceipt], "limit");
-      return makeWhereTerminalChain(eventRows);
-    });
-  }
-
   it("rejects zero amount", async () => {
     const result = await refundReceipt({
       receiptId: "rec-1",
@@ -122,7 +117,12 @@ describe("refundReceipt", () => {
   });
 
   it("rejects over-refund", async () => {
-    mockRefundSelectSequence();
+    mocks.executeAdminAmountRefund.mockResolvedValue({
+      ok: false,
+      code: "refund_exceeds_remaining",
+      message: "Refund amount exceeds remaining refundable amount (1000 minor units).",
+      statusCode: 400,
+    });
 
     const result = await refundReceipt({
       receiptId: "rec-1",
@@ -138,8 +138,10 @@ describe("refundReceipt", () => {
   });
 
   it("accepts partial refund", async () => {
-    mockRefundSelectSequence();
-    setupTransaction();
+    mocks.executeAdminAmountRefund.mockResolvedValue({
+      ok: true,
+      data: { receiptId: "rec-1", eventId: "00000000-0000-4000-8000-000000000004" },
+    });
 
     const result = await refundReceipt({
       receiptId: "rec-1",
@@ -151,7 +153,7 @@ describe("refundReceipt", () => {
     });
 
     expect(result.ok).toBe(true);
-    expect(mocks.mockTransaction).toHaveBeenCalled();
+    expect(mocks.executeAdminAmountRefund).toHaveBeenCalled();
   });
 });
 

@@ -25,6 +25,7 @@ import {
 } from "./channelPullCursor.js";
 import { asPosQuantity } from "../../../../packages/business-currency/src/index.ts";
 import type { PosDeviceAuthContext } from "../lib/posDeviceAuth.js";
+import { hydrateReceiptSnapshots } from "../lib/receiptSnapshot.js";
 import { InvalidPullCursorError } from "./pullErrors.js";
 import { decodePullCursor, encodePullCursor } from "./pullCursor.js";
 import {
@@ -271,26 +272,19 @@ export class PosPullService {
       paymentsByReceipt as PullPaymentRefCandidate[],
     );
 
-    const snapshots: PosPullReceiptSnapshot[] = pageRows.map((row) => ({
-      id: row.id,
-      localReceiptId: row.localReceiptId,
-      localOrderId: row.localOrderId,
-      localPaymentId:
+    const localPaymentIdByReceipt = new Map(
+      pageRows.map((row) => [
+        row.id,
         latestPaymentByDeviceReceiptKey.get(
           deviceLocalKey(row.deviceId, row.localReceiptId),
         ) ?? null,
-      sourceDeviceId: row.deviceId,
-      receiptNumber: row.receiptNumber,
-      netCents: row.netCents,
-      taxCents: row.taxCents,
-      grossCents: row.grossCents,
-      currency: row.currency,
-      fiscalStatus: row.fiscalStatus,
-      status: row.status,
-      soldAt: row.soldAt.toISOString(),
-      createdAt: row.createdAt.toISOString(),
-      updatedAt: row.updatedAt.toISOString(),
-    }));
+      ]),
+    );
+    const snapshots: PosPullReceiptSnapshot[] = await hydrateReceiptSnapshots(
+      orgId,
+      pageRows,
+      localPaymentIdByReceipt,
+    );
 
     return this.buildPageFromRows("receipts", rows, snapshots, limit, (row) => ({
       timestamp: row.updatedAt.toISOString(),
