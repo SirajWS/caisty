@@ -262,6 +262,11 @@ export class CaistyPdfDocument {
     this.doc.save(filename);
   }
 
+  output(): string {
+    this.paintFooters();
+    return this.doc.output();
+  }
+
   private drawKeyValuePanel(rows: KeyValueRow[]): void {
     const { colors, font } = CAISTY_DOCUMENT_BRAND;
     this.ensureSpace(rows.length * 5 + 6);

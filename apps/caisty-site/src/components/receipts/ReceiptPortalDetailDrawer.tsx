@@ -65,6 +65,7 @@ export function ReceiptPortalDetailDrawer({
   timezone,
   onClose,
   onPrint,
+  correctionsSlot,
 }: {
   open: boolean;
   detail: PortalReceiptDetailResponse | null;
@@ -141,6 +142,7 @@ export function ReceiptPortalDetailDrawer({
   isLight: boolean;
   onClose: () => void;
   onPrint?: () => void;
+  correctionsSlot?: ReactNode;
 }) {
   const titleId = useId();
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -314,6 +316,8 @@ export function ReceiptPortalDetailDrawer({
                   </p>
                 </div>
               ) : null}
+
+              {correctionsSlot}
 
               <DrawerSection title={labels.sectionOverview}>
                 <dl className="caisty-drawer-facts">

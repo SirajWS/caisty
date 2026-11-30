@@ -54,6 +54,20 @@ describe("platform admin route classification", () => {
     expect(
       isPublicUnauthenticatedRoute("/pos/receipts/identity", "POST", "production"),
     ).toBe(true);
+    expect(
+      isPublicUnauthenticatedRoute(
+        "/pos/corrections/e5854ff7-439a-4284-883f-675cc70ed620",
+        "GET",
+        "production",
+      ),
+    ).toBe(true);
+    expect(
+      isPublicUnauthenticatedRoute(
+        "/pos/corrections/e5854ff7-439a-4284-883f-675cc70ed620",
+        "POST",
+        "production",
+      ),
+    ).toBe(false);
     expect(isPublicUnauthenticatedRoute("/webhooks/stripe", "POST", "production")).toBe(
       true,
     );

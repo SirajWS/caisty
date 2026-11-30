@@ -33,6 +33,8 @@ export function isPublicUnauthenticatedRoute(
   if (url === "/pos/sync/batch" && m === "POST") return true;
   if (url === "/pos/sync/pull" && m === "POST") return true;
   if (url.startsWith("/pos/receipts/") && (m === "GET" || m === "POST")) return true;
+  // REFUND.3f: same device+licenseKey auth as /pos/receipts/*; not a platform JWT.
+  if (url.startsWith("/pos/corrections/") && m === "GET") return true;
   if (url.startsWith("/country-config")) return true;
   if (nodeEnv === "development" && url.startsWith("/test-email")) return true;
   if (nodeEnv === "development" && url.startsWith("/test-reset-token")) {

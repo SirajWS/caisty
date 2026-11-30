@@ -1100,6 +1100,150 @@ export async function fetchPortalReceiptDetail(
   );
 }
 
+export type PortalCorrectionRefundedLine = {
+  originalLineId: string | null;
+  originalLineIndex: number | null;
+  storedProductName: string | null;
+  storedTaxRateBps: number | null;
+  storedUnitAmountCents: number | null;
+  refundedQuantity: number | null;
+  refundedGrossAmountCents: number | null;
+  refundedNetAmountCents: number | null;
+  refundedVatAmountCents: number | null;
+};
+
+export type PortalCorrectionReceiptDocument = {
+  correctionDocumentId: string;
+  displayReference: string;
+  displayReferenceKind: "original_receipt_number_and_event_id" | "event_id";
+  unstableOrdinalHint: number | null;
+  sequenceHintStable: false;
+  refundEventId: string;
+  originalReceiptId: string;
+  originalReceiptNumber: string | null;
+  organizationId: string;
+  eventType: string;
+  occurredAt: string;
+  refundReasonCode: string | null;
+  refundReasonLabel: string | null;
+  refundReasonText: string | null;
+  actorId: string | null;
+  refundDeviceId: string | null;
+  originalSaleDeviceId: string | null;
+  providerPayoutStatus: string | null;
+  refundClassification: "partial" | "final" | "unknown";
+  currency: string;
+  currencyPrecision: number | null;
+  financialCalculationVersion: number | null;
+  originalGrossAmountCents: number;
+  originalNetAmountCents: number;
+  originalVatAmountCents: number;
+  originalPaymentMethod: string | null;
+  refundedGrossAmountCents: number | null;
+  refundedNetAmountCents: number | null;
+  refundedVatAmountCents: number | null;
+  refundedQuantity: number | null;
+  refundedLineAllocations: PortalCorrectionRefundedLine[];
+  cumulativeRefundedGrossAmountCentsAsOfEvent: number | null;
+  cumulativeRefundedNetAmountCentsAsOfEvent: number | null;
+  cumulativeRefundedVatAmountCentsAsOfEvent: number | null;
+  remainingGrossAmountCentsAsOfEvent: number | null;
+  remainingNetAmountCentsAsOfEvent: number | null;
+  remainingVatAmountCentsAsOfEvent: number | null;
+  complete: boolean;
+  legacyReconstructed: boolean;
+  incompleteLines: boolean;
+  issuanceProvenance: "cloud_confirmed_event" | "stored_receipt_event";
+  equalOccurredAtTieBreakApplied: boolean;
+  missingFields: string[];
+  integrityLimitations: string[];
+  amountUnitNote: string;
+};
+
+export type PortalCorrectionDocumentSummary = Pick<
+  PortalCorrectionReceiptDocument,
+  | "correctionDocumentId"
+  | "displayReference"
+  | "displayReferenceKind"
+  | "unstableOrdinalHint"
+  | "sequenceHintStable"
+  | "refundEventId"
+  | "originalReceiptId"
+  | "originalReceiptNumber"
+  | "organizationId"
+  | "eventType"
+  | "occurredAt"
+  | "refundReasonCode"
+  | "refundReasonLabel"
+  | "refundClassification"
+  | "currency"
+  | "currencyPrecision"
+  | "financialCalculationVersion"
+  | "refundedGrossAmountCents"
+  | "refundedNetAmountCents"
+  | "refundedVatAmountCents"
+  | "refundedQuantity"
+  | "complete"
+  | "legacyReconstructed"
+  | "incompleteLines"
+  | "issuanceProvenance"
+>;
+
+export type PortalCorrectionListResponse = {
+  ok: true;
+  totalCount: number;
+  limit: number;
+  offset: number;
+  ordering: {
+    fields: ["occurredAt", "correctionDocumentId"];
+    direction: "asc";
+    note?: string;
+  };
+  corrections: PortalCorrectionDocumentSummary[];
+};
+
+export const PORTAL_CORRECTION_PAGE_MAX = 100;
+
+export async function fetchPortalReceiptCorrections(
+  receiptId: string,
+  query: { limit?: number; offset?: number } = {},
+): Promise<PortalCorrectionListResponse> {
+  const params = new URLSearchParams();
+  if (query.limit != null) params.set("limit", String(query.limit));
+  if (query.offset != null) params.set("offset", String(query.offset));
+  const qs = params.toString();
+  const path = `/portal/receipts/${encodeURIComponent(receiptId)}/corrections${
+    qs ? `?${qs}` : ""
+  }`;
+  const payload = await authGet<PortalCorrectionListResponse | { ok?: false }>(
+    path,
+  );
+  if (
+    !payload ||
+    payload.ok !== true ||
+    !Array.isArray(payload.corrections) ||
+    !Number.isInteger(payload.totalCount)
+  ) {
+    throw new Error(`Invalid correction list from ${path}`);
+  }
+  return payload;
+}
+
+export async function fetchPortalCorrectionDocument(
+  receiptId: string,
+  eventId: string,
+): Promise<PortalCorrectionReceiptDocument> {
+  const path = `/portal/receipts/${encodeURIComponent(receiptId)}/corrections/${encodeURIComponent(eventId)}`;
+  const payload = await authGet<{
+    ok?: boolean;
+    document?: PortalCorrectionReceiptDocument;
+  }>(path);
+  if (!payload?.ok || !payload.document?.correctionDocumentId) {
+    throw new Error(`Invalid correction document from ${path}`);
+  }
+  return payload.document;
+}
+
 export type PortalShiftRecord = {
   id: string;
   localShiftId: string;

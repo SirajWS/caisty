@@ -10,6 +10,10 @@ import {
   authenticatePosDevice,
   formatPosDeviceAuthFailure,
 } from "../lib/posDeviceAuth.js";
+import {
+  getCorrectionDocumentByEventId,
+  listCorrectionDocumentsForReceipt,
+} from "../lib/correctionReceiptDocumentService.js";
 import { executePosLineRefund, getPosRefundable } from "../lib/posRefundService.js";
 import {
   loadReceiptByIdentity,
@@ -109,6 +113,59 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
       return { ok: true, snapshot: resolved.snapshot };
     } catch (err: unknown) {
       request.log.error({ err }, "GET /pos/receipts/:receiptId/snapshot failed");
+      reply.code(500);
+      return { ok: false, error: "server_error" };
+    }
+  });
+
+  app.get("/pos/receipts/:receiptId/corrections", async (request, reply) => {
+    const query = (request.query || {}) as DeviceBody & {
+      limit?: unknown;
+      offset?: unknown;
+    };
+    const params = request.params as { receiptId: string };
+    const auth = await requirePosDevice(query, reply);
+    if (!auth.ok) return auth.failure;
+
+    try {
+      const result = await listCorrectionDocumentsForReceipt({
+        orgId: auth.auth.orgId,
+        receiptId: params.receiptId,
+        requestingDeviceId: auth.auth.deviceId,
+        limit: query.limit,
+        offset: query.offset,
+      });
+      if (!result.ok) {
+        reply.code(result.statusCode);
+        return { ok: false, code: result.code, message: result.message };
+      }
+      return { ok: true, ...result.page };
+    } catch (err: unknown) {
+      request.log.error({ err }, "GET /pos/receipts/:receiptId/corrections failed");
+      reply.code(500);
+      return { ok: false, error: "server_error" };
+    }
+  });
+
+  app.get("/pos/corrections/:eventId", async (request, reply) => {
+    const query = (request.query || {}) as DeviceBody;
+    const params = request.params as { eventId: string };
+    const auth = await requirePosDevice(query, reply);
+    if (!auth.ok) return auth.failure;
+
+    try {
+      const result = await getCorrectionDocumentByEventId({
+        orgId: auth.auth.orgId,
+        eventId: params.eventId,
+        requestingDeviceId: auth.auth.deviceId,
+      });
+      if (!result.ok) {
+        reply.code(result.statusCode);
+        return { ok: false, code: result.code, message: result.message };
+      }
+      return { ok: true, document: result.document };
+    } catch (err: unknown) {
+      request.log.error({ err }, "GET /pos/corrections/:eventId failed");
       reply.code(500);
       return { ok: false, error: "server_error" };
     }

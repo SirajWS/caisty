@@ -25,6 +25,10 @@ import { ReceiptsTable } from "../components/receipts/ReceiptsTable";
 import { ReceiptsEmptyState } from "../components/receipts/ReceiptsEmptyState";
 import { formatCurrencyExclusionBanner } from "../lib/portal/financialCurrencyScope";
 import { ReceiptPortalDetailDrawer } from "../components/receipts/ReceiptPortalDetailDrawer";
+import { ReceiptCorrectionsSection } from "../components/receipts/ReceiptCorrectionsSection";
+import { CorrectionReceiptDetailDrawer } from "../components/receipts/CorrectionReceiptDetailDrawer";
+import { usePortalReceiptCorrections } from "../lib/receipts/usePortalReceiptCorrections";
+import { isPortalCorrectionPdfLocaleSupported } from "../lib/receipts/correctionDocuments";
 import { PortalPagination } from "../components/portal/PortalPagination";
 import { PaymentOverview } from "../components/orders/PaymentOverview";
 import { OrdersErrorState } from "../components/orders/OrdersErrorState";
@@ -105,6 +109,10 @@ const PortalReceiptsPage: React.FC = () => {
     [data],
   );
 
+  const corrections = usePortalReceiptCorrections(data.detailReceiptId);
+  const [pdfBusyId, setPdfBusyId] = React.useState<string | null>(null);
+  const [pdfError, setPdfError] = React.useState(false);
+
   const handlePrintReceipt = React.useCallback(
     async (receiptId: string) => {
       try {
@@ -138,6 +146,60 @@ const PortalReceiptsPage: React.FC = () => {
       }
     },
     [customer, data.page, identity, locale, periodLabel, t],
+  );
+
+  const pdfExportSupported = isPortalCorrectionPdfLocaleSupported(language);
+
+  const handleCorrectionPdf = React.useCallback(
+    async (eventId: string) => {
+      if (!pdfExportSupported) return;
+      if (!data.detailReceiptId) return;
+      setPdfBusyId(eventId);
+      setPdfError(false);
+      try {
+        const resolvedIdentity =
+          identity ?? (await resolveDocumentIdentity(customer));
+        const { loadCorrectionDocument } = await import(
+          "../lib/receipts/correctionDocuments"
+        );
+        const { exportCorrectionReceiptPdf } = await import(
+          "../lib/documents/correctionReceiptDocument"
+        );
+        const { buildCorrectionReceiptDocumentLabels } = await import(
+          "../lib/documents/documentLabels"
+        );
+        const document = await loadCorrectionDocument(
+          data.detailReceiptId,
+          eventId,
+        );
+        exportCorrectionReceiptPdf({
+          meta: buildDocumentMeta({
+            identity: resolvedIdentity,
+            period: { label: periodLabel },
+            generatedAt: new Date(),
+            timezone: data.page?.timezone ?? "Europe/Berlin",
+            currency: document.currency || "EUR",
+            locale,
+          }),
+          labels: buildCorrectionReceiptDocumentLabels(t),
+          document,
+        });
+      } catch {
+        setPdfError(true);
+      } finally {
+        setPdfBusyId(null);
+      }
+    },
+    [
+      customer,
+      data.detailReceiptId,
+      data.page,
+      identity,
+      locale,
+      pdfExportSupported,
+      periodLabel,
+      t,
+    ],
   );
 
   const handlePrintRow = React.useCallback(
@@ -468,11 +530,110 @@ const PortalReceiptsPage: React.FC = () => {
         locale={locale}
         timezone={data.page?.timezone ?? "Europe/Berlin"}
         isLight={isLight}
-        onClose={data.closeDetail}
+        onClose={() => {
+          corrections.closeDetail();
+          data.closeDetail();
+        }}
         onPrint={() => {
           if (data.detailReceiptId) {
             void handlePrintReceipt(data.detailReceiptId);
           }
+        }}
+        correctionsSlot={
+          <ReceiptCorrectionsSection
+            loading={corrections.loading}
+            error={corrections.error}
+            totalCount={corrections.totalCount}
+            corrections={corrections.corrections}
+            locale={locale}
+            timezone={data.page?.timezone ?? "Europe/Berlin"}
+            pdfBusyId={pdfBusyId}
+            pdfExportSupported={pdfExportSupported}
+            onRetry={corrections.reload}
+            onView={(eventId) => {
+              void corrections.openDetail(eventId);
+            }}
+            onDownloadPdf={(eventId) => {
+              void handleCorrectionPdf(eventId);
+            }}
+            labels={{
+              title: r.correctionReceipts,
+              count: r.correctionCount,
+              empty: r.correctionEmpty,
+              loading: r.correctionsLoading,
+              retry: r.correctionsRetry,
+              unavailable: r.documentUnavailable,
+              partialRefund: r.partialRefund,
+              finalRefund: r.finalRefund,
+              unknownRefund: r.unknownRefund,
+              refundedGross: r.refundedGross,
+              refundedNet: r.refundedNet,
+              refundedVat: r.refundedVat,
+              viewCorrection: r.viewCorrection,
+              downloadCorrectionPdf: r.downloadCorrectionPdf,
+              pdfArabicLimitation: r.pdfArabicLimitation,
+              dash: t.labels.dash,
+            }}
+          />
+        }
+      />
+      <CorrectionReceiptDetailDrawer
+        open={corrections.detailId !== null}
+        correction={corrections.detail}
+        loading={corrections.detailLoading}
+        error={corrections.detailError}
+        pdfError={pdfError}
+        pdfBusy={pdfBusyId !== null}
+        pdfExportSupported={pdfExportSupported}
+        locale={locale}
+        timezone={data.page?.timezone ?? "Europe/Berlin"}
+        onClose={corrections.closeDetail}
+        onRetry={() => {
+          if (corrections.detailId) {
+            void corrections.openDetail(corrections.detailId);
+          }
+        }}
+        onDownloadPdf={() => {
+          if (corrections.detailId) {
+            void handleCorrectionPdf(corrections.detailId);
+          }
+        }}
+        labels={{
+          title: r.correctionReceipt,
+          close: r.detailClose,
+          retry: r.correctionsRetry,
+          unavailable: r.documentUnavailable,
+          pdfFailed: r.pdfGenerationFailed,
+          downloadCorrectionPdf: r.downloadCorrectionPdf,
+          pdfArabicLimitation: r.pdfArabicLimitation,
+          loading: r.correctionsLoading,
+          partialRefund: r.partialRefund,
+          finalRefund: r.finalRefund,
+          unknownRefund: r.unknownRefund,
+          originalReceipt: r.originalReceipt,
+          canonicalId: r.canonicalId,
+          stableReference: r.stableReference,
+          refundConfirmedAt: r.refundConfirmedAt,
+          compactReference: r.compactReference,
+          correctionItems: r.correctionItems,
+          amountOnlyItems: r.amountOnlyItems,
+          colProduct: r.colProduct,
+          colQuantity: r.colQuantity,
+          refundedGross: r.refundedGross,
+          refundedNet: r.refundedNet,
+          refundedVat: r.refundedVat,
+          storedTaxRate: r.storedTaxRate,
+          originalPaymentMethod: r.originalPaymentMethod,
+          originalGross: r.originalGross,
+          refundReason: r.refundReason,
+          actor: r.correctionActor,
+          refundDevice: r.refundDevice,
+          historicalReconstruction: r.historicalReconstruction,
+          incompleteInformation: r.incompleteInformation,
+          payoutNotConfirmed: r.payoutNotConfirmed,
+          payoutStatus: r.payoutStatus,
+          unavailableValue: r.unavailableValue,
+          dash: t.labels.dash,
         }}
       />
     </div>

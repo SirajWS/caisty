@@ -9,6 +9,7 @@ export {
   buildOrderDetailDocumentLabels,
   buildReceiptDocumentLabels,
   buildReceiptDetailDocumentLabels,
+  buildCorrectionReceiptDocumentLabels,
   buildReceiptsListDocumentLabels,
   buildReportsDocumentLabels,
 } from "./documentLabels";
@@ -34,6 +35,11 @@ export {
   buildReceiptPdfFilename,
   buildReceiptDetailPdfModel,
 } from "./receiptDocument";
+export {
+  exportCorrectionReceiptPdf,
+  renderCorrectionReceiptPdf,
+  buildCorrectionReceiptPdfModel,
+} from "./correctionReceiptDocument";
 export {
   exportReceiptsListPdf,
   buildReceiptsListPdfFilename,

@@ -2859,6 +2859,34 @@ a {
   word-break: break-word;
 }
 
+.caisty-correction-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.caisty-correction-card {
+  border: 1px solid var(--receipt-drawer-notice-border, var(--dashboard-border-soft));
+  border-radius: 10px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.caisty-correction-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.receipt-detail-root--nested {
+  z-index: 80;
+}
+
 .caisty-drawer-receipt-cell {
   display: inline-flex;
   flex-wrap: wrap;

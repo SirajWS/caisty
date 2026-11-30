@@ -1,6 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import {
+  getCorrectionDocumentByEventId,
+  listCorrectionDocumentsForReceipt,
+} from "../lib/correctionReceiptDocumentService.js";
+import {
   fetchPortalReceiptDetail,
   fetchPortalReceiptsPage,
 } from "../lib/portalReceiptsPage.js";
@@ -96,9 +100,95 @@ export async function registerPortalReceiptsRoutes(app: FastifyInstance) {
   });
 
   /**
-   * GET /portal/receipts/:receiptId
-   * Receipt detail with line items, events, and print statistics.
+   * GET /portal/receipts/:receiptId/corrections
+   * Confirmed correction-document summaries for one original receipt.
    */
+  app.get("/portal/receipts/:receiptId/corrections", async (request, reply) => {
+    let payload: PortalJwtPayload;
+    try {
+      payload = getPortalAuth(request);
+    } catch {
+      reply.code(401);
+      return { message: "Invalid or missing portal token" };
+    }
+
+    const { receiptId } = request.params as { receiptId: string };
+    const query = request.query as { limit?: unknown; offset?: unknown };
+
+    try {
+      const result = await listCorrectionDocumentsForReceipt({
+        orgId: payload.orgId,
+        receiptId,
+        customerId: payload.customerId,
+        limit: query.limit,
+        offset: query.offset,
+      });
+      if (!result.ok) {
+        reply.code(result.statusCode);
+        return { ok: false, code: result.code, message: result.message };
+      }
+      return { ok: true, ...result.page };
+    } catch (err: unknown) {
+      request.log.error(
+        { err, customerId: payload.customerId, receiptId },
+        "GET /portal/receipts/:receiptId/corrections failed",
+      );
+      reply.code(500);
+      return {
+        ok: false,
+        error: "Failed to load correction documents",
+        message: err instanceof Error ? err.message : "Internal server error",
+      };
+    }
+  });
+
+  /**
+   * GET /portal/receipts/:receiptId/corrections/:eventId
+   * One complete correction document, verified against the original receipt.
+   */
+  app.get(
+    "/portal/receipts/:receiptId/corrections/:eventId",
+    async (request, reply) => {
+      let payload: PortalJwtPayload;
+      try {
+        payload = getPortalAuth(request);
+      } catch {
+        reply.code(401);
+        return { message: "Invalid or missing portal token" };
+      }
+
+      const { receiptId, eventId } = request.params as {
+        receiptId: string;
+        eventId: string;
+      };
+
+      try {
+        const result = await getCorrectionDocumentByEventId({
+          orgId: payload.orgId,
+          eventId,
+          originalReceiptId: receiptId,
+          customerId: payload.customerId,
+        });
+        if (!result.ok) {
+          reply.code(result.statusCode);
+          return { ok: false, code: result.code, message: result.message };
+        }
+        return { ok: true, document: result.document };
+      } catch (err: unknown) {
+        request.log.error(
+          { err, customerId: payload.customerId, receiptId, eventId },
+          "GET /portal/receipts/:receiptId/corrections/:eventId failed",
+        );
+        reply.code(500);
+        return {
+          ok: false,
+          error: "Failed to load correction document",
+          message: err instanceof Error ? err.message : "Internal server error",
+        };
+      }
+    },
+  );
+
   app.get("/portal/receipts/:receiptId", async (request, reply) => {
     let payload: PortalJwtPayload;
     try {

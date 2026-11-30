@@ -1,5 +1,6 @@
 import type { PortalTranslations } from "../translations/portal";
 import type { OrderDetailDocumentLabels } from "./buildOrderDetailPdfModel";
+import type { CorrectionReceiptDocumentLabels } from "./buildCorrectionReceiptPdfModel";
 import type { ReceiptDetailDocumentLabels } from "./buildReceiptDetailPdfModel";
 import type { ReceiptsListDocumentLabels } from "./buildReceiptsListPdfModel";
 import type {
@@ -340,6 +341,65 @@ export function buildReceiptDetailDocumentLabels(
     statusRefunded: r.statusRefunded,
     statusPartialRefund: r.statusPartialRefund,
     statusVoided: r.statusVoided,
+  };
+}
+
+export function buildCorrectionReceiptDocumentLabels(
+  t: PortalTranslations,
+): CorrectionReceiptDocumentLabels {
+  const pdf = t.pdfDocuments;
+  const r = t.receipts;
+  return {
+    brandCloud: pdf.brandCloud,
+    docTitle: pdf.correctionReceiptTitle,
+    generatedBy: pdf.generatedBy,
+    website: pdf.website,
+    business: pdf.business,
+    store: pdf.store,
+    period: pdf.period,
+    date: pdf.date,
+    generatedAt: pdf.generatedAt,
+    timezone: pdf.timezone,
+    currency: pdf.currency,
+    correctionReceipt: r.correctionReceipt,
+    partialRefund: r.partialRefund,
+    finalRefund: r.finalRefund,
+    unknownRefund: r.unknownRefund,
+    compactReference: r.compactReference,
+    originalReceipt: r.originalReceipt,
+    refundConfirmedAt: r.refundConfirmedAt,
+    canonicalId: r.canonicalId,
+    stableReference: r.stableReference,
+    itemsTitle: r.correctionItems,
+    itemsEmpty: r.correctionItemsEmpty,
+    amountOnlyItems: r.amountOnlyItems,
+    colProduct: r.colProduct,
+    colQuantity: r.colQuantity,
+    colGross: r.refundedGross,
+    colNet: r.refundedNet,
+    colVat: r.refundedVat,
+    colTaxRate: r.storedTaxRate,
+    totalsTitle: r.totalsTitle,
+    refundedGross: r.refundedGross,
+    refundedNet: r.refundedNet,
+    refundedVat: r.refundedVat,
+    originalPaymentMethod: r.originalPaymentMethod,
+    additionalTitle: r.correctionAdditional,
+    originalGross: r.originalGross,
+    refundReason: r.refundReason,
+    actor: r.correctionActor,
+    refundDevice: r.refundDevice,
+    historicalReconstruction: r.historicalReconstruction,
+    incompleteInformation: r.incompleteInformation,
+    payoutNotConfirmed: r.payoutNotConfirmed,
+    payoutStatus: r.payoutStatus,
+    currentProfileNote: r.currentProfileNote,
+    paymentCash: r.paymentCash,
+    paymentCard: r.paymentCard,
+    paymentVoucher: r.paymentVoucher,
+    paymentOther: r.paymentOther,
+    unavailable: r.unavailableValue,
+    dash: t.labels.dash,
   };
 }
 
