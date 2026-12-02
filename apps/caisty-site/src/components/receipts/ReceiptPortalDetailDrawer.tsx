@@ -81,6 +81,7 @@ export function ReceiptPortalDetailDrawer({
   refundSummary?: {
     originalAmountCents: number;
     refundedAmountCents: number;
+    remainingAmountCents?: number;
     refundableAmountCents: number;
     currency: string;
   } | null;
@@ -135,6 +136,7 @@ export function ReceiptPortalDetailDrawer({
     statusPartialRefund: string;
     statusVoided: string;
     refundedAmount: string;
+    remainingAmount: string;
     currentPaymentMethod: string;
   };
   locale: string;
@@ -329,6 +331,24 @@ export function ReceiptPortalDetailDrawer({
                       {formatMoney(receipt.grossCents)}
                     </span>
                   </DrawerFact>
+                  {refundSummary ? (
+                    <>
+                      <DrawerFact label={labels.refundedAmount}>
+                        <span className="tabular-nums">
+                          {formatMoney(refundSummary.refundedAmountCents)}
+                        </span>
+                      </DrawerFact>
+                      <DrawerFact label={labels.remainingAmount}>
+                        <span className="tabular-nums">
+                          {formatMoney(
+                            refundSummary.remainingAmountCents ??
+                              refundSummary.originalAmountCents -
+                                refundSummary.refundedAmountCents,
+                          )}
+                        </span>
+                      </DrawerFact>
+                    </>
+                  ) : null}
                   <DrawerFact label={labels.date}>{issuedAtLabel}</DrawerFact>
                   <DrawerFact label={labels.cashier}>
                     {receipt.cashier?.trim() || labels.cashierNotRecorded}

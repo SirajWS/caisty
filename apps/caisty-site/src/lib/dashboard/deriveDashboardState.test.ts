@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deriveDashboardState, countOnlineDevices } from "./deriveDashboardState";
+import { financialCurrencyScope } from "../portal/financialCurrencyScope";
 import { getPosReleaseConfig } from "../../config/posConfig";
 import { portalEn } from "../translations/portal/en";
 import type { DashboardData } from "./types";
@@ -185,9 +186,11 @@ describe("deriveDashboardState", () => {
     const revenue = state.kpis.find((k) => k.id === "revenue");
     const orders = state.kpis.find((k) => k.id === "orders");
 
-    expect(revenue?.value).toContain("453.000");
-    expect(revenue?.hint).toContain("441.000");
-    expect(revenue?.hint).toContain("12.000");
+    expect(revenue?.value).toBe("—");
+    expect(revenue?.hint).toBe(portalEn.dashboard.live.posFinancialUnavailable);
+    expect(state.financialUnavailableNotice).toBe(
+      portalEn.dashboard.live.posFinancialUnavailable,
+    );
     expect(cash?.value).toContain("441.000");
     expect(card?.value).toContain("12.000");
     expect(cash?.value).not.toContain("4,410");
@@ -255,11 +258,10 @@ describe("deriveDashboardState", () => {
     const lastSync = state.kpis.find((k) => k.id === "last_sync");
 
     expect(revenue?.status).toBe("value");
-    // 572800 millimes (TND) → 572.800, formatted with minor units ÷1000
-    expect(revenue?.value).toContain("572.800");
-    expect(revenue?.hint).toContain("572.800");
+    expect(revenue?.value).toBe("—");
+    expect(revenue?.hint).toBe(portalEn.dashboard.live.posFinancialUnavailable);
     expect(orders?.value).toBe("10");
-    expect(avgOrder?.value).toContain("57.280");
+    expect(avgOrder?.value).toBe("—");
     expect(lastSync?.status).toBe("value");
   });
 
@@ -280,7 +282,8 @@ describe("deriveDashboardState", () => {
     );
 
     const revenue = state.kpis.find((k) => k.id === "revenue");
-    expect(revenue?.value).toContain("6.00");
+    expect(revenue?.value).toBe("—");
+    expect(revenue?.hint).toBe(portalEn.dashboard.live.posFinancialUnavailable);
   });
 
   it("computes health score from readiness checks", () => {
@@ -456,10 +459,8 @@ describe("deriveDashboardState", () => {
 
     const revenue = state.kpis.find((k) => k.id === "revenue");
     const orders = state.kpis.find((k) => k.id === "orders");
-    expect(revenue?.value).toContain("150");
-    expect(revenue?.hint).toMatch(/POS/);
-    expect(revenue?.hint).toContain("100");
-    expect(revenue?.hint).toContain("50");
+    expect(revenue?.value).toBe("—");
+    expect(revenue?.hint).toBe(portalEn.dashboard.live.posFinancialUnavailable);
     expect(orders?.value).toBe("8");
     expect(orders?.hint).toContain("5");
     expect(orders?.hint).toContain("3");
@@ -499,8 +500,8 @@ describe("deriveDashboardState", () => {
     const revenue = state.kpis.find((k) => k.id === "revenue");
     const orders = state.kpis.find((k) => k.id === "orders");
     expect(revenue?.status).toBe("value");
-    expect(revenue?.hint).toContain("6.00");
-    expect(revenue?.hint).toContain("3.00");
+    expect(revenue?.value).toBe("—");
+    expect(revenue?.hint).toBe(portalEn.dashboard.live.posFinancialUnavailable);
     expect(orders?.hint).toContain("2");
     expect(orders?.hint).toContain("1");
   });
@@ -528,11 +529,11 @@ describe("deriveDashboardState", () => {
     const orders = state.kpis.find((k) => k.id === "orders");
     const avg = state.kpis.find((k) => k.id === "avg_order");
 
-    expect(revenue?.value).toContain("12.00");
-    expect(revenue?.hint).toContain("0.00");
+    expect(revenue?.value).toBe("—");
+    expect(revenue?.hint).toBe(portalEn.dashboard.live.posFinancialUnavailable);
     expect(orders?.value).toBe("4");
     expect(orders?.hint).toContain("0");
-    expect(avg?.value).toContain("0.00");
+    expect(avg?.value).toBe("—");
   });
 
   it("keeps waiting placeholders when salesSummary fields are absent", () => {
@@ -632,9 +633,9 @@ describe("deriveDashboardState", () => {
     );
 
     expect(state.recentOrders).toHaveLength(4);
-    expect(state.recentOrders[0]?.status).toBe("Completed");
+    expect(state.recentOrders[0]?.status).toBe("Completed sale");
     expect(state.recentOrders[1]?.status).toBe("Delivered");
-    expect(state.recentOrders[2]?.status).toBe("Cancelled");
+    expect(state.recentOrders[2]?.status).toBe("Unpaid cancellation");
     expect(state.recentOrders[3]?.status).toBe("—");
     expect(state.recentOrders[3]?.amount).toContain("0");
   });
@@ -677,7 +678,219 @@ describe("deriveDashboardState", () => {
       t,
     });
 
-    expect(state.recentOrders[0]?.status).toBe("Completed");
+    expect(state.recentOrders[0]?.status).toBe("Completed sale");
+  });
+});
+
+function nov30PosFinancial(): NonNullable<PortalDashboardSummary["posFinancial"]> {
+  const payments = (cash: number, card: number) => ({
+    cashMinor: cash,
+    cardMinor: card,
+    voucherMinor: 0,
+    otherMinor: 0,
+    unallocatedMinor: 0,
+  });
+  return {
+    timezone: "Europe/Berlin",
+    period: { fromInclusive: "2026-11-30", toInclusive: "2026-11-30" },
+    salePeriodSemantics: "original_sold_at",
+    refundPeriodSemantics: "confirmed_event_occurred_at",
+    currency: "TND",
+    currencyPrecision: 3,
+    original: {
+      grossMinor: 28000,
+      netMinor: 23530,
+      vatMinor: 4470,
+      incompleteNetVat: false,
+      payments: payments(14000, 14000),
+      receiptCount: 2,
+      version2ReceiptCount: 2,
+      unversionedReceiptCount: 0,
+    },
+    refunded: {
+      grossMinor: 21000,
+      netMinor: 17647,
+      vatMinor: 3353,
+      incompleteNetVat: false,
+      payments: payments(14000, 7000),
+      confirmedEventCount: 2,
+      distinctReceiptCount: 2,
+    },
+    adjusted: {
+      grossMinor: 7000,
+      netMinor: 5883,
+      vatMinor: 1117,
+      incompleteNetVat: false,
+      payments: payments(0, 7000),
+    },
+    counts: {
+      unpaidCancellationCount: 0,
+      unpaidCancellationAvailable: true,
+      unpaidCancellationNote: "synced only",
+      fullyRefundedReceiptCount: 1,
+      partiallyRefundedReceiptCount: 1,
+      confirmedRefundEventCount: 2,
+      distinctRefundedReceiptCount: 2,
+      fullyRefundedCountSemantics: "sale_period_receipt_status",
+      refundEventCountSemantics: "event_period",
+    },
+    averageOriginalReceiptMinor: 14000,
+    exclusions: {
+      foreignCurrency: 0,
+      missingCurrency: 0,
+      unsupportedCurrency: 0,
+      invalidFinancial: 0,
+      inconsistentCurrency: 0,
+    },
+    mixedCurrency: false,
+    incompleteNetVat: false,
+    cashHandoverVerified: false,
+    providerPayoutVerified: false,
+    fiscalReceiptsCount: 0,
+  };
+}
+
+describe("REFUND.4b dashboard finance", () => {
+  it("shows adjusted TND revenue 7.000 and does not treat refunded TND as foreign currency", () => {
+    const state = deriveDashboardState(
+      deriveInput(
+        makeData({
+          business: business({ currency: "TND", country: "TN" }),
+          salesSummary: salesSummary({
+            hasSalesData: true,
+            currency: "TND",
+            financialCurrency: "TND",
+            todayRevenueCents: 0,
+            posRevenueCents: 0,
+            onlineRevenueCents: 0,
+            ordersToday: 2,
+            liveOrdersCount: 2,
+            receiptsToday: 2,
+            refundsCount: 2,
+            excludedTransactionCount: 2,
+            posFinancial: nov30PosFinancial(),
+            recentOrders: [
+              {
+                id: "k18",
+                localOrderId: "R20261130-K18-0001",
+                soldAt: "2026-11-30T00:14:55.771Z",
+                normalizedStatus: "completed",
+                statusLabel: "Completed",
+                paymentMethod: "card",
+                paymentDisplay: "Card",
+                amountCents: 14000,
+                currency: "TND",
+                receiptId: "r1",
+                receiptNumber: "R20261130-K18-0001",
+                receiptStatus: "partial_refund",
+                isProviderOrder: false,
+                providerName: null,
+              },
+              {
+                id: "k17",
+                localOrderId: "R20261130-K17-0001",
+                soldAt: "2026-11-30T00:14:46.677Z",
+                normalizedStatus: "completed",
+                statusLabel: "Completed",
+                paymentMethod: "cash",
+                paymentDisplay: "Cash",
+                amountCents: 14000,
+                currency: "TND",
+                receiptId: "r2",
+                receiptNumber: "R20261130-K17-0001",
+                receiptStatus: "refunded",
+                isProviderOrder: false,
+                providerName: null,
+              },
+            ],
+          }),
+        }),
+      ),
+    );
+
+    const revenue = state.kpis.find((k) => k.id === "revenue");
+    expect(revenue?.label).toBe("Adjusted revenue");
+    expect(revenue?.value).toContain("7.000");
+    const avg = state.kpis.find((k) => k.id === "avg_order");
+    expect(avg?.value).toContain("14.000");
+    expect(state.financeRevenue.find((row) => row.id === "adjusted")?.value).toContain("7.000");
+    expect(state.paymentBreakdown.find((row) => row.id === "card")?.adjusted).toContain("7.000");
+    expect(state.paymentBreakdown.find((row) => row.id === "cash")?.adjusted).toContain("0.000");
+    expect(state.taxMatrix.find((row) => row.id === "net")?.adjusted).toContain("5.883");
+    expect(state.taxMatrix.find((row) => row.id === "vat")?.adjusted).toContain("1.117");
+    expect(state.financeActivity.find((row) => row.id === "partial")?.value).toBe("1");
+    expect(state.financeActivity.find((row) => row.id === "full")?.value).toBe("1");
+    expect(state.financeActivity.find((row) => row.id === "events")?.value).toBe("2");
+    expect(state.recentOrders[0]?.status).toBe("Partially refunded");
+    expect(state.recentOrders[0]?.statusKey).toBe("partial_refund");
+    expect(state.recentOrders[1]?.status).toBe("Fully refunded");
+    expect(financialCurrencyScope({
+      financialCurrency: "TND",
+      excludedTransactionCount: 2,
+      posFinancial: nov30PosFinancial(),
+    }).showExclusionBanner).toBe(false);
+  });
+
+  it("does not treat missing posFinancial as zero revenue", () => {
+    const state = deriveDashboardState(
+      deriveInput(
+        makeData({
+          business: business({ currency: "TND", country: "TN" }),
+          salesSummary: salesSummary({
+            hasSalesData: true,
+            currency: "TND",
+            financialCurrency: "TND",
+            todayRevenueCents: 0,
+            posRevenueCents: 0,
+            averageOrderMinor: 0,
+            excludedTransactionCount: 2,
+            ordersToday: 2,
+            receiptsToday: 2,
+            paymentSummary: {
+              cashCents: 0,
+              cardCents: 0,
+              voucherCents: 0,
+              otherCents: 0,
+              currency: "TND",
+            },
+          }),
+        }),
+      ),
+    );
+
+    expect(state.posFinancialAvailable).toBe(false);
+    expect(state.financialUnavailableNotice).toBe(
+      portalEn.dashboard.live.posFinancialUnavailable,
+    );
+    expect(state.kpis.find((k) => k.id === "revenue")?.value).toBe("—");
+    expect(state.kpis.find((k) => k.id === "avg_order")?.value).toBe("—");
+    expect(state.kpis.find((k) => k.id === "revenue")?.value).not.toContain("0.000");
+    expect(state.financeRevenue.every((row) => row.value === "—")).toBe(true);
+    expect(state.financeActivity.every((row) => row.value === "—")).toBe(true);
+    expect(state.paymentBreakdown).toEqual([]);
+    expect(state.recentOrders).toEqual([]);
+  });
+
+  it("does not treat malformed posFinancial as zero revenue", () => {
+    const state = deriveDashboardState(
+      deriveInput(
+        makeData({
+          salesSummary: salesSummary({
+            hasSalesData: true,
+            currency: "TND",
+            todayRevenueCents: 28000,
+            posFinancial: { currency: "TND" } as PortalDashboardSummary["posFinancial"],
+          }),
+        }),
+      ),
+    );
+
+    expect(state.posFinancialAvailable).toBe(false);
+    expect(state.financialUnavailableNotice).toBe(
+      portalEn.dashboard.live.posFinancialUnavailable,
+    );
+    expect(state.kpis.find((k) => k.id === "revenue")?.value).toBe("—");
+    expect(state.kpis.find((k) => k.id === "revenue")?.value).not.toContain("28.000");
   });
 });
 

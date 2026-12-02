@@ -13,6 +13,7 @@ import type {
 } from "../portalApi";
 import { deriveFiscalVisibility } from "../useFiscalVisibility";
 import { formatLicenseStatus } from "../caistyTerminology";
+import { formatPortalDate, formatPortalDateTime } from "../formatLatin";
 import {
   isUpdateAvailable,
   pickHighestSemver,
@@ -135,7 +136,7 @@ function deriveLicenseView(
   const planLabel = formatPlanLabel(primary.plan, t);
   const statusLabel = formatLicenseStatus(primary.status);
   const validUntilLabel = primary.validUntil
-    ? new Date(primary.validUntil).toLocaleDateString()
+    ? formatPortalDate(primary.validUntil, "en-GB")
     : dash;
 
   const showUpgrade =
@@ -356,8 +357,9 @@ function deriveSystemStatus(
   const { data, t, environmentLabel } = input;
   const p = t.pos;
 
-  const lastSync =
-    data.lastSyncedAt?.toLocaleString() ?? t.labels.dash;
+  const lastSync = data.lastSyncedAt
+    ? formatPortalDateTime(data.lastSyncedAt, "en-GB", t.labels.dash)
+    : t.labels.dash;
 
   return {
     cloudApiLabel: data.error ? p.statusDisconnected : p.statusConnected,

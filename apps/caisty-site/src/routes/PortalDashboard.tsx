@@ -20,9 +20,14 @@ import {
 } from "../components/dashboard/LiveDashboardPanels";
 import { OrdersErrorState } from "../components/orders/OrdersErrorState";
 import { PaymentSummaryPair } from "../components/orders/PaymentSummaryPair";
+import { PaymentOverview } from "../components/orders/PaymentOverview";
 import { TaxesOverview } from "../components/reports/TaxesOverview";
+import { DashboardFinanceOverview } from "../components/dashboard/DashboardFinanceOverview";
+import { PosPaymentOverview } from "../components/dashboard/PosPaymentOverview";
+import { FinancialTaxOverview } from "../components/dashboard/FinancialTaxOverview";
 import { portalPageShell } from "../lib/portalUi";
 import { formatCurrencyExclusionBanner } from "../lib/portal/financialCurrencyScope";
+import { readPortalPosFinancial } from "../lib/portal/posFinancial";
 
 const PortalDashboard: React.FC = () => {
   const { customer } = usePortalOutlet();
@@ -62,11 +67,20 @@ const PortalDashboard: React.FC = () => {
   }, []);
 
   const showSalesError = !data.loading && data.salesSummaryError;
-  const currencyBanner = formatCurrencyExclusionBanner({
-    summary: data.salesSummary,
-    warning: l.mixedCurrencyWarning,
-    inconsistencyWarning: l.currencyInconsistencyWarning,
-  });
+  const currencyBanner = readPortalPosFinancial(data.salesSummary?.posFinancial)
+    ? formatCurrencyExclusionBanner({
+        summary: data.salesSummary,
+        warning: l.mixedCurrencyWarning,
+        inconsistencyWarning: l.currencyInconsistencyWarning,
+        detailed: {
+          foreign: l.currencyForeign,
+          missing: l.currencyMissing,
+          unsupported: l.currencyUnsupported,
+          invalid: l.currencyInvalid,
+          inconsistent: l.currencyInconsistent,
+        },
+      })
+    : null;
 
   if (data.loading && !data.lastSyncedAt) {
     return (
@@ -99,6 +113,12 @@ const PortalDashboard: React.FC = () => {
         </p>
       ) : null}
 
+      {dashboard.financialUnavailableNotice ? (
+        <p className="dashboard-text-muted" role="status">
+          {dashboard.financialUnavailableNotice}
+        </p>
+      ) : null}
+
       <LiveKpiStrip
         kpis={dashboard.kpis}
         loading={data.loading}
@@ -117,28 +137,84 @@ const PortalDashboard: React.FC = () => {
         />
       ) : null}
 
-      <PaymentSummaryPair
-        pos={{
-          payments: dashboard.paymentCards,
-          title: l.paymentSummaryTitle,
-          hint: dashboard.hasSalesData ? undefined : o.paymentEmptyHint,
-        }}
-        online={{
-          payments: dashboard.onlinePaymentCards,
-          title: o.onlinePaymentSummaryTitle,
-          hint: dashboard.hasSalesData ? undefined : o.paymentEmptyHint,
-          infoHint: dashboard.hasSalesData ? o.onlinePaymentSummaryInfo : undefined,
-          revenueHeader: dashboard.onlineRevenueHeader,
-        }}
+      <DashboardFinanceOverview
+        revenueTitle={l.financeRevenueTitle}
+        activityTitle={l.financeActivityTitle}
+        revenue={dashboard.financeRevenue}
+        activity={dashboard.financeActivity}
+        notes={dashboard.financeNotes}
       />
 
-      <TaxesOverview
-        taxes={dashboard.taxes}
-        title={t.reports.taxesTitle}
-        hint={dashboard.hasSalesData ? undefined : t.reports.waitingPosSync}
-        footnote={dashboard.hasSalesData ? t.reports.taxesPosOnlyNote : undefined}
-        dash={t.labels.dash}
-      />
+      {dashboard.posFinancialAvailable && dashboard.paymentBreakdown.length > 0 ? (
+        <div className="orders-payment-summary-row">
+          <PosPaymentOverview
+            title={l.paymentSummaryTitle}
+            columns={{
+              original: l.posPaymentOriginal,
+              refunded: l.posPaymentRefunded,
+              adjusted: l.posPaymentAdjusted,
+            }}
+            rows={dashboard.paymentBreakdown}
+            hint={dashboard.hasSalesData ? undefined : o.paymentEmptyHint}
+            footnotes={dashboard.paymentFootnotes}
+          />
+          <PaymentOverview
+            payments={dashboard.onlinePaymentCards}
+            title={o.onlinePaymentSummaryTitle}
+            hint={dashboard.hasSalesData ? undefined : o.paymentEmptyHint}
+            infoHint={dashboard.hasSalesData ? o.onlinePaymentSummaryInfo : undefined}
+            revenueHeader={dashboard.onlineRevenueHeader}
+            compact
+          />
+        </div>
+      ) : dashboard.posFinancialAvailable ? (
+        <PaymentSummaryPair
+          pos={{
+            payments: dashboard.paymentCards,
+            title: l.paymentSummaryTitle,
+            hint: dashboard.hasSalesData ? undefined : o.paymentEmptyHint,
+          }}
+          online={{
+            payments: dashboard.onlinePaymentCards,
+            title: o.onlinePaymentSummaryTitle,
+            hint: dashboard.hasSalesData ? undefined : o.paymentEmptyHint,
+            infoHint: dashboard.hasSalesData ? o.onlinePaymentSummaryInfo : undefined,
+            revenueHeader: dashboard.onlineRevenueHeader,
+          }}
+        />
+      ) : (
+        <PaymentOverview
+          payments={dashboard.onlinePaymentCards}
+          title={o.onlinePaymentSummaryTitle}
+          hint={dashboard.hasSalesData ? undefined : o.paymentEmptyHint}
+          infoHint={dashboard.hasSalesData ? o.onlinePaymentSummaryInfo : undefined}
+          revenueHeader={dashboard.onlineRevenueHeader}
+          compact
+        />
+      )}
+
+      {dashboard.posFinancialAvailable && dashboard.taxMatrix.length > 0 ? (
+        <FinancialTaxOverview
+          title={t.reports.taxesTitle}
+          columns={{
+            original: l.taxOriginal,
+            refunded: l.taxRefunded,
+            adjusted: l.taxAdjusted,
+          }}
+          rows={dashboard.taxMatrix}
+          hint={dashboard.hasSalesData ? undefined : t.reports.waitingPosSync}
+          footnote={dashboard.hasSalesData ? dashboard.taxFiscalNote : undefined}
+          incomplete={dashboard.taxIncomplete}
+        />
+      ) : dashboard.posFinancialAvailable ? (
+        <TaxesOverview
+          taxes={dashboard.taxes}
+          title={t.reports.taxesTitle}
+          hint={dashboard.hasSalesData ? undefined : t.reports.waitingPosSync}
+          footnote={dashboard.hasSalesData ? t.reports.taxesPosOnlyNote : undefined}
+          dash={t.labels.dash}
+        />
+      ) : null}
 
       <DashboardRecentOrders
         orders={dashboard.recentOrders}

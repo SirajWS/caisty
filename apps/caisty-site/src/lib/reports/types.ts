@@ -1,6 +1,11 @@
 import type { PosHubTone } from "../posHub/types";
 import type { PaymentMethodCard } from "../orders/types";
 import type { PaymentSummaryRevenueHeader } from "../portal/derivePaymentSummaryCards";
+import type {
+  FinanceMetricCard,
+  FinancialTaxRow,
+  PosPaymentBreakdownRow,
+} from "../dashboard/types";
 import type { PortalCustomer, PortalDevice, PortalReportsSummary } from "../portalApi";
 import type { AppliedReportsPeriod, ReportsPeriodId } from "./reportsPeriod";
 
@@ -20,6 +25,9 @@ export type RevenueSeriesPoint = {
   bucketStart: string;
   revenueMinor: number;
   ordersCount: number;
+  originalGrossMinor?: number;
+  refundedGrossMinor?: number;
+  adjustedGrossMinor?: number;
 };
 
 export type RevenueChartState = {
@@ -34,6 +42,9 @@ export type RevenueChartState = {
   granularityLabel: string;
   ordersLabel: string;
   ariaLabel: string;
+  originalLabel: string;
+  refundedLabel: string;
+  adjustedLabel: string;
 };
 
 export type HourlyBar = {
@@ -62,6 +73,15 @@ export type TopProductRow = {
   quantity: string;
   revenue: string;
   share: string;
+  originalQuantity: string;
+  refundedQuantity: string;
+  adjustedQuantity: string;
+  originalRevenue: string;
+  refundedRevenue: string;
+  adjustedRevenue: string;
+  sku?: string;
+  skuCount?: number;
+  identityHint?: string;
 };
 
 export type TopEmployeeRow = {
@@ -103,7 +123,20 @@ export type ReportsDerivedState = {
   posPaymentCards: PaymentMethodCard[];
   onlinePaymentCards: PaymentMethodCard[];
   onlineRevenueHeader: PaymentSummaryRevenueHeader;
+  posFinancialAvailable: boolean;
+  financeUnavailableHint?: string;
+  financeRevenue: FinanceMetricCard[];
+  financeActivity: FinanceMetricCard[];
+  financeNotes: string[];
+  paymentBreakdown: PosPaymentBreakdownRow[];
+  paymentFootnotes: string[];
+  taxMatrix: FinancialTaxRow[];
+  taxIncomplete?: string;
+  taxFiscalNote?: string;
   topProducts: TopProductRow[];
+  skuProducts: TopProductRow[];
+  rankingHint?: string;
+  unattributedHint?: string;
   topEmployees: TopEmployeeRow[];
   taxes: TaxCard[];
   trends: TrendCard[];

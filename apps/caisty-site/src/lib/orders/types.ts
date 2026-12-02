@@ -30,6 +30,8 @@ export type PosOrderRow = {
   statusKey: string;
   payment: string;
   amount: string;
+  refundedAmount: string;
+  remainingAmount: string;
   cashier: string;
   device: string;
   receiptId: string | null;
@@ -97,6 +99,13 @@ export type OrdersDerivedState = {
   posPaymentCards: PaymentMethodCard[];
   onlinePaymentCards: PaymentMethodCard[];
   onlineRevenueHeader: import("../portal/derivePaymentSummaryCards").PaymentSummaryRevenueHeader;
+  financeRevenue: import("../dashboard/types").FinanceMetricCard[];
+  financeActivity: import("../dashboard/types").FinanceMetricCard[];
+  financeNotes: string[];
+  paymentBreakdown: import("../dashboard/types").PosPaymentBreakdownRow[];
+  paymentFootnotes: string[];
+  posFinancialAvailable: boolean;
+  financialUnavailableNotice?: string;
   orders: PosOrderRow[];
   providerOrders: ProviderOrderRow[];
   receipts: PosReceiptRow[];

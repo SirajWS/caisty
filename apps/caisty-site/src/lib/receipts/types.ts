@@ -4,6 +4,7 @@ import type {
   PortalReceiptRefundSummary,
   PortalReceiptsResponse,
 } from "../portalApi";
+import type { PosPaymentBreakdownRow } from "../dashboard/types";
 
 import type { PortalTranslations } from "../translations/portal";
 
@@ -44,6 +45,10 @@ export type ReceiptTableRow = {
   cashier: string;
   payment: string;
   amount: string;
+  refundedAmount: string;
+  remainingAmount: string;
+  refundedAmountCents: number;
+  remainingAmountCents: number;
   status: string;
   statusRaw: string;
   fiscal: string;
@@ -70,9 +75,22 @@ export type ReceiptEventRow = {
     | "other";
 };
 
+export type ReceiptsFinanceRow = {
+  id: string;
+  label: string;
+  value: string;
+};
+
 export type ReceiptsDerivedState = {
   summary: ReceiptsKpi[];
   payments: ReceiptPaymentCard[];
+  financeRevenue: ReceiptsFinanceRow[];
+  financeActivity: ReceiptsFinanceRow[];
+  financeNotes: string[];
+  paymentBreakdown: PosPaymentBreakdownRow[];
+  paymentFootnotes: string[];
+  posFinancialAvailable: boolean;
+  financialUnavailableNotice?: string;
   receipts: ReceiptTableRow[];
   events: ReceiptEventRow[];
   printStats: {

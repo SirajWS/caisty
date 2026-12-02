@@ -24,6 +24,8 @@ export function ReceiptsTable({
     cashier: string;
     payment: string;
     amount: string;
+    refunded?: string;
+    remaining?: string;
     status: string;
     fiscal: string;
     printCount: string;
@@ -80,7 +82,22 @@ export function ReceiptsTable({
                   <td data-label={columns.time}>{row.time}</td>
                   <td data-label={columns.cashier}>{row.cashier}</td>
                   <td data-label={columns.payment}>{row.payment}</td>
-                  <td data-label={columns.amount}>{row.amount}</td>
+                  <td data-label={columns.amount}>
+                    <div className="receipts-amount-stack tabular-nums">
+                      <span>{row.amount}</span>
+                      {row.refundedAmountCents > 0 ||
+                      row.remainingAmountCents !== row.source.amountCents ? (
+                        <>
+                          <small>
+                            {columns.refunded ?? ""} {row.refundedAmount}
+                          </small>
+                          <small>
+                            {columns.remaining ?? ""} {row.remainingAmount}
+                          </small>
+                        </>
+                      ) : null}
+                    </div>
+                  </td>
                   <td data-label={columns.status}>
                     <span
                       className={portalReceiptStatusBadge(row.statusRaw, isLight)}

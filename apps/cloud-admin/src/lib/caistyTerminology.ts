@@ -3,6 +3,8 @@
  * English labels aligned with Customer Portal and POS Admin terminology.
  */
 
+import { formatAdminDateTime } from "./latinDigits";
+
 export type StatusTone = "ok" | "attention" | "action_required" | "unknown";
 
 export function formatFiscalStatus(status: string | null | undefined): string {
@@ -110,7 +112,7 @@ export function formatFiscalDate(value?: string | null): string {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("de-DE");
+  return formatAdminDateTime(d, "de-DE");
 }
 
 export function providerTypeLabel(type: string | null | undefined): string {

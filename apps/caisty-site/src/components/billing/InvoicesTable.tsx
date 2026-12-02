@@ -3,6 +3,10 @@ import { FileText } from "lucide-react";
 import type { PortalInvoice } from "../../lib/portalApi";
 import type { PortalTranslations } from "../../lib/translations/portal";
 import {
+  formatPortalDateTime,
+  formatPortalNumber,
+} from "../../lib/formatLatin";
+import {
   portalInvoiceStatusBadge,
   portalTableShell,
   portalTextLink,
@@ -12,38 +16,39 @@ function formatDate(value: string | null, locale: string, dash: string): string 
   if (!value) return dash;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleString(locale);
+  return formatPortalDateTime(d, locale, dash);
 }
 
 function formatAmount(inv: PortalInvoice, locale: string): string {
+  const currency = inv.currency || "EUR";
   if (!inv.amountCents || Number.isNaN(inv.amountCents)) {
     try {
-      return new Intl.NumberFormat(locale, {
+      return formatPortalNumber(0, locale, {
         style: "currency",
-        currency: inv.currency || "EUR",
+        currency,
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
-      }).format(0);
+      });
     } catch {
-      return `0.00 ${inv.currency ?? "EUR"}`;
+      return `0.00 ${currency}`;
     }
   }
   const amount = inv.amountCents / 100;
   if (Number.isNaN(amount)) {
-    return new Intl.NumberFormat(locale, {
+    return formatPortalNumber(0, locale, {
       style: "currency",
-      currency: inv.currency || "EUR",
+      currency,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    }).format(0);
+    });
   }
   try {
-    return new Intl.NumberFormat(locale, {
+    return formatPortalNumber(amount, locale, {
       style: "currency",
-      currency: inv.currency || "EUR",
+      currency,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    }).format(amount);
+    });
   } catch {
     return `${amount.toFixed(2)} ${inv.currency ?? ""}`.trim();
   }

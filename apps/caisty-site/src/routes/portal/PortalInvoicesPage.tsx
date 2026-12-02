@@ -4,14 +4,19 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { fetchPortalInvoices, type PortalInvoice } from "../../lib/portalApi";
 
+import {
+  formatPortalDateTime,
+  formatPortalNumber,
+} from "../../lib/formatLatin";
+
 const formatMoney = (cents: number, currency: string) =>
-  new Intl.NumberFormat("de-DE", {
+  formatPortalNumber(cents / 100, "de-DE", {
     style: "currency",
     currency,
-  }).format(cents / 100);
+  });
 
 const formatDate = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("de-DE") : "—";
+  formatPortalDateTime(iso, "de-DE");
 
 const PortalInvoicesPage: React.FC = () => {
   const [items, setItems] = React.useState<PortalInvoice[]>([]);

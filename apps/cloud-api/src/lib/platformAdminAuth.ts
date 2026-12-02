@@ -35,6 +35,9 @@ export function isPublicUnauthenticatedRoute(
   if (url.startsWith("/pos/receipts/") && (m === "GET" || m === "POST")) return true;
   // REFUND.3f: same device+licenseKey auth as /pos/receipts/*; not a platform JWT.
   if (url.startsWith("/pos/corrections/") && m === "GET") return true;
+  // REFUND.4c.4 / REFUND.4c.5: device+licenseKey POS financial reports (read-only).
+  if (url === "/pos/reports/daily" && m === "GET") return true;
+  if (url === "/pos/reports/summary" && m === "GET") return true;
   if (url.startsWith("/country-config")) return true;
   if (nodeEnv === "development" && url.startsWith("/test-email")) return true;
   if (nodeEnv === "development" && url.startsWith("/test-reset-token")) {

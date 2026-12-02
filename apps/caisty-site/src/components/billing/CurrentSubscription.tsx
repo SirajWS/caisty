@@ -1,5 +1,6 @@
 import type { PortalCustomer, PortalLicense } from "../../lib/portalApi";
 import type { PortalTranslations } from "../../lib/translations/portal";
+import { formatPortalDateTime } from "../../lib/formatLatin";
 import {
   portalCardShell,
   portalLicenseStatusBadge,
@@ -36,7 +37,7 @@ export function CurrentSubscription({
     if (!value) return t.labels.dash;
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return t.labels.dash;
-    return d.toLocaleString(locale);
+    return formatPortalDateTime(d, locale, t.labels.dash);
   }
 
   return (

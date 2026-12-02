@@ -12,6 +12,80 @@ const baseCustomer = {
   portalStatus: "active" as const,
 };
 
+function payments(cash: number, card: number) {
+  return {
+    cashMinor: cash,
+    cardMinor: card,
+    voucherMinor: 0,
+    otherMinor: 0,
+    unallocatedMinor: 0,
+  };
+}
+
+function makePosFinancial(
+  overrides: Partial<NonNullable<PortalReportsSummary["posFinancial"]>> = {},
+): NonNullable<PortalReportsSummary["posFinancial"]> {
+  return {
+    timezone: "Europe/Berlin",
+    period: { fromInclusive: "2026-07-08", toInclusive: "2026-07-08" },
+    salePeriodSemantics: "original_sold_at",
+    refundPeriodSemantics: "confirmed_event_occurred_at",
+    currency: "TND",
+    currencyPrecision: 3,
+    original: {
+      grossMinor: 6000,
+      netMinor: 5500,
+      vatMinor: 500,
+      incompleteNetVat: false,
+      payments: payments(6000, 0),
+      receiptCount: 1,
+      version2ReceiptCount: 1,
+      unversionedReceiptCount: 0,
+    },
+    refunded: {
+      grossMinor: 0,
+      netMinor: 0,
+      vatMinor: 0,
+      incompleteNetVat: false,
+      payments: payments(0, 0),
+      confirmedEventCount: 0,
+      distinctReceiptCount: 0,
+    },
+    adjusted: {
+      grossMinor: 6000,
+      netMinor: 5500,
+      vatMinor: 500,
+      incompleteNetVat: false,
+      payments: payments(6000, 0),
+    },
+    counts: {
+      unpaidCancellationCount: 0,
+      unpaidCancellationAvailable: true,
+      unpaidCancellationNote: "",
+      fullyRefundedReceiptCount: 0,
+      partiallyRefundedReceiptCount: 0,
+      confirmedRefundEventCount: 0,
+      distinctRefundedReceiptCount: 0,
+      fullyRefundedCountSemantics: "sale_period_receipt_status",
+      refundEventCountSemantics: "event_period",
+    },
+    averageOriginalReceiptMinor: 6000,
+    exclusions: {
+      foreignCurrency: 0,
+      missingCurrency: 0,
+      unsupportedCurrency: 0,
+      invalidFinancial: 0,
+      inconsistentCurrency: 0,
+    },
+    mixedCurrency: false,
+    incompleteNetVat: false,
+    cashHandoverVerified: false,
+    providerPayoutVerified: false,
+    fiscalReceiptsCount: 0,
+    ...overrides,
+  };
+}
+
 function makeReportsSummary(
   overrides: Partial<PortalReportsSummary> = {},
 ): PortalReportsSummary {
@@ -38,10 +112,20 @@ function makeReportsSummary(
         bucketStart: "1970-01-01T10:00:00.000Z",
         revenueMinor: 6000,
         ordersCount: 1,
+        originalGrossMinor: 6000,
+        refundedGrossMinor: 0,
+        adjustedGrossMinor: 6000,
       },
     ],
     salesByHour: [
-      { hour: 10, revenueMinor: 6000, ordersCount: 1 },
+      {
+        hour: 10,
+        revenueMinor: 6000,
+        ordersCount: 1,
+        originalGrossMinor: 6000,
+        refundedGrossMinor: 0,
+        adjustedGrossMinor: 6000,
+      },
     ],
     paymentMethods: {
       cashMinor: 6000,
@@ -81,6 +165,7 @@ function makeReportsSummary(
       mostSoldProduct: "Coffee",
       currency: "TND",
     },
+    posFinancial: makePosFinancial(),
     ...overrides,
   };
 }
@@ -180,9 +265,11 @@ describe("deriveReportsState", () => {
       "paid_total",
     ]);
     expect(state.revenueBreakdown.map((k) => k.id)).toEqual([
-      "pos_revenue",
+      "original_pos",
+      "pos_refunds",
+      "adjusted_pos",
       "online_revenue",
-      "total_revenue",
+      "adjusted_combined",
     ]);
     expect(state.orderBreakdown.map((k) => k.id)).toEqual([
       "all_orders",
@@ -231,7 +318,16 @@ describe("deriveReportsState", () => {
     const state = deriveReportsState({
       data: makeData({
         reportsSummary: makeReportsSummary({
-          salesByHour: [{ hour: 10, revenueMinor: 6000, ordersCount: 1 }],
+          salesByHour: [
+            {
+              hour: 10,
+              revenueMinor: 6000,
+              ordersCount: 1,
+              originalGrossMinor: 6000,
+              refundedGrossMinor: 0,
+              adjustedGrossMinor: 6000,
+            },
+          ],
         }),
       }),
       t: portalEn,
@@ -295,6 +391,28 @@ describe("deriveReportsState", () => {
             mostSoldProduct: "Coffee",
             currency: "EUR",
           },
+          posFinancial: makePosFinancial({
+            currency: "EUR",
+            currencyPrecision: 2,
+            original: {
+              grossMinor: 600,
+              netMinor: 550,
+              vatMinor: 50,
+              incompleteNetVat: false,
+              payments: payments(600, 0),
+              receiptCount: 1,
+              version2ReceiptCount: 1,
+              unversionedReceiptCount: 0,
+            },
+            adjusted: {
+              grossMinor: 600,
+              netMinor: 550,
+              vatMinor: 50,
+              incompleteNetVat: false,
+              payments: payments(600, 0),
+            },
+            averageOriginalReceiptMinor: 600,
+          }),
         }),
       }),
       t: portalEn,
@@ -343,6 +461,35 @@ describe("deriveReportsState", () => {
             currency: "TND",
           },
           posRevenueCents: 107000,
+          posFinancial: makePosFinancial({
+            currency: "TND",
+            original: {
+              grossMinor: 107000,
+              netMinor: 107000,
+              vatMinor: 0,
+              incompleteNetVat: false,
+              payments: payments(107000, 0),
+              receiptCount: 4,
+              version2ReceiptCount: 4,
+              unversionedReceiptCount: 0,
+            },
+            adjusted: {
+              grossMinor: 107000,
+              netMinor: 107000,
+              vatMinor: 0,
+              incompleteNetVat: false,
+              payments: payments(107000, 0),
+            },
+            averageOriginalReceiptMinor: 26750,
+            exclusions: {
+              foreignCurrency: 2,
+              missingCurrency: 0,
+              unsupportedCurrency: 0,
+              invalidFinancial: 0,
+              inconsistentCurrency: 0,
+            },
+            mixedCurrency: true,
+          }),
         }),
       }),
       t: portalEn,
@@ -352,9 +499,148 @@ describe("deriveReportsState", () => {
     expect(state.overview.find((k) => k.id === "orders")?.value).toBe("6");
     expect(state.overview.find((k) => k.id === "revenue")?.value).toContain("107.000");
     expect(state.overview.find((k) => k.id === "avg_order")?.value).toContain("26.750");
-    expect(state.revenueBreakdown.find((k) => k.id === "total_revenue")?.value).toContain(
+    expect(state.revenueBreakdown.find((k) => k.id === "adjusted_combined")?.value).toContain(
       "107.000",
     );
     expect(state.revenueChart.hasData).toBe(true);
+  });
+
+  it("maps merchant posFinancial and product reporting without treating missing finance as zero", () => {
+    const finance = makePosFinancial({
+      period: { fromInclusive: "2026-11-30", toInclusive: "2026-11-30" },
+      original: {
+        grossMinor: 28000,
+        netMinor: 23530,
+        vatMinor: 4470,
+        incompleteNetVat: false,
+        payments: payments(14000, 14000),
+        receiptCount: 2,
+        version2ReceiptCount: 2,
+        unversionedReceiptCount: 0,
+      },
+      refunded: {
+        grossMinor: 21000,
+        netMinor: 17647,
+        vatMinor: 3353,
+        incompleteNetVat: false,
+        payments: payments(14000, 7000),
+        confirmedEventCount: 2,
+        distinctReceiptCount: 2,
+      },
+      adjusted: {
+        grossMinor: 7000,
+        netMinor: 5883,
+        vatMinor: 1117,
+        incompleteNetVat: false,
+        payments: payments(0, 7000),
+      },
+      counts: {
+        unpaidCancellationCount: 0,
+        unpaidCancellationAvailable: true,
+        unpaidCancellationNote: "",
+        fullyRefundedReceiptCount: 1,
+        partiallyRefundedReceiptCount: 1,
+        confirmedRefundEventCount: 2,
+        distinctRefundedReceiptCount: 2,
+        fullyRefundedCountSemantics: "sale_period_receipt_status",
+        refundEventCountSemantics: "event_period",
+      },
+      averageOriginalReceiptMinor: 14000,
+    });
+    const state = deriveReportsState({
+      data: makeData({
+        reportsSummary: makeReportsSummary({
+          overview: {
+            revenueMinor: 7000,
+            ordersCount: 2,
+            receiptsCount: 2,
+            refundsCount: 2,
+            averageOrderMinor: 14000,
+            vatMinor: 1117,
+            currency: "TND",
+          },
+          posRevenueCents: 7000,
+          revenueSeries: [
+            {
+              label: "01:00",
+              bucketStart: "1970-01-01T01:00:00.000Z",
+              revenueMinor: 7000,
+              ordersCount: 2,
+              originalGrossMinor: 28000,
+              refundedGrossMinor: 21000,
+              adjustedGrossMinor: 7000,
+            },
+          ],
+          posFinancial: finance,
+          productReporting: {
+            rankingBasis: "adjusted_gross",
+            products: [
+              {
+                productKey: "sku:burger-a",
+                sku: "BURGER-A",
+                productName: "BURGER",
+                identityKind: "sku",
+                originalQuantity: 2,
+                refundedQuantity: 1,
+                adjustedQuantity: 1,
+                originalGrossMinor: 14000,
+                refundedGrossMinor: 7000,
+                adjustedGrossMinor: 7000,
+                quantityAttributionComplete: true,
+              },
+            ],
+            nameGroups: [
+              {
+                productName: "BURGER",
+                skuCount: 2,
+                originalQuantity: 4,
+                refundedQuantity: 3,
+                adjustedQuantity: 1,
+                originalGrossMinor: 28000,
+                refundedGrossMinor: 21000,
+                adjustedGrossMinor: 7000,
+                quantityAttributionComplete: true,
+              },
+            ],
+            unattributedOriginalGrossMinor: 0,
+            unattributedRefundedGrossMinor: 0,
+            unattributedAdjustedGrossMinor: 0,
+          },
+        }),
+      }),
+      t: portalEn,
+      locale: "en-GB",
+    });
+
+    expect(state.revenueBreakdown.find((k) => k.id === "original_pos")?.value).toContain("28.000");
+    expect(state.revenueBreakdown.find((k) => k.id === "adjusted_pos")?.value).toContain("7.000");
+    expect(state.paymentBreakdown.find((row) => row.id === "card")?.adjusted).toContain("7.000");
+    expect(state.taxMatrix.find((row) => row.id === "gross")?.adjusted).toContain("7.000");
+    expect(state.topProducts[0]?.name).toBe("BURGER");
+    expect(state.topProducts[0]?.adjustedQuantity).toBe("1");
+    expect(state.skuProducts[0]?.sku).toBe("BURGER-A");
+    expect(state.revenueChart.series[0]?.adjustedGrossMinor).toBe(7000);
+
+    const missing = deriveReportsState({
+      data: makeData({
+        reportsSummary: makeReportsSummary({
+          posFinancial: { currency: "TND" } as PortalReportsSummary["posFinancial"],
+          revenueSeries: [
+            {
+              label: "01:00",
+              bucketStart: "1970-01-01T01:00:00.000Z",
+              revenueMinor: 0,
+              ordersCount: 2,
+            },
+          ],
+        }),
+      }),
+      t: portalEn,
+      locale: "en-GB",
+    });
+    expect(missing.posFinancialAvailable).toBe(false);
+    expect(missing.revenueBreakdown.find((k) => k.id === "adjusted_pos")?.value).toBe("—");
+    expect(missing.revenueChart.hasData).toBe(false);
+    expect(missing.paymentBreakdown).toEqual([]);
   });
 });

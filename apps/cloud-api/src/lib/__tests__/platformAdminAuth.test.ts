@@ -55,12 +55,37 @@ describe("platform admin route classification", () => {
       isPublicUnauthenticatedRoute("/pos/receipts/identity", "POST", "production"),
     ).toBe(true);
     expect(
+      isPublicUnauthenticatedRoute("/pos/receipts/history", "GET", "production"),
+    ).toBe(true);
+    // Same allowlist as other /pos/receipts/* device-auth routes (JWT bypass; device auth still required).
+    expect(
+      isPublicUnauthenticatedRoute("/pos/receipts/history", "POST", "production"),
+    ).toBe(true);
+    expect(
       isPublicUnauthenticatedRoute(
         "/pos/corrections/e5854ff7-439a-4284-883f-675cc70ed620",
         "GET",
         "production",
       ),
     ).toBe(true);
+    expect(
+      isPublicUnauthenticatedRoute("/pos/reports/daily", "GET", "production"),
+    ).toBe(true);
+    expect(
+      isPublicUnauthenticatedRoute("/pos/reports/daily", "POST", "production"),
+    ).toBe(false);
+    expect(
+      isPublicUnauthenticatedRoute("/pos/reports/summary", "GET", "production"),
+    ).toBe(true);
+    expect(
+      isPublicUnauthenticatedRoute("/pos/reports/summary", "POST", "production"),
+    ).toBe(false);
+    expect(
+      isPublicUnauthenticatedRoute("/pos/reports/summary", "GET", "production"),
+    ).toBe(true);
+    expect(
+      isPublicUnauthenticatedRoute("/pos/reports/summary", "POST", "production"),
+    ).toBe(false);
     expect(
       isPublicUnauthenticatedRoute(
         "/pos/corrections/e5854ff7-439a-4284-883f-675cc70ed620",

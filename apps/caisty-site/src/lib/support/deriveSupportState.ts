@@ -1,5 +1,6 @@
 import { pickPrimaryPortalLicense } from "../portalLicensePick";
 import { PORTAL_LEGAL_DOCUMENTS } from "../../config/portalLegalDocuments";
+import { formatPortalDateTime } from "../formatLatin";
 import type {
   DeriveSupportInput,
   ServiceStatusItem,
@@ -28,10 +29,7 @@ function formatDate(
   locale: string,
   dash: string,
 ): string {
-  if (!value) return dash;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return dash;
-  return d.toLocaleString(locale);
+  return formatPortalDateTime(value, locale, dash);
 }
 
 function planLabel(plan: string | undefined, input: DeriveSupportInput): string {

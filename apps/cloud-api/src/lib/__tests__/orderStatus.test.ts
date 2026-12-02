@@ -31,6 +31,15 @@ describe("orderStatus", () => {
     ).toBe(PORTAL_ORDER_STATUS.REFUNDED);
   });
 
+  it("keeps partial refunds as refunded at the API vocabulary while preserving receipt status", () => {
+    expect(
+      normalizePortalOrderStatus({
+        rawOrderStatus: "closed",
+        receiptStatus: "partial_refund",
+      }),
+    ).toBe(PORTAL_ORDER_STATUS.REFUNDED);
+  });
+
   it("maps delivered to its own portal status", () => {
     expect(mapRawOrderStatusToPortal("delivered")).toBe(
       PORTAL_ORDER_STATUS.DELIVERED,

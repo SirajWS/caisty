@@ -16,6 +16,14 @@ export type DocumentMeta = DocumentIdentity &
     timezone: string;
     currency: string;
     locale: string;
+    /** Absolute reporting calendar start (YYYY-MM-DD), inclusive. */
+    periodFrom?: string;
+    /** Absolute reporting calendar end (YYYY-MM-DD), inclusive. */
+    periodTo?: string;
+    /** e.g. Caisty Cloud / Local only */
+    reportingSource?: string;
+    /** e.g. organization / local device */
+    reportingScope?: string;
   };
 
 export type PdfDocumentLabels = {
@@ -62,6 +70,7 @@ export type ReportsDocumentLabels = PdfDocumentLabels & {
   paymentCard: string;
   paymentVoucher: string;
   paymentOther: string;
+  paymentTotal: string;
   onlineCashPaid: string;
   onlineCardPaid: string;
   onlinePaidOnline: string;
@@ -95,6 +104,52 @@ export type ReportsDocumentLabels = PdfDocumentLabels & {
   salesByHour: string;
   revenueSection: string;
   dash: string;
+  financialSummaryTitle: string;
+  paymentMatrixTitle: string;
+  taxMatrixTitle: string;
+  periodBucketsTitle: string;
+  productStatsTitle: string;
+  reportingSource: string;
+  reportingScope: string;
+  reportingPeriod: string;
+  periodLabel: string;
+  reportingSourceCloud: string;
+  reportingSourceUnavailable: string;
+  scopeOrganization: string;
+  financeOriginal: string;
+  financeRefunded: string;
+  financeAdjusted: string;
+  paymentMethod: string;
+  paymentUnallocated: string;
+  taxMetric: string;
+  taxNet: string;
+  taxGross: string;
+  incompleteTax: string;
+  paymentNotCashDrawer: string;
+  bucket: string;
+  originalSales: string;
+  adjustedNet: string;
+  adjustedVat: string;
+  adjustedGross: string;
+  originalPosGross: string;
+  refundedPosGross: string;
+  adjustedPosGross: string;
+  adjustedCombined: string;
+  originalReceipts: string;
+  averageOriginalReceipt: string;
+  confirmedRefundEvents: string;
+  distinctAffectedReceipts: string;
+  fullyRefundedReceipts: string;
+  partiallyRefundedReceipts: string;
+  unpaidCanceledOrders: string;
+  colSku: string;
+  qtyOriginal: string;
+  qtyRefunded: string;
+  qtyAdjusted: string;
+  revenueOriginal: string;
+  revenueRefunded: string;
+  revenueAdjusted: string;
+  financeUnavailable: string;
 };
 
 export type OrdersDocumentLabels = PdfDocumentLabels & {
@@ -113,8 +168,15 @@ export type OrdersDocumentLabels = PdfDocumentLabels & {
   kpiRefunds: string;
   kpiOpenShift: string;
   kpiPosRevenue: string;
+  kpiOriginalPosRevenue: string;
+  kpiConfirmedRefunds: string;
+  kpiAdjustedPosRevenue: string;
+  kpiAdjustedCombined: string;
   kpiOnlineRevenue: string;
   kpiTotalRevenue: string;
+  financialUnavailable: string;
+  statusPartialRefund: string;
+  statusFullyRefunded: string;
   openShiftYes: string;
   openShiftNo: string;
   paymentCash: string;
@@ -145,6 +207,10 @@ export type OrdersDocumentLabels = PdfDocumentLabels & {
   ordersEmpty: string;
   receiptsEmpty: string;
   dash: string;
+  reportingSource: string;
+  reportingScope: string;
+  reportingPeriod: string;
+  periodLabel: string;
   statusLabels: {
     new: string;
     accepted: string;

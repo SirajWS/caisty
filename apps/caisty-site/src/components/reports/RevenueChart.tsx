@@ -9,16 +9,18 @@ type HoverState = {
   y: number;
 };
 
-function axisTicks(maxMinor: number): number[] {
-  if (maxMinor <= 0) return [0];
-  const rough = maxMinor / 3;
+function axisTicks(maxMinor: number, minMinor: number): number[] {
+  const span = Math.max(maxMinor - minMinor, 1);
+  const rough = span / 3;
   const magnitude = 10 ** Math.floor(Math.log10(rough));
-  const nice = Math.ceil(rough / magnitude) * magnitude;
-  return [0, nice, nice * 2, nice * 3].filter((v) => v <= maxMinor * 1.05);
+  const nice = Math.max(Math.ceil(rough / magnitude) * magnitude, 1);
+  const ticks = [0];
+  for (let value = nice; value <= maxMinor * 1.05; value += nice) ticks.push(value);
+  for (let value = -nice; value >= minMinor * 1.05; value -= nice) ticks.push(value);
+  return [...new Set(ticks)].sort((a, b) => a - b);
 }
 
 function shortenAxisLabel(value: string): string {
-  // Drop currency symbol noise for dense Y-axis where possible.
   return value.replace(/\s+/g, " ").trim();
 }
 
@@ -27,6 +29,13 @@ function visibleXLabels(length: number, index: number): boolean {
   if (length <= 16) return index % 2 === 0 || index === length - 1;
   if (length <= 31) return index % 3 === 0 || index === length - 1;
   return index % Math.ceil(length / 8) === 0 || index === length - 1;
+}
+
+function seriesValues(point: RevenueSeriesPoint) {
+  const original = point.originalGrossMinor ?? 0;
+  const refunded = point.refundedGrossMinor ?? 0;
+  const adjusted = point.adjustedGrossMinor ?? point.revenueMinor;
+  return { original, refunded, adjusted };
 }
 
 export function RevenueChart({
@@ -40,12 +49,18 @@ export function RevenueChart({
 }) {
   const hasData = chart.hasData && chart.series.length > 0;
   const [hover, setHover] = React.useState<HoverState | null>(null);
+  const values = chart.series.flatMap((point) => {
+    const row = seriesValues(point);
+    return [row.original, row.refunded, row.adjusted];
+  });
+  const maxRevenue = Math.max(...values, 1);
+  const minRevenue = Math.min(...values, 0);
+  const span = Math.max(maxRevenue - minRevenue, 1);
+  const ticks = axisTicks(maxRevenue, minRevenue);
+  const zeroPct = ((0 - minRevenue) / span) * 100;
 
-  const maxRevenue = Math.max(
-    ...chart.series.map((point) => point.revenueMinor),
-    1,
-  );
-  const ticks = axisTicks(maxRevenue);
+  const barHeight = (amount: number) =>
+    amount === 0 ? 0 : Math.max((Math.abs(amount) / span) * 100, 3);
 
   return (
     <section className="dashboard-panel dashboard-panel--wide reports-chart-panel reports-revenue-hero">
@@ -60,6 +75,19 @@ export function RevenueChart({
           <span className="reports-revenue-granularity">{chart.granularityLabel}</span>
         ) : null}
       </div>
+      {hasData ? (
+        <p className="reports-chart-legend" aria-hidden>
+          <span className="reports-chart-legend-item reports-chart-legend-item--original">
+            {chart.originalLabel}
+          </span>
+          <span className="reports-chart-legend-item reports-chart-legend-item--refunded">
+            {chart.refundedLabel}
+          </span>
+          <span className="reports-chart-legend-item reports-chart-legend-item--adjusted">
+            {chart.adjustedLabel}
+          </span>
+        </p>
+      ) : null}
 
       <div
         className={`reports-revenue-chart ${mutedPlaceholder ? "reports-revenue-chart--muted" : ""}`}
@@ -83,7 +111,7 @@ export function RevenueChart({
                   <div
                     key={tick}
                     className="reports-revenue-grid-line"
-                    style={{ bottom: `${(tick / maxRevenue) * 100}%` }}
+                    style={{ bottom: `${((tick - minRevenue) / span) * 100}%` }}
                   />
                 ))}
               </div>
@@ -94,10 +122,7 @@ export function RevenueChart({
                 aria-label={chart.ariaLabel}
               >
                 {chart.series.map((point, index) => {
-                  const heightPct =
-                    point.revenueMinor > 0
-                      ? Math.max((point.revenueMinor / maxRevenue) * 100, 4)
-                      : 0;
+                  const row = seriesValues(point);
                   return (
                     <div
                       key={`${point.bucketStart}-${index}`}
@@ -112,19 +137,32 @@ export function RevenueChart({
                         });
                       }}
                     >
-                      <div className="reports-revenue-bar-track">
-                        <div
-                          className={`reports-revenue-bar-fill ${
-                            point.revenueMinor <= 0
-                              ? "reports-revenue-bar-fill--empty"
-                              : ""
-                          } ${hover?.index === index ? "reports-revenue-bar-fill--active" : ""}`}
-                          style={
-                            point.revenueMinor > 0
-                              ? { height: `${heightPct}%` }
-                              : undefined
-                          }
-                        />
+                      <div className="reports-revenue-bar-track reports-revenue-bar-track--split">
+                        {(["original", "refunded", "adjusted"] as const).map((key) => {
+                          const amount = row[key];
+                          const height = barHeight(amount);
+                          const below = amount < 0;
+                          return (
+                            <div
+                              key={key}
+                              className={`reports-revenue-bar-fill reports-revenue-bar-fill--${key} ${
+                                amount === 0 ? "reports-revenue-bar-fill--empty" : ""
+                              } ${below ? "reports-revenue-bar-fill--negative" : ""} ${
+                                hover?.index === index ? "reports-revenue-bar-fill--active" : ""
+                              }`}
+                              style={
+                                amount === 0
+                                  ? { height: "3px", bottom: `${zeroPct}%` }
+                                  : {
+                                      height: `${height}%`,
+                                      bottom: below
+                                        ? `${zeroPct - height}%`
+                                        : `${zeroPct}%`,
+                                    }
+                              }
+                            />
+                          );
+                        })}
                       </div>
                       {visibleXLabels(chart.series.length, index) ? (
                         <span className="reports-revenue-bar-label">{point.label}</span>
@@ -151,14 +189,31 @@ export function RevenueChart({
               Math.max(hover.x - 80, 12),
               typeof window !== "undefined" ? window.innerWidth - 180 : hover.x,
             ),
-            top: Math.max(hover.y - 72, 8),
+            top: Math.max(hover.y - 96, 8),
           }}
           role="tooltip"
         >
           <strong>{hover.point.label}</strong>
           <span className="tabular-nums">
+            {chart.originalLabel}:{" "}
             {formatMinorUnits(
-              hover.point.revenueMinor,
+              seriesValues(hover.point).original,
+              chart.currency,
+              chart.locale,
+            )}
+          </span>
+          <span className="tabular-nums">
+            {chart.refundedLabel}:{" "}
+            {formatMinorUnits(
+              seriesValues(hover.point).refunded,
+              chart.currency,
+              chart.locale,
+            )}
+          </span>
+          <span className="tabular-nums">
+            {chart.adjustedLabel}:{" "}
+            {formatMinorUnits(
+              seriesValues(hover.point).adjusted,
               chart.currency,
               chart.locale,
             )}

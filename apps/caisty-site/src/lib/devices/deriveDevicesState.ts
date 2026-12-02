@@ -1,4 +1,5 @@
 import { countOnlineDevices } from "../dashboard/deriveDashboardState";
+import { formatPortalDate, formatPortalDateTime } from "../formatLatin";
 import { pickPrimaryPortalLicense } from "../portalLicensePick";
 import { isUpdateAvailable, pickHighestSemver } from "../posHub/posVersion";
 import { deriveFiscalVisibility } from "../useFiscalVisibility";
@@ -132,7 +133,7 @@ function deriveOverview(input: DeriveDevicesInput): DeviceKpi[] {
   const installed = pickHighestSemver(devices.map((dev) => dev.appVersion));
 
   const lastSyncValue = lastBeat
-    ? new Date(lastBeat).toLocaleString(input.locale)
+    ? formatPortalDateTime(lastBeat, input.locale)
     : dash;
   const lastSyncHint = lastBeat ? undefined : waiting;
 
@@ -179,7 +180,7 @@ function deriveDeviceCards(input: DeriveDevicesInput): DeviceCardView[] {
     const isOnline = !released && cardStatus === "online";
     const releasedAtLabel =
       released && device.releasedAt
-        ? new Date(device.releasedAt).toLocaleString(input.locale)
+        ? formatPortalDateTime(device.releasedAt, input.locale)
         : null;
 
     return {
@@ -189,10 +190,10 @@ function deriveDeviceCards(input: DeriveDevicesInput): DeviceCardView[] {
       version: device.appVersion?.trim() || waiting,
       currentUser: waiting,
       heartbeat: device.lastSeenAt
-        ? new Date(device.lastSeenAt).toLocaleString(input.locale)
+        ? formatPortalDateTime(device.lastSeenAt, input.locale)
         : waiting,
       lastSync: input.data.lastSyncedAt
-        ? input.data.lastSyncedAt.toLocaleString(input.locale)
+        ? formatPortalDateTime(input.data.lastSyncedAt, input.locale)
         : waiting,
       connection: isOnline ? d.connectionConnected : d.connectionDisconnected,
       cloudStatus: isOnline ? d.cloudConnected : d.cloudDisconnected,
@@ -303,7 +304,7 @@ function deriveVersion(input: DeriveDevicesInput): VersionManagementView {
   const updateAvailable = isUpdateAvailable(installed, latest);
 
   const releaseDate = input.release.releaseDate
-    ? new Date(input.release.releaseDate).toLocaleDateString(input.locale)
+    ? formatPortalDate(input.release.releaseDate, input.locale)
     : p.valueNotAvailable;
 
   const releaseNotes =

@@ -23,6 +23,9 @@ import { ReceiptsSummary } from "../components/receipts/ReceiptsSummary";
 import { ReceiptsFilters } from "../components/receipts/ReceiptsFilters";
 import { ReceiptsTable } from "../components/receipts/ReceiptsTable";
 import { ReceiptsEmptyState } from "../components/receipts/ReceiptsEmptyState";
+import { DashboardFinanceOverview } from "../components/dashboard/DashboardFinanceOverview";
+import { PosPaymentOverview } from "../components/dashboard/PosPaymentOverview";
+import { readPortalPosFinancial } from "../lib/portal/posFinancial";
 import { formatCurrencyExclusionBanner } from "../lib/portal/financialCurrencyScope";
 import { ReceiptPortalDetailDrawer } from "../components/receipts/ReceiptPortalDetailDrawer";
 import { ReceiptCorrectionsSection } from "../components/receipts/ReceiptCorrectionsSection";
@@ -30,7 +33,6 @@ import { CorrectionReceiptDetailDrawer } from "../components/receipts/Correction
 import { usePortalReceiptCorrections } from "../lib/receipts/usePortalReceiptCorrections";
 import { isPortalCorrectionPdfLocaleSupported } from "../lib/receipts/correctionDocuments";
 import { PortalPagination } from "../components/portal/PortalPagination";
-import { PaymentOverview } from "../components/orders/PaymentOverview";
 import { OrdersErrorState } from "../components/orders/OrdersErrorState";
 import { PortalExportPdfButton } from "../components/portal/PortalExportPdfButton";
 import { resolveDocumentIdentity } from "../lib/documents/documentMeta";
@@ -71,11 +73,22 @@ const PortalReceiptsPage: React.FC = () => {
     !data.loading && data.error && !data.incompatibleApi;
   const showEmptyHero =
     !data.loading && !data.error && !receipts.hasReceipts;
-  const currencyBanner = formatCurrencyExclusionBanner({
-    summary: data.page?.summary,
-    warning: r.mixedCurrencyWarning,
-    inconsistencyWarning: r.currencyInconsistencyWarning,
-  });
+  const currencyBanner = readPortalPosFinancial(
+    data.page?.summary.posFinancial ?? data.page?.posFinancial,
+  )
+    ? formatCurrencyExclusionBanner({
+        summary: data.page?.summary,
+        warning: r.mixedCurrencyWarning,
+        inconsistencyWarning: r.currencyInconsistencyWarning,
+        detailed: {
+          foreign: t.dashboard.live.currencyForeign,
+          missing: t.dashboard.live.currencyMissing,
+          unsupported: t.dashboard.live.currencyUnsupported,
+          invalid: t.dashboard.live.currencyInvalid,
+          inconsistent: t.dashboard.live.currencyInconsistent,
+        },
+      })
+    : null;
   const [identity, setIdentity] = React.useState<DocumentIdentity | null>(null);
 
   React.useEffect(() => {
@@ -235,18 +248,37 @@ const PortalReceiptsPage: React.FC = () => {
       if (isIncompatibleCustomReceiptsResponse(data.query.period, page)) {
         return;
       }
-      exportReceiptsListPdf({
-        meta: buildDocumentMeta({
-          identity: resolvedIdentity,
-          period: { label: periodLabel },
-          generatedAt: new Date(),
-          timezone: page.timezone,
-          currency: page.summary.paymentSummary.currency || "EUR",
-          locale,
-        }),
-        labels: buildReceiptsListDocumentLabels(t),
-        page,
-      });
+      {
+        const labels = buildReceiptsListDocumentLabels(t);
+        const periodFrom =
+          page.from ||
+          page.posFinancial?.period?.fromInclusive ||
+          page.summary.posFinancial?.period?.fromInclusive ||
+          "";
+        const periodTo =
+          page.to ||
+          page.posFinancial?.period?.toInclusive ||
+          page.summary.posFinancial?.period?.toInclusive ||
+          "";
+        exportReceiptsListPdf({
+          meta: {
+            ...buildDocumentMeta({
+              identity: resolvedIdentity,
+              period: { label: periodLabel },
+              generatedAt: new Date(),
+              timezone: page.timezone,
+              currency: page.summary.paymentSummary.currency || "EUR",
+              locale,
+            }),
+            periodFrom: periodFrom || undefined,
+            periodTo: periodTo || undefined,
+            reportingSource: labels.brandCloud,
+            reportingScope: t.pdfDocuments.scopeOrganization,
+          },
+          labels,
+          page,
+        });
+      }
     } finally {
       setExportingPdf(false);
     }
@@ -314,6 +346,7 @@ const PortalReceiptsPage: React.FC = () => {
       statusPartialRefund: r.statusPartialRefund,
       statusVoided: r.statusVoided,
       refundedAmount: r.refundedAmount,
+      remainingAmount: r.remainingAmount,
       currentPaymentMethod: r.currentPaymentMethod,
     }),
     [r, t],
@@ -354,17 +387,38 @@ const PortalReceiptsPage: React.FC = () => {
         </div>
       </header>
 
+      {receipts.financialUnavailableNotice ? (
+        <p className="dashboard-text-muted" role="status">
+          {receipts.financialUnavailableNotice}
+        </p>
+      ) : null}
+
       <ReceiptsSummary
         kpis={receipts.summary}
         loading={data.loading}
         isLight={isLight}
       />
 
-      <PaymentOverview
-        payments={receipts.payments}
-        title={r.paymentSummaryTitle}
-        hint={receipts.hasReceipts ? undefined : r.paymentEmptyHint}
+      <DashboardFinanceOverview
+        revenueTitle={t.dashboard.live.financeRevenueTitle}
+        activityTitle={t.dashboard.live.financeActivityTitle}
+        revenue={receipts.financeRevenue}
+        activity={receipts.financeActivity}
+        notes={receipts.financeNotes}
       />
+
+      {receipts.posFinancialAvailable && receipts.paymentBreakdown.length > 0 ? (
+        <PosPaymentOverview
+          title={r.paymentSummaryTitle}
+          columns={{
+            original: t.dashboard.live.posPaymentOriginal,
+            refunded: t.dashboard.live.posPaymentRefunded,
+            adjusted: t.dashboard.live.posPaymentAdjusted,
+          }}
+          rows={receipts.paymentBreakdown}
+          footnotes={receipts.paymentFootnotes}
+        />
+      ) : null}
 
       <ReceiptsFilters
         r={r}
@@ -497,6 +551,8 @@ const PortalReceiptsPage: React.FC = () => {
           cashier: r.colCashier,
           payment: r.colPayment,
           amount: r.colAmount,
+          refunded: r.refundedAmount,
+          remaining: r.remainingAmount,
           status: r.colStatus,
           fiscal: r.colFiscal,
           printCount: r.colPrintCount,

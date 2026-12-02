@@ -17,6 +17,16 @@ type TableSection = {
   head: string[];
   body: string[][];
   emptyMessage?: string;
+  columnStyles?: Record<
+    number,
+    {
+      cellWidth?: number | "auto" | "wrap";
+      halign?: "left" | "center" | "right";
+      overflow?: "linebreak" | "ellipsize" | "visible" | "hidden";
+    }
+  >;
+  /** Reserve vertical space before starting the table (title already drawn). */
+  minReserve?: number;
 };
 
 export class CaistyPdfDocument {
@@ -26,19 +36,24 @@ export class CaistyPdfDocument {
   private readonly contentWidth: number;
   private readonly marginLeft: number;
   private readonly marginRight: number;
+  private readonly footerY: number;
   private footerLabels: { generatedBy: string; website: string } | null = null;
 
-  constructor() {
+  constructor(options?: { orientation?: "portrait" | "landscape" }) {
     const { page, font } = CAISTY_DOCUMENT_BRAND;
+    const orientation = options?.orientation || page.orientation;
     this.doc = new jsPDF({
-      orientation: page.orientation,
+      orientation,
       unit: page.unit,
       format: page.format,
     });
     this.pageWidth = this.doc.internal.pageSize.getWidth();
     this.marginLeft = page.marginLeft;
     this.marginRight = page.marginRight;
-    this.contentWidth = page.contentWidth;
+    this.contentWidth =
+      this.pageWidth - page.marginLeft - page.marginRight;
+    this.footerY =
+      this.doc.internal.pageSize.getHeight() - page.marginBottom;
     this.cursorY = page.marginTop;
     this.doc.setFont(font.family, "normal");
   }
@@ -84,11 +99,27 @@ export class CaistyPdfDocument {
     },
     options?: { includeDate?: boolean },
   ): void {
+    const absolutePeriod =
+      meta.periodFrom && meta.periodTo
+        ? meta.periodFrom === meta.periodTo
+          ? meta.periodFrom
+          : `${meta.periodFrom} — ${meta.periodTo}`
+        : "";
     const rows: KeyValueRow[] = [
       [labels.business, meta.businessName],
       [labels.store, meta.storeName],
-      [labels.period, meta.label],
     ];
+    if (absolutePeriod) {
+      const periodLabel = (labels as { reportingPeriod?: string }).reportingPeriod;
+      rows.push([periodLabel || "Reporting period", absolutePeriod]);
+      if (meta.label?.trim() && meta.label.trim() !== absolutePeriod) {
+        const relativeLabel =
+          (labels as { periodLabel?: string }).periodLabel || labels.period;
+        rows.push([relativeLabel, meta.label]);
+      }
+    } else {
+      rows.push([labels.period, meta.label]);
+    }
 
     if (options?.includeDate) {
       rows.push([
@@ -108,12 +139,24 @@ export class CaistyPdfDocument {
       [labels.currency, meta.currency],
     );
 
+    const extended = labels as {
+      reportingSource?: string;
+      reportingScope?: string;
+    };
+    if (meta.reportingSource && extended.reportingSource) {
+      rows.push([extended.reportingSource, meta.reportingSource]);
+    }
+    if (meta.reportingScope && extended.reportingScope) {
+      rows.push([extended.reportingScope, meta.reportingScope]);
+    }
+
     this.drawKeyValuePanel(rows);
   }
 
-  drawSectionTitle(title: string): void {
+  drawSectionTitle(title: string, options?: { reserve?: number }): void {
     const { colors, font } = CAISTY_DOCUMENT_BRAND;
-    this.ensureSpace(10);
+    // Keep section title with following content (small tables / first rows).
+    this.ensureSpace(options?.reserve ?? 28);
     this.setText(colors.textDark, font.sectionSize, "bold");
     this.doc.text(title.toUpperCase(), this.marginLeft, this.cursorY);
     this.cursorY += 2;
@@ -216,7 +259,7 @@ export class CaistyPdfDocument {
       return;
     }
 
-    this.ensureSpace(16);
+    this.ensureSpace(section.minReserve ?? 22);
 
     autoTable(this.doc, {
       startY: this.cursorY,
@@ -232,13 +275,17 @@ export class CaistyPdfDocument {
         cellPadding: { top: 2.2, right: 2, bottom: 2.2, left: 2 },
         lineColor: toRgb(colors.border),
         lineWidth: 0.1,
+        overflow: "linebreak",
+        cellWidth: "wrap",
       },
       headStyles: {
         fillColor: toRgb(colors.surface),
         textColor: toRgb(colors.textMuted),
         fontStyle: "bold",
         fontSize: font.metaSize,
+        overflow: "linebreak",
       },
+      columnStyles: section.columnStyles,
       alternateRowStyles: {
         fillColor: toRgb(colors.white),
       },
@@ -303,7 +350,7 @@ export class CaistyPdfDocument {
 
   private ensureSpace(height: number): void {
     const { page } = CAISTY_DOCUMENT_BRAND;
-    if (this.cursorY + height <= page.footerY - 6) return;
+    if (this.cursorY + height <= this.footerY - 6) return;
     this.doc.addPage();
     this.cursorY = page.marginTop;
   }
@@ -311,12 +358,12 @@ export class CaistyPdfDocument {
   private paintFooters(): void {
     if (!this.footerLabels) return;
 
-    const { colors, font, page } = CAISTY_DOCUMENT_BRAND;
+    const { colors, font } = CAISTY_DOCUMENT_BRAND;
     const totalPages = this.doc.getNumberOfPages();
 
     for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
       this.doc.setPage(pageNumber);
-      const footerY = page.footerY;
+      const footerY = this.footerY;
       this.drawRule(footerY - 4);
       this.setText(colors.textFaint, font.footerSize, "normal");
       this.doc.text(this.footerLabels.generatedBy, this.marginLeft, footerY);

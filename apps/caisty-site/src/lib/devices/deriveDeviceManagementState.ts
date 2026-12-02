@@ -1,4 +1,5 @@
 import type { PortalTranslations } from "../translations/portal";
+import { formatPortalDateTime } from "../formatLatin";
 import type {
   PortalDeviceAllowedAction,
   PortalDeviceManagementDevice,
@@ -134,7 +135,7 @@ export function deriveDeviceManagementState(input: {
       connectivityLabel: connectivityLabel(device.connectivityStatus, input.t),
       typeLabel: normalizeType(device.type, input.t),
       createdAtLabel: device.createdAt
-        ? new Date(device.createdAt).toLocaleString(input.locale)
+        ? formatPortalDateTime(device.createdAt, input.locale, dash)
         : dash,
       lastContactLabel:
         device.connectivityStatus === "never_seen"

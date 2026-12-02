@@ -542,6 +542,7 @@ export type PortalOrdersSummary = {
   openShift: PortalOpenShiftRecord | null;
   paymentSummary: PortalOrdersPaymentSummary;
   onlinePaymentSummary: PortalOnlinePaymentSummary;
+  posFinancial?: PortalPosFinancialSummary;
 };
 
 export type PortalOrderStatus =
@@ -602,6 +603,7 @@ export type PortalOrderRecord = {
   receiptNumber: string | null;
   receiptStatus: PortalReceiptStatus | null;
   refundedAmountCents: number;
+  remainingAmountCents?: number;
   hasPaymentChange: boolean;
   lines: PortalReceiptLineItem[];
   timeline: PortalOrderTimelineEntry[];
@@ -652,6 +654,7 @@ export interface PortalOrdersResponse {
   timezone: string;
   period: "today";
   summary: PortalOrdersSummary;
+  posFinancial?: PortalPosFinancialSummary;
   orders: PortalOrderRecord[];
   providerOrders: PortalOrderRecord[];
   receipts: PortalReceiptRecord[];
@@ -723,6 +726,8 @@ export type PortalReceiptListItem = PortalReceiptRecord & {
   lastEventType: string | null;
   lastEventAt: string | null;
   cashier: string | null;
+  refundedAmountCents?: number;
+  remainingAmountCents?: number;
 };
 
 export type PortalReceiptsSummary = {
@@ -739,6 +744,7 @@ export type PortalReceiptsSummary = {
   excludedCurrencies?: string[];
   hasCurrencyInconsistencies?: boolean;
   paymentSummary: PortalOrdersPaymentSummary;
+  posFinancial?: PortalPosFinancialSummary;
 };
 
 export type PortalReceiptsResponse = {
@@ -747,6 +753,7 @@ export type PortalReceiptsResponse = {
   from?: string;
   to?: string;
   summary: PortalReceiptsSummary;
+  posFinancial?: PortalPosFinancialSummary;
   receipts: PortalReceiptListItem[];
   pagination: {
     total: number;
@@ -770,6 +777,7 @@ export type PortalReceiptPrintStats = {
 export type PortalReceiptRefundSummary = {
   originalAmountCents: number;
   refundedAmountCents: number;
+  remainingAmountCents?: number;
   refundableAmountCents: number;
   currency: string;
 };
@@ -806,6 +814,65 @@ export type PortalReceiptsQuery = {
   page?: number;
 };
 
+export type PortalPosFinancialPayments = {
+  cashMinor: number;
+  cardMinor: number;
+  voucherMinor: number;
+  otherMinor: number;
+  unallocatedMinor: number;
+};
+
+export type PortalPosFinancialLayer = {
+  grossMinor: number;
+  netMinor: number;
+  vatMinor: number;
+  incompleteNetVat: boolean;
+  payments: PortalPosFinancialPayments;
+};
+
+export interface PortalPosFinancialSummary {
+  timezone: string;
+  period: { fromInclusive: string | null; toInclusive: string | null };
+  salePeriodSemantics: "original_sold_at";
+  refundPeriodSemantics: "confirmed_event_occurred_at";
+  currency: string;
+  currencyPrecision: number;
+  original: PortalPosFinancialLayer & {
+    receiptCount: number;
+    version2ReceiptCount: number;
+    unversionedReceiptCount: number;
+  };
+  refunded: PortalPosFinancialLayer & {
+    confirmedEventCount: number;
+    distinctReceiptCount: number;
+  };
+  adjusted: PortalPosFinancialLayer;
+  counts: {
+    unpaidCancellationCount: number | null;
+    unpaidCancellationAvailable: boolean;
+    unpaidCancellationNote: string;
+    fullyRefundedReceiptCount: number;
+    partiallyRefundedReceiptCount: number;
+    confirmedRefundEventCount: number;
+    distinctRefundedReceiptCount: number;
+    fullyRefundedCountSemantics: "sale_period_receipt_status";
+    refundEventCountSemantics: "event_period";
+  };
+  averageOriginalReceiptMinor: number;
+  exclusions: {
+    foreignCurrency: number;
+    missingCurrency: number;
+    unsupportedCurrency: number;
+    invalidFinancial: number;
+    inconsistentCurrency: number;
+  };
+  mixedCurrency: boolean;
+  incompleteNetVat: boolean;
+  cashHandoverVerified: false;
+  providerPayoutVerified: false;
+  fiscalReceiptsCount: number;
+};
+
 export interface PortalDashboardSummary {
   timezone: string;
   period: "today";
@@ -828,6 +895,7 @@ export interface PortalDashboardSummary {
   lastSynchronizationAt: string | null;
   hasSalesData: boolean;
   taxes?: PortalReportsTaxes;
+  posFinancial?: PortalPosFinancialSummary;
   paymentSummary: PortalOrdersPaymentSummary;
   onlinePaymentSummary: PortalOnlinePaymentSummary;
   recentOrders: Array<{
@@ -876,12 +944,67 @@ export interface PortalReportsRevenuePoint {
   bucketStart: string;
   revenueMinor: number;
   ordersCount: number;
+  originalGrossMinor?: number;
+  refundedGrossMinor?: number;
+  adjustedGrossMinor?: number;
+  originalNetMinor?: number | null;
+  refundedNetMinor?: number | null;
+  adjustedNetMinor?: number | null;
+  originalVatMinor?: number | null;
+  refundedVatMinor?: number | null;
+  adjustedVatMinor?: number | null;
+  incompleteNetVat?: boolean;
 }
 
 export interface PortalReportsHourlyPoint {
   hour: number;
   revenueMinor: number;
   ordersCount: number;
+  originalGrossMinor?: number;
+  refundedGrossMinor?: number;
+  adjustedGrossMinor?: number;
+  originalNetMinor?: number | null;
+  refundedNetMinor?: number | null;
+  adjustedNetMinor?: number | null;
+  originalVatMinor?: number | null;
+  refundedVatMinor?: number | null;
+  adjustedVatMinor?: number | null;
+  incompleteNetVat?: boolean;
+}
+
+export interface PortalProductReportingRow {
+  productKey: string;
+  sku: string | null;
+  productName: string;
+  identityKind: string;
+  originalQuantity: number | null;
+  refundedQuantity: number | null;
+  adjustedQuantity: number | null;
+  originalGrossMinor: number;
+  refundedGrossMinor: number;
+  adjustedGrossMinor: number;
+  quantityAttributionComplete: boolean;
+}
+
+export interface PortalProductNameGroup {
+  productName: string;
+  skuCount: number;
+  originalQuantity: number | null;
+  refundedQuantity: number | null;
+  adjustedQuantity: number | null;
+  originalGrossMinor: number;
+  refundedGrossMinor: number;
+  adjustedGrossMinor: number;
+  quantityAttributionComplete: boolean;
+}
+
+export interface PortalProductReporting {
+  rankingBasis: "adjusted_gross";
+  products: PortalProductReportingRow[];
+  nameGroups: PortalProductNameGroup[];
+  unattributedOriginalGrossMinor: number;
+  unattributedRefundedGrossMinor: number;
+  unattributedAdjustedGrossMinor: number;
 }
 
 export interface PortalReportsPaymentMethods {
@@ -942,6 +1065,8 @@ export interface PortalReportsSummary {
   topEmployees: [];
   taxes: PortalReportsTaxes;
   businessTrends: PortalReportsBusinessTrends;
+  posFinancial?: PortalPosFinancialSummary;
+  productReporting?: PortalProductReporting;
 }
 
 export interface PortalInvoiceAmountBreakdown {
@@ -1097,6 +1222,128 @@ export async function fetchPortalReceiptDetail(
 ): Promise<PortalReceiptDetailResponse> {
   return authGet<PortalReceiptDetailResponse>(
     `/portal/receipts/${encodeURIComponent(receiptId)}`,
+  );
+}
+
+export type PortalRefundsEventRow = {
+  kind: "refund" | "unpaid_cancellation";
+  eventId: string;
+  occurredAt: string;
+  eventType: "partial_refund" | "full_refund" | "unpaid_cancellation";
+  refundClassification: "partial" | "full" | "unknown" | null;
+  receiptId: string | null;
+  receiptNumber: string | null;
+  correctionDocumentId: string | null;
+  correctionDisplayReference: string | null;
+  localOrderId: string | null;
+  reason: string | null;
+  originalGrossMinor: number | null;
+  refundedGrossMinor: number | null;
+  refundedNetMinor: number | null;
+  refundedVatMinor: number | null;
+  cumulativeRefundedGrossMinor: number | null;
+  remainingGrossMinor: number | null;
+  estimatedOrderGrossMinor: number | null;
+  paymentMethod: string | null;
+  originDeviceId: string | null;
+  originDeviceName: string | null;
+  executionDeviceId: string | null;
+  executionDeviceName: string | null;
+  actor: string | null;
+  currency: string;
+  status: string;
+  financialApplicable: boolean;
+  providerPayoutStatus: string | null;
+  originalSoldAt: string | null;
+};
+
+export type PortalRefundsSummary = {
+  confirmedRefundedGrossMinor: number;
+  confirmedRefundedNetMinor: number;
+  confirmedRefundedVatMinor: number;
+  confirmedRefundEventCount: number;
+  distinctAffectedReceipts: number;
+  fullyRefundedReceipts: number;
+  partiallyRefundedReceipts: number;
+  unpaidCancellationCount: number;
+  unpaidCancellationAvailable: boolean;
+  unpaidCancellationNote: string;
+  fullyRefundedCountSemantics: string;
+  refundEventCountSemantics: string;
+  payments: {
+    cashMinor: number;
+    cardMinor: number;
+    voucherMinor: number;
+    otherMinor: number;
+    unallocatedMinor: number;
+    totalMinor: number;
+  };
+  currency: string;
+  currencyPrecision: number;
+  posFinancial: PortalPosFinancialSummary;
+};
+
+export type PortalRefundsResponse = {
+  timezone: string;
+  period: string;
+  from: string | null;
+  to: string | null;
+  summary: PortalRefundsSummary;
+  events: PortalRefundsEventRow[];
+  pagination: {
+    total: number;
+    limit: number;
+    offset: number;
+    page: number;
+    totalPages: number;
+  };
+  filterOptions: {
+    devices: Array<{ id: string; name: string; stationCode: string | null }>;
+  };
+};
+
+export type PortalRefundsQuery = {
+  period?: string;
+  from?: string;
+  to?: string;
+  search?: string;
+  eventType?: string;
+  refundType?: string;
+  paymentMethod?: string;
+  originDeviceId?: string;
+  executionDeviceId?: string;
+  actorId?: string;
+  limit?: number;
+  offset?: number;
+  page?: number;
+  exportAll?: boolean;
+};
+
+export async function fetchPortalRefunds(
+  query: PortalRefundsQuery = {},
+): Promise<PortalRefundsResponse> {
+  const params = new URLSearchParams();
+  if (query.period) params.set("period", query.period);
+  if (query.period === "custom") {
+    if (query.from) params.set("from", query.from);
+    if (query.to) params.set("to", query.to);
+  }
+  if (query.search) params.set("search", query.search);
+  if (query.eventType) params.set("eventType", query.eventType);
+  if (query.refundType) params.set("refundType", query.refundType);
+  if (query.paymentMethod) params.set("paymentMethod", query.paymentMethod);
+  if (query.originDeviceId) params.set("originDeviceId", query.originDeviceId);
+  if (query.executionDeviceId) {
+    params.set("executionDeviceId", query.executionDeviceId);
+  }
+  if (query.actorId) params.set("actorId", query.actorId);
+  if (query.limit != null) params.set("limit", String(query.limit));
+  if (query.offset != null) params.set("offset", String(query.offset));
+  if (query.page != null) params.set("page", String(query.page));
+  if (query.exportAll) params.set("exportAll", "1");
+  const qs = params.toString();
+  return authGet<PortalRefundsResponse>(
+    qs ? `/portal/refunds?${qs}` : "/portal/refunds",
   );
 }
 

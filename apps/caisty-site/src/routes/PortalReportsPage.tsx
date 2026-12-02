@@ -21,11 +21,14 @@ import { ReportsFilters } from "../components/reports/ReportsFilters";
 import { ReportsEmptyState } from "../components/reports/ReportsEmptyState";
 import { RevenueChart } from "../components/reports/RevenueChart";
 import { HourlySalesChart } from "../components/reports/HourlySalesChart";
-import { PaymentMethods } from "../components/reports/PaymentMethods";
+import { PaymentOverview } from "../components/orders/PaymentOverview";
 import { TopProducts } from "../components/reports/TopProducts";
+import { DashboardFinanceOverview } from "../components/dashboard/DashboardFinanceOverview";
+import { PosPaymentOverview } from "../components/dashboard/PosPaymentOverview";
+import { FinancialTaxOverview } from "../components/dashboard/FinancialTaxOverview";
+import { readPortalPosFinancial } from "../lib/portal/posFinancial";
 import { formatCurrencyExclusionBanner } from "../lib/portal/financialCurrencyScope";
 import { TopEmployees } from "../components/reports/TopEmployees";
-import { TaxesOverview } from "../components/reports/TaxesOverview";
 import { BusinessTrends } from "../components/reports/BusinessTrends";
 import { OrdersErrorState } from "../components/orders/OrdersErrorState";
 import { PortalExportPdfButton } from "../components/portal/PortalExportPdfButton";
@@ -45,7 +48,6 @@ const PortalReportsPage: React.FC = () => {
   const t = getPortalTranslations(language);
   const r = t.reports;
   const o = t.orders;
-  const dash = t.labels.dash;
   const isLight = theme === "light";
 
   const release = React.useMemo(() => getPosReleaseConfig(), []);
@@ -74,36 +76,83 @@ const PortalReportsPage: React.FC = () => {
   const syncHint = r.paymentEmptyHint;
   const fiscalHint = r.fiscalEmptyHint;
   const [exportingPdf, setExportingPdf] = React.useState(false);
-  const currencyBanner = formatCurrencyExclusionBanner({
-    summary: data.reportsSummary,
-    warning: r.mixedCurrencyWarning,
-    inconsistencyWarning: r.currencyInconsistencyWarning,
-  });
+  const currencyBanner = readPortalPosFinancial(data.reportsSummary?.posFinancial)
+    ? formatCurrencyExclusionBanner({
+        summary: data.reportsSummary,
+        warning: r.mixedCurrencyWarning,
+        inconsistencyWarning: r.currencyInconsistencyWarning,
+        detailed: {
+          foreign: t.dashboard.live.currencyForeign,
+          missing: t.dashboard.live.currencyMissing,
+          unsupported: t.dashboard.live.currencyUnsupported,
+          invalid: t.dashboard.live.currencyInvalid,
+          inconsistent: t.dashboard.live.currencyInconsistent,
+        },
+      })
+    : null;
 
-  const handleExportPdf = React.useCallback(async () => {
+  const buildExportInput = React.useCallback(async () => {
     const summary = data.reportsSummary;
-    if (!summary || data.loading || data.error || data.incompatibleApi) return;
-
-    setExportingPdf(true);
-    try {
-      const identity = await resolveDocumentIdentity(customer);
-      const { exportReportsPdf } = await import("../lib/documents/reportsDocument");
-      exportReportsPdf({
-        meta: buildDocumentMeta({
+    if (!summary) return null;
+    const identity = await resolveDocumentIdentity(customer);
+    const labels = buildReportsDocumentLabels(t);
+    const appliedCustom =
+      data.applied?.period === "custom" ? data.applied : null;
+    const periodFrom =
+      summary.posFinancial?.period?.fromInclusive ||
+      summary.from ||
+      appliedCustom?.from ||
+      "";
+    const periodTo =
+      summary.posFinancial?.period?.toInclusive ||
+      summary.to ||
+      appliedCustom?.to ||
+      "";
+    return {
+      meta: {
+        ...buildDocumentMeta({
           identity,
           period: { label: periodLabel },
           generatedAt: new Date(),
           timezone: summary.timezone,
-          currency: summary.overview.currency,
+          currency: summary.financialCurrency || summary.overview.currency,
           locale,
         }),
-        labels: buildReportsDocumentLabels(t),
-        summary,
-      });
+        periodFrom: periodFrom || undefined,
+        periodTo: periodTo || undefined,
+        reportingSource: labels.reportingSourceCloud,
+        reportingScope: labels.scopeOrganization,
+      },
+      labels,
+      summary,
+    };
+  }, [customer, data.applied, data.reportsSummary, locale, periodLabel, t]);
+
+  const handleExportPdf = React.useCallback(async () => {
+    if (data.loading || data.error || data.incompatibleApi) return;
+    setExportingPdf(true);
+    try {
+      const input = await buildExportInput();
+      if (!input) return;
+      const { exportReportsPdf } = await import("../lib/documents/reportsDocument");
+      exportReportsPdf(input);
     } finally {
       setExportingPdf(false);
     }
-  }, [customer, data.error, data.incompatibleApi, data.loading, data.reportsSummary, locale, periodLabel, t]);
+  }, [buildExportInput, data.error, data.incompatibleApi, data.loading]);
+
+  const handleExportCsv = React.useCallback(async () => {
+    if (data.loading || data.error || data.incompatibleApi) return;
+    setExportingPdf(true);
+    try {
+      const input = await buildExportInput();
+      if (!input) return;
+      const { exportReportsCsv } = await import("../lib/documents/reportsCsv");
+      exportReportsCsv(input);
+    } finally {
+      setExportingPdf(false);
+    }
+  }, [buildExportInput, data.error, data.incompatibleApi, data.loading]);
 
   return (
     <div className={`${portalPageShell()} dashboard-home reports-center`}>
@@ -134,6 +183,20 @@ const PortalReportsPage: React.FC = () => {
             onClick={handleExportPdf}
             isLight={isLight}
           />
+          <button
+            type="button"
+            className={`portal-refresh-btn ${portalSecondaryCta(isLight)}`}
+            disabled={
+              data.loading ||
+              data.error ||
+              data.incompatibleApi ||
+              !hasSalesData ||
+              exportingPdf
+            }
+            onClick={handleExportCsv}
+          >
+            {r.exportCsv || "Export CSV"}
+          </button>
         </div>
       </header>
 
@@ -218,6 +281,12 @@ const PortalReportsPage: React.FC = () => {
         />
       ) : null}
 
+      {reports.financeUnavailableHint ? (
+        <p className="dashboard-text-muted" role="status">
+          {reports.financeUnavailableHint}
+        </p>
+      ) : null}
+
       <ReportsOverview
         kpis={reports.overview}
         loading={data.loading}
@@ -231,6 +300,14 @@ const PortalReportsPage: React.FC = () => {
         orderBreakdown={reports.orderBreakdown}
         loading={data.loading}
         isLight={isLight}
+      />
+
+      <DashboardFinanceOverview
+        revenueTitle={t.dashboard.live.financeRevenueTitle}
+        activityTitle={t.dashboard.live.financeActivityTitle}
+        revenue={reports.financeRevenue}
+        activity={reports.financeActivity}
+        notes={reports.financeNotes}
       />
 
       {showEmptyHero ? (
@@ -248,20 +325,28 @@ const PortalReportsPage: React.FC = () => {
         mutedPlaceholder={mutedPlaceholders}
       />
 
-      <PaymentMethods
-        pos={{
-          payments: reports.posPaymentCards,
-          title: o.paymentSummaryTitle,
-          hint: hasSalesData ? undefined : o.paymentEmptyHint,
-        }}
-        online={{
-          payments: reports.onlinePaymentCards,
-          title: o.onlinePaymentSummaryTitle,
-          hint: hasSalesData ? undefined : o.paymentEmptyHint,
-          infoHint: hasSalesData ? o.onlinePaymentSummaryInfo : undefined,
-          revenueHeader: reports.onlineRevenueHeader,
-        }}
-      />
+      {reports.posFinancialAvailable && reports.paymentBreakdown.length > 0 ? (
+        <div className="orders-payment-summary-row">
+          <PosPaymentOverview
+            title={o.paymentSummaryTitle}
+            columns={{
+              original: t.dashboard.live.posPaymentOriginal,
+              refunded: t.dashboard.live.posPaymentRefunded,
+              adjusted: t.dashboard.live.posPaymentAdjusted,
+            }}
+            rows={reports.paymentBreakdown}
+            footnotes={reports.paymentFootnotes}
+          />
+          <PaymentOverview
+            payments={reports.onlinePaymentCards}
+            title={o.onlinePaymentSummaryTitle}
+            hint={hasSalesData ? undefined : o.paymentEmptyHint}
+            infoHint={hasSalesData ? o.onlinePaymentSummaryInfo : undefined}
+            revenueHeader={reports.onlineRevenueHeader}
+            compact
+          />
+        </div>
+      ) : null}
 
       {reports.showHourlySales ? (
         <HourlySalesChart
@@ -277,21 +362,55 @@ const PortalReportsPage: React.FC = () => {
         title={r.topProductsTitle}
         emptyLabel={r.topProductsEmpty}
         emptyHint={hasSalesData ? r.tableEmptyHint : undefined}
+        rankingHint={
+          hasSalesData
+            ? [reports.rankingHint, r.nameGroupHint]
+                .filter(Boolean)
+                .join(" ")
+            : undefined
+        }
+        compact
         columns={{
           rank: r.colRank,
           product: r.colProduct,
-          quantity: r.colQuantity,
-          revenue: r.colRevenue,
+          originalQuantity: r.colOriginalQty,
+          refundedQuantity: r.colRefundedQty,
+          adjustedQuantity: r.colAdjustedQty,
+          originalRevenue: r.colOriginalRevenue,
+          refundedRevenue: r.colRefundedRevenue,
+          adjustedRevenue: r.colAdjustedRevenue,
           share: r.colShare,
         }}
       />
+
+      {reports.skuProducts.length > 0 ? (
+        <TopProducts
+          products={reports.skuProducts}
+          loading={data.loading}
+          title={r.skuIdentitiesTitle}
+          emptyLabel={r.topProductsEmpty}
+          rankingHint={reports.unattributedHint}
+          columns={{
+            rank: r.colRank,
+            product: r.colProduct,
+            sku: r.colSku,
+            originalQuantity: r.colOriginalQty,
+            refundedQuantity: r.colRefundedQty,
+            adjustedQuantity: r.colAdjustedQty,
+            originalRevenue: r.colOriginalRevenue,
+            refundedRevenue: r.colRefundedRevenue,
+            adjustedRevenue: r.colAdjustedRevenue,
+            share: r.colShare,
+          }}
+        />
+      ) : null}
 
       <TopEmployees
         employees={reports.topEmployees}
         loading={data.loading}
         title={r.topEmployeesTitle}
         emptyLabel={r.topEmployeesEmpty}
-        emptyHint={r.topEmployeesEmptyHint}
+        emptyHint={r.employeeRefundAttributionUnavailable}
         columns={{
           employee: r.colEmployee,
           orders: r.colOrders,
@@ -301,12 +420,23 @@ const PortalReportsPage: React.FC = () => {
       />
 
       <div className="live-dashboard-split">
-        <TaxesOverview
-          taxes={reports.taxes}
+        <FinancialTaxOverview
           title={r.taxesTitle}
+          columns={{
+            original: t.dashboard.live.taxOriginal,
+            refunded: t.dashboard.live.taxRefunded,
+            adjusted: t.dashboard.live.taxAdjusted,
+          }}
+          rows={reports.taxMatrix}
           hint={hasSalesData ? undefined : fiscalHint}
-          footnote={hasSalesData ? r.taxesPosOnlyNote : undefined}
-          dash={dash}
+          footnote={
+            hasSalesData
+              ? [r.taxesPosOnlyNote, reports.taxFiscalNote]
+                  .filter(Boolean)
+                  .join(" ")
+              : undefined
+          }
+          incomplete={reports.taxIncomplete}
         />
         <BusinessTrends
           trends={reports.trends}

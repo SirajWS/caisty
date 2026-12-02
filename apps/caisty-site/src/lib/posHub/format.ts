@@ -1,3 +1,5 @@
+import { formatPortalNumber } from "../formatLatin";
+
 export function formatInstallerBytes(
   bytes: number | null,
   locale: string,
@@ -11,7 +13,7 @@ export function formatInstallerBytes(
     value /= 1024;
     unit += 1;
   }
-  return `${value.toLocaleString(locale, { maximumFractionDigits: 1 })} ${units[unit]}`;
+  return `${formatPortalNumber(value, locale, { maximumFractionDigits: 1 })} ${units[unit]}`;
 }
 
 export function translatePortalEnvironment(

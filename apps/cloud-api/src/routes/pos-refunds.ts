@@ -20,6 +20,10 @@ import {
   publicReceiptIdentity,
 } from "../lib/receiptIdentity.js";
 import { loadReceiptSnapshotByIdentity } from "../lib/receiptSnapshot.js";
+import {
+  fetchPosReceiptHistoryPage,
+  PosReceiptHistoryQueryError,
+} from "../lib/posReceiptHistory.js";
 
 function grantHttpStatus(code: string) {
   return code === "GRANT_MISSING" || code === "GRANT_EXPIRED" ? 401 : 403;
@@ -29,6 +33,24 @@ type DeviceBody = {
   deviceId?: string;
   licenseKey?: string;
 };
+
+function resolveDeviceAuthFromRequest(request: {
+  query?: unknown;
+  headers: Record<string, unknown>;
+}) {
+  const query = (request.query || {}) as DeviceBody;
+  const headerDeviceId = request.headers["x-device-id"];
+  const headerLicenseKey = request.headers["x-license-key"];
+  const deviceId =
+    (typeof query.deviceId === "string" && query.deviceId.trim()) ||
+    (typeof headerDeviceId === "string" ? headerDeviceId.trim() : "") ||
+    undefined;
+  const licenseKey =
+    (typeof query.licenseKey === "string" && query.licenseKey.trim()) ||
+    (typeof headerLicenseKey === "string" ? headerLicenseKey.trim() : "") ||
+    undefined;
+  return { deviceId, licenseKey };
+}
 
 async function requirePosDevice(
   input: { deviceId?: string; licenseKey?: string },
@@ -46,6 +68,57 @@ async function requirePosDevice(
 }
 
 export async function registerPosRefundRoutes(app: FastifyInstance) {
+  /**
+   * REFUND.4d — organization-scoped historical receipt search.
+   * Registered before /pos/receipts/:receiptId/* so "history" is not treated as an id.
+   */
+  app.get("/pos/receipts/history", async (request, reply) => {
+    const authInput = resolveDeviceAuthFromRequest(request);
+    const auth = await requirePosDevice(authInput, reply);
+    if (!auth.ok) return auth.failure;
+
+    const query = (request.query || {}) as DeviceBody & {
+      from?: string;
+      to?: string;
+      period?: string;
+      search?: string;
+      status?: string;
+      paymentMethod?: string;
+      originDeviceId?: string;
+      stationCode?: string;
+      employeeId?: string;
+      page?: string;
+      pageSize?: string;
+      sort?: string;
+    };
+
+    try {
+      return await fetchPosReceiptHistoryPage({
+        orgId: auth.auth.orgId,
+        from: query.from,
+        to: query.to,
+        period: query.period,
+        search: query.search,
+        status: query.status,
+        paymentMethod: query.paymentMethod,
+        originDeviceId: query.originDeviceId,
+        stationCode: query.stationCode,
+        employeeId: query.employeeId,
+        page: query.page,
+        pageSize: query.pageSize,
+        sort: query.sort,
+      });
+    } catch (err: unknown) {
+      if (err instanceof PosReceiptHistoryQueryError) {
+        reply.code(err.statusCode);
+        return { ok: false, code: err.code, message: err.message };
+      }
+      request.log.error({ err }, "GET /pos/receipts/history failed");
+      reply.code(500);
+      return { ok: false, error: "server_error" };
+    }
+  });
+
   app.post("/pos/receipts/identity", async (request, reply) => {
     const body = (request.body || {}) as DeviceBody & {
       localReceiptId?: unknown;

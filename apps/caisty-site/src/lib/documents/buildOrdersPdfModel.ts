@@ -1,5 +1,6 @@
 import { pickOperationalPaymentCurrency } from "@caisty/business-currency";
 import type { PortalOrdersResponse, PortalOrderRecord } from "../portalApi";
+import { readPortalPosFinancial } from "../portal/posFinancial";
 import {
   formatDocumentMoney,
   formatDocumentTime,
@@ -55,6 +56,9 @@ function formatOrderStatus(
   order: PortalOrderRecord,
   labels: OrdersDocumentLabels,
 ): string {
+  const receipt = (order.receiptStatus ?? "").trim().toLowerCase();
+  if (receipt === "partial_refund") return labels.statusPartialRefund;
+  if (receipt === "refunded") return labels.statusFullyRefunded;
   const key = (order.normalizedStatus ?? order.status ?? "")
     .trim()
     .toLowerCase()
@@ -70,15 +74,15 @@ function formatOrderPayment(
   order: PortalOrderRecord,
   paymentLabels: PaymentMethodLabels,
 ): string {
-  const display = order.paymentDisplay?.trim();
-  if (display) return display;
+  if (order.isProviderOrder && order.paymentDisplay?.trim()) {
+    return order.paymentDisplay.trim();
+  }
   return formatPaymentMethodLabel(order.paymentMethod, paymentLabels);
 }
 
-function truncateOrderId(value: string, max = 28): string {
-  const trimmed = value.trim();
-  if (trimmed.length <= max) return trimmed;
-  return `${trimmed.slice(0, max - 1)}…`;
+/** Preserve complete identifiers — never truncate receipt/order numbers. */
+function fullOrderId(value: string): string {
+  return value.trim();
 }
 
 /**
@@ -105,13 +109,8 @@ export function buildOrdersPdfModel(
     dash,
   };
 
-  const pos = summary.paymentSummary;
+  const finance = readPortalPosFinancial(summary.posFinancial ?? sales.posFinancial);
   const online = summary.onlinePaymentSummary;
-  const posTotalCents =
-    (pos?.cashCents ?? 0) +
-    (pos?.cardCents ?? 0) +
-    (pos?.voucherCents ?? 0) +
-    (pos?.otherCents ?? 0);
 
   const cashPaidCents = online?.cashPaidCents ?? 0;
   const cardPaidCents = online?.cardPaidCents ?? 0;
@@ -143,18 +142,38 @@ export function buildOrdersPdfModel(
       [labels.kpiRefunds, String(summary.refundsCount)],
       [labels.kpiOpenShift, formatOpenShiftValue(summary, labels)],
     ],
-    revenueSummary: [
-      [labels.kpiPosRevenue, money(summary.posRevenueCents)],
-      [labels.kpiOnlineRevenue, money(summary.onlineRevenueCents, onlineCurrency)],
-      [labels.kpiTotalRevenue, money(summary.revenueCents)],
-    ],
-    posPaymentSummary: [
-      [labels.paymentCash, money(pos?.cashCents ?? 0)],
-      [labels.paymentCard, money(pos?.cardCents ?? 0)],
-      [labels.paymentVoucher, money(pos?.voucherCents ?? 0)],
-      [labels.paymentOther, money(pos?.otherCents ?? 0)],
-      [labels.paymentTotal, money(posTotalCents)],
-    ],
+    revenueSummary: finance
+      ? [
+          [labels.kpiOriginalPosRevenue, money(finance.original.grossMinor)],
+          [labels.kpiConfirmedRefunds, money(finance.refunded.grossMinor)],
+          [labels.kpiAdjustedPosRevenue, money(finance.adjusted.grossMinor)],
+          [labels.kpiOnlineRevenue, money(summary.onlineRevenueCents, onlineCurrency)],
+          [
+            labels.kpiAdjustedCombined,
+            money(finance.adjusted.grossMinor + (summary.onlineRevenueCents ?? 0)),
+          ],
+        ]
+      : [
+          [labels.kpiPosRevenue, dash],
+          [labels.kpiOnlineRevenue, money(summary.onlineRevenueCents, onlineCurrency)],
+          [labels.kpiTotalRevenue, dash],
+          [labels.financialUnavailable, dash],
+        ],
+    posPaymentSummary: finance
+      ? [
+          [labels.paymentCash, money(finance.adjusted.payments.cashMinor)],
+          [labels.paymentCard, money(finance.adjusted.payments.cardMinor)],
+          [labels.paymentVoucher, money(finance.adjusted.payments.voucherMinor)],
+          [labels.paymentOther, money(finance.adjusted.payments.otherMinor)],
+          [labels.paymentTotal, money(finance.adjusted.grossMinor)],
+        ]
+      : [
+          [labels.paymentCash, dash],
+          [labels.paymentCard, dash],
+          [labels.paymentVoucher, dash],
+          [labels.paymentOther, dash],
+          [labels.paymentTotal, dash],
+        ],
     onlinePaymentSummary: [
       [labels.kpiOnlineRevenue, money(summary.onlineRevenueCents, onlineCurrency)],
       [labels.onlineCashPaid, money(cashPaidCents, onlineCurrency)],
@@ -178,7 +197,7 @@ export function buildOrdersPdfModel(
       ],
       body: orders.map((order) => [
         formatDocumentTime(order.soldAt, locale, timezone, dash),
-        truncateOrderId(order.localOrderId || dash),
+        fullOrderId(order.localOrderId || dash),
         formatOrderStatus(order, labels),
         formatOrderPayment(order, paymentLabels),
         order.receiptNumber?.trim() || dash,
@@ -205,7 +224,7 @@ export function buildOrdersPdfModel(
       ],
       body: providerOrders.map((order) => [
         formatDocumentTime(order.soldAt, locale, timezone, dash),
-        truncateOrderId(order.localOrderId || dash),
+        fullOrderId(order.localOrderId || dash),
         order.providerName?.trim() ||
           order.platform?.trim() ||
           labels.unknownProvider,

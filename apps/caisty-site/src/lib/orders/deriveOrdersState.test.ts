@@ -35,6 +35,7 @@ function defaultOrderFields(): Omit<
     receiptNumber: null,
     receiptStatus: null,
     refundedAmountCents: 0,
+    remainingAmountCents: 500,
     hasPaymentChange: false,
     lines: [],
     timeline: [],
@@ -141,7 +142,7 @@ describe("deriveOrdersState", () => {
     expect(state.receipts).toEqual([]);
     expect(state.hasSalesData).toBe(false);
     expect(state.orderKpis).toHaveLength(6);
-    expect(state.revenueKpis).toHaveLength(3);
+    expect(state.revenueKpis).toHaveLength(5);
     expect(state.orderKpis.every((k) => k.value === "—")).toBe(true);
     expect(state.revenueKpis.every((k) => k.value === "—")).toBe(true);
     expect(state.orderKpis.every((k) => k.hint === "Waiting for POS sync")).toBe(
@@ -497,10 +498,16 @@ describe("deriveOrdersState", () => {
     expect(state.orderKpis.find((k) => k.id === "all_orders")?.value).toBe("2");
     expect(state.orderKpis.find((k) => k.id === "online_orders")?.value).toBe("2");
     expect(state.orderKpis.every((k) => k.value !== "—")).toBe(true);
-    expect(state.revenueKpis.every((k) => k.value !== "—")).toBe(true);
+    expect(state.revenueKpis.find((k) => k.id === "online_revenue")?.value).not.toBe(
+      "—",
+    );
+    expect(state.posFinancialAvailable).toBe(false);
+    expect(state.financialUnavailableNotice).toBe(
+      portalEn.dashboard.live.posFinancialUnavailable,
+    );
   });
 
-  it("formats revenue KPIs from backend summary fields", () => {
+  it("does not treat missing posFinancial as zero POS revenue", () => {
     const state = deriveOrdersState(
       deriveInput(
         makeData({
@@ -510,9 +517,10 @@ describe("deriveOrdersState", () => {
               liveOrdersCount: 2,
               onlineOrdersCount: 1,
               receiptsCount: 2,
-              revenueCents: 150000,
-              posRevenueCents: 120000,
+              revenueCents: 0,
+              posRevenueCents: 0,
               onlineRevenueCents: 30000,
+              excludedTransactionCount: 2,
               paymentSummary: {
                 cashCents: 0,
                 cardCents: 0,
@@ -526,14 +534,13 @@ describe("deriveOrdersState", () => {
       ),
     );
 
-    expect(state.revenueKpis.find((k) => k.id === "pos_revenue")?.value).toBe(
-      "€1,200.00",
-    );
+    expect(state.revenueKpis.find((k) => k.id === "original_pos")?.value).toBe("—");
+    expect(state.revenueKpis.find((k) => k.id === "adjusted_pos")?.value).toBe("—");
     expect(state.revenueKpis.find((k) => k.id === "online_revenue")?.value).toBe(
       "€300.00",
     );
-    expect(state.revenueKpis.find((k) => k.id === "total_revenue")?.value).toBe(
-      "€1,500.00",
+    expect(state.financialUnavailableNotice).toBe(
+      portalEn.dashboard.live.posFinancialUnavailable,
     );
   });
 
@@ -615,8 +622,8 @@ describe("deriveOrdersState", () => {
       ),
     );
 
-    expect(state.orders[0].payment).toBe("Cash · Paid");
-    expect(state.providerOrders[0].payment).toBe("Card · Paid");
+    expect(state.orders[0].payment).toBe("Cash");
+    expect(state.providerOrders[0].payment).toBe("Card");
   });
 
   it("shows Cancelled payment display without Unknown prefix", () => {
@@ -645,7 +652,7 @@ describe("deriveOrdersState", () => {
 
     expect(state.providerOrders[0].payment).toBe("Cancelled");
     expect(state.providerOrders[0].payment).not.toContain("Unknown");
-    expect(state.providerOrders[0].status).toBe("Cancelled");
+    expect(state.providerOrders[0].status).toBe("Unpaid cancellation");
   });
 
   it("renders new and accepted status badges", () => {
@@ -721,7 +728,7 @@ describe("deriveOrdersState", () => {
       ),
     );
 
-    expect(state.providerOrders[0].payment).toBe("Card · Paid");
+    expect(state.providerOrders[0].payment).toBe("Card");
     expect(state.providerOrders[0].payment).not.toContain("Cash");
     expect(state.revenueKpis.find((k) => k.id === "online_revenue")?.value).toContain("27.500");
   });
@@ -776,5 +783,162 @@ describe("deriveOrdersState", () => {
     expect(state.revenueKpis.find((k) => k.id === "online_revenue")?.subtitle).toBeUndefined();
     expect(state.onlineRevenueHeader.value).toContain("395");
     expect(state.onlineRevenueHeader.subtitle).toBe(portalEn.orders.kpiOnlineRevenueInfo);
+  });
+
+  it("maps K18 as partial and K17 as fully refunded with remaining balances", () => {
+    const payments = (cash: number, card: number) => ({
+      cashMinor: cash,
+      cardMinor: card,
+      voucherMinor: 0,
+      otherMinor: 0,
+      unallocatedMinor: 0,
+    });
+    const posFinancial = {
+      timezone: "Europe/Berlin",
+      period: { fromInclusive: "2026-11-30", toInclusive: "2026-11-30" },
+      salePeriodSemantics: "original_sold_at" as const,
+      refundPeriodSemantics: "confirmed_event_occurred_at" as const,
+      currency: "TND",
+      currencyPrecision: 3,
+      original: {
+        grossMinor: 28000,
+        netMinor: 23530,
+        vatMinor: 4470,
+        incompleteNetVat: false,
+        payments: payments(14000, 14000),
+        receiptCount: 2,
+        version2ReceiptCount: 2,
+        unversionedReceiptCount: 0,
+      },
+      refunded: {
+        grossMinor: 21000,
+        netMinor: 17647,
+        vatMinor: 3353,
+        incompleteNetVat: false,
+        payments: payments(14000, 7000),
+        confirmedEventCount: 2,
+        distinctReceiptCount: 2,
+      },
+      adjusted: {
+        grossMinor: 7000,
+        netMinor: 5883,
+        vatMinor: 1117,
+        incompleteNetVat: false,
+        payments: payments(0, 7000),
+      },
+      counts: {
+        unpaidCancellationCount: 0,
+        unpaidCancellationAvailable: true,
+        unpaidCancellationNote: "synced only",
+        fullyRefundedReceiptCount: 1,
+        partiallyRefundedReceiptCount: 1,
+        confirmedRefundEventCount: 2,
+        distinctRefundedReceiptCount: 2,
+        fullyRefundedCountSemantics: "sale_period_receipt_status" as const,
+        refundEventCountSemantics: "event_period" as const,
+      },
+      averageOriginalReceiptMinor: 14000,
+      exclusions: {
+        foreignCurrency: 0,
+        missingCurrency: 0,
+        unsupportedCurrency: 0,
+        invalidFinancial: 0,
+        inconsistentCurrency: 0,
+      },
+      mixedCurrency: false,
+      incompleteNetVat: false,
+      cashHandoverVerified: false as const,
+      providerPayoutVerified: false as const,
+      fiscalReceiptsCount: 0,
+    };
+
+    const state = deriveOrdersState(
+      deriveInput(
+        makeData({
+          sales: makeSales({
+            summary: makeSummary({
+              allOrdersCount: 2,
+              liveOrdersCount: 2,
+              onlineOrdersCount: 0,
+              receiptsCount: 2,
+              refundsCount: 2,
+              onlineRevenueCents: 0,
+              excludedTransactionCount: 2,
+              financialCurrency: "TND",
+              paymentSummary: {
+                cashCents: 0,
+                cardCents: 0,
+                voucherCents: 0,
+                otherCents: 0,
+                currency: "TND",
+              },
+              posFinancial,
+            }),
+            orders: [
+              makeOrder({
+                id: "k18",
+                localOrderId: "R20261130-K18-0001",
+                paymentMethod: "card",
+                amountCents: 14000,
+                currency: "TND",
+                receiptStatus: "partial_refund",
+                refundedAmountCents: 7000,
+                remainingAmountCents: 7000,
+                normalizedStatus: "refunded",
+                status: "refunded",
+              }),
+              makeOrder({
+                id: "k17",
+                localOrderId: "R20261130-K17-0001",
+                paymentMethod: "cash",
+                amountCents: 14000,
+                currency: "TND",
+                receiptStatus: "refunded",
+                refundedAmountCents: 14000,
+                remainingAmountCents: 0,
+                normalizedStatus: "refunded",
+                status: "refunded",
+              }),
+            ],
+          }),
+        }),
+      ),
+    );
+
+    expect(state.revenueKpis.find((k) => k.id === "original_pos")?.value).toContain("28.000");
+    expect(state.revenueKpis.find((k) => k.id === "pos_refunds")?.value).toContain("21.000");
+    expect(state.revenueKpis.find((k) => k.id === "adjusted_pos")?.value).toContain("7.000");
+    expect(state.revenueKpis.find((k) => k.id === "adjusted_combined")?.value).toContain("7.000");
+    expect(state.paymentBreakdown.find((row) => row.id === "card")?.adjusted).toContain("7.000");
+    expect(state.paymentBreakdown.find((row) => row.id === "cash")?.adjusted).toContain("0.000");
+    expect(state.paymentBreakdown.find((row) => row.id === "total")?.adjusted).toContain("7.000");
+    expect(state.financeActivity.find((row) => row.id === "partial")?.value).toBe("1");
+    expect(state.financeActivity.find((row) => row.id === "full")?.value).toBe("1");
+    expect(state.orders[0].status).toBe("Partially refunded");
+    expect(state.orders[0].statusKey).toBe("partial_refund");
+    expect(state.orders[0].remainingAmount).toContain("7.000");
+    expect(state.orders[1].status).toBe("Fully refunded");
+    expect(state.orders[1].remainingAmount).toContain("0.000");
+  });
+
+  it("rejects malformed posFinancial on the Orders page", () => {
+    const state = deriveOrdersState(
+      deriveInput(
+        makeData({
+          sales: makeSales({
+            summary: makeSummary({
+              allOrdersCount: 2,
+              liveOrdersCount: 2,
+              posRevenueCents: 28000,
+              posFinancial: { currency: "TND" } as PortalOrdersResponse["summary"]["posFinancial"],
+            }),
+            orders: [makeOrder({ id: "o1", localOrderId: "K18" })],
+          }),
+        }),
+      ),
+    );
+    expect(state.posFinancialAvailable).toBe(false);
+    expect(state.revenueKpis.find((k) => k.id === "original_pos")?.value).toBe("—");
+    expect(state.paymentBreakdown).toEqual([]);
   });
 });

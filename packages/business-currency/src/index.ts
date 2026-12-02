@@ -18,6 +18,18 @@ export {
 export { fromMinorUnits, toMinorUnits } from "./convert";
 export { formatMinorUnits } from "./format";
 export {
+  LATIN_NUMBERING_SYSTEM,
+  containsNonLatinDigits,
+  ensureLatinNumberingLocale,
+  formatDateLatin,
+  formatDateTimeLatin,
+  formatNumberLatin,
+  formatTimeLatin,
+  latinNumberingSystemOption,
+  normalizeDigitsToLatin,
+  withLatinNumberingSystem,
+} from "./latinDigits";
+export {
   POS_QUANTITY_MAX,
   POS_QUANTITY_PRECISION,
   POS_QUANTITY_SCALE,

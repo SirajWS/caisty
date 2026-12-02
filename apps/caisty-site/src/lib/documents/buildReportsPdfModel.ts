@@ -1,52 +1,86 @@
 import { pickOperationalPaymentCurrency } from "@caisty/business-currency";
-import { formatDocumentMoney, formatHourLabel, formatPaymentMethodLabel } from "./formatters";
-import { normalizeSalesByHour } from "../reports/salesByHour";
+import { formatDocumentMoney, formatPaymentMethodLabel } from "./formatters";
+import {
+  buildFinancialSummaryRows,
+  buildPaymentMatrixTable,
+  buildPeriodBucketTable,
+  buildProductStatsTable,
+  buildTaxMatrixTable,
+  resolveReportsFinance,
+  type ExportKv,
+  type ExportTable,
+  type FinancialExportLabels,
+} from "./financialExportSections";
 import type { ReportsDocumentInput, ReportsDocumentLabels } from "./types";
 
-export type ReportsPdfKeyValue = [string, string];
-
-export type ReportsPdfBarPoint = {
-  label: string;
-  value: number;
-  displayValue: string;
-};
+export type ReportsPdfKeyValue = ExportKv;
 
 export type ReportsPdfModel = {
-  executiveSummary: ReportsPdfKeyValue[];
-  revenueBreakdown: ReportsPdfKeyValue[];
-  ordersBreakdown: ReportsPdfKeyValue[];
-  posPaymentSummary: ReportsPdfKeyValue[];
-  onlinePaymentSummary: ReportsPdfKeyValue[];
-  onlineRevenueHeader: ReportsPdfKeyValue | null;
+  financialSummary: ExportKv[];
+  revenueBreakdown: ExportKv[];
+  ordersBreakdown: ExportKv[];
+  paymentMatrix: ExportTable;
+  taxMatrix: ExportTable;
+  periodBuckets: ExportTable;
+  productStats: ExportTable;
+  onlinePaymentSummary: ExportKv[];
+  onlineRevenueHeader: ExportKv | null;
   onlinePaymentInfo: string;
-  businessTrends: ReportsPdfKeyValue[];
-  revenueBars: ReportsPdfBarPoint[];
-  salesByHourBars: ReportsPdfBarPoint[];
-  showSalesByHour: boolean;
-  topProducts: {
-    head: string[];
-    body: string[][];
-    emptyMessage: string;
-  };
-  taxes: ReportsPdfKeyValue[];
-  taxesScopeNote: string;
+  businessTrends: ExportKv[];
+  paymentNotice: string;
+  taxNotice: string | null;
+  financeAvailable: boolean;
 };
 
-function hasSeriesData(
-  points: ReportsDocumentInput["summary"]["revenueSeries"],
-): boolean {
-  return points.some((point) => point.revenueMinor > 0 || point.ordersCount > 0);
-}
-
-function hasHourlyData(
-  points: ReportsDocumentInput["summary"]["salesByHour"],
-): boolean {
-  return points.some((point) => point.revenueMinor > 0 || point.ordersCount > 0);
-}
-
-function isHourlyPeriod(period: string, from?: string, to?: string): boolean {
-  if (period === "today" || period === "yesterday") return true;
-  return period === "custom" && Boolean(from) && from === to;
+function toFinanceLabels(labels: ReportsDocumentLabels): FinancialExportLabels {
+  return {
+    dash: labels.dash,
+    originalPosGross: labels.originalPosGross,
+    refundedPosGross: labels.refundedPosGross,
+    adjustedPosGross: labels.adjustedPosGross,
+    onlineRevenue: labels.kpiOnlineRevenue,
+    adjustedCombined: labels.adjustedCombined,
+    originalReceipts: labels.originalReceipts,
+    averageOriginalReceipt: labels.averageOriginalReceipt,
+    confirmedRefundEvents: labels.confirmedRefundEvents,
+    distinctAffectedReceipts: labels.distinctAffectedReceipts,
+    fullyRefundedReceipts: labels.fullyRefundedReceipts,
+    partiallyRefundedReceipts: labels.partiallyRefundedReceipts,
+    unpaidCanceledOrders: labels.unpaidCanceledOrders,
+    paymentMethod: labels.paymentMethod,
+    financeOriginal: labels.financeOriginal,
+    financeRefunded: labels.financeRefunded,
+    financeAdjusted: labels.financeAdjusted,
+    paymentCash: labels.paymentCash,
+    paymentCard: labels.paymentCard,
+    paymentVoucher: labels.paymentVoucher,
+    paymentOther: labels.paymentOther,
+    paymentUnallocated: labels.paymentUnallocated,
+    paymentTotal: labels.paymentTotal,
+    taxMetric: labels.taxMetric,
+    taxNet: labels.taxNet,
+    taxVat: labels.taxVat,
+    taxGross: labels.taxGross, // ReportsDocumentLabels.taxGrossRevenue mapped via taxGross field
+    incompleteTax: labels.incompleteTax,
+    paymentNotCashDrawer: labels.paymentNotCashDrawer,
+    bucket: labels.bucket,
+    originalSales: labels.originalSales,
+    adjustedNet: labels.adjustedNet,
+    adjustedVat: labels.adjustedVat,
+    adjustedGross: labels.adjustedGross,
+    productName: labels.colProduct,
+    sku: labels.colSku,
+    qtyOriginal: labels.qtyOriginal,
+    qtyRefunded: labels.qtyRefunded,
+    qtyAdjusted: labels.qtyAdjusted,
+    revenueOriginal: labels.revenueOriginal,
+    revenueRefunded: labels.revenueRefunded,
+    revenueAdjusted: labels.revenueAdjusted,
+    reportingSourceCloud: labels.reportingSourceCloud,
+    reportingSourceUnavailable: labels.reportingSourceUnavailable,
+    scopeOrganization: labels.scopeOrganization,
+    financeUnavailable: labels.financeUnavailable,
+  };
 }
 
 function isMonthlyPeriod(period: string): boolean {
@@ -60,38 +94,91 @@ function isMonthlyPeriod(period: string): boolean {
   );
 }
 
-function peakBucketLabel(
-  labels: ReportsDocumentLabels,
+function isHourlyPeriod(
   period: string,
-): string {
-  if (isMonthlyPeriod(period)) return labels.trendBestMonth;
-  return labels.trendBestDay;
+  from?: string,
+  to?: string,
+): boolean {
+  if (period === "today" || period === "yesterday") return true;
+  if (period === "custom" && from && to && from === to) return true;
+  return false;
 }
 
 export function buildReportsPdfModel(
   input: ReportsDocumentInput,
 ): ReportsPdfModel {
   const { meta, labels, summary } = input;
-  const { overview, paymentMethods, topProducts, taxes, businessTrends } =
-    summary;
+  const { overview, businessTrends } = summary;
   const currency =
     summary.financialCurrency || overview.currency || meta.currency;
   const { locale } = meta;
   const dash = labels.dash;
   const money = (amount: number, code = currency) =>
-    currency
-      ? formatDocumentMoney(amount, code, locale)
-      : dash;
-  const paymentLabels = {
-    cash: labels.paymentCash,
-    card: labels.paymentCard,
-    voucher: labels.paymentVoucher,
-    other: labels.paymentOther,
-    dash,
-  };
+    currency ? formatDocumentMoney(amount, code, locale) : dash;
+  const financeLabels = toFinanceLabels(labels);
+  const finance = resolveReportsFinance(summary);
+  // Portal tracks online channel totals authoritatively (confirmed 0 is valid).
+  // Unavailable only when finance itself is missing.
+  const onlineAvailable = Boolean(finance);
 
-  const period = summary.period;
-  const hourGrain = isHourlyPeriod(period, summary.from, summary.to);
+  const financialSummary = buildFinancialSummaryRows({
+    finance,
+    onlineRevenueMinor: summary.onlineRevenueCents ?? null,
+    onlineAvailable,
+    labels: financeLabels,
+    locale,
+  });
+
+  const revenueBreakdown: ExportKv[] = finance
+    ? [
+        [labels.kpiPosRevenue, money(finance.adjusted.grossMinor)],
+        [
+          labels.kpiOnlineRevenue,
+          onlineAvailable ? money(summary.onlineRevenueCents ?? 0) : dash,
+        ],
+        [
+          labels.kpiTotalRevenue,
+          onlineAvailable
+            ? money(finance.adjusted.grossMinor + (summary.onlineRevenueCents ?? 0))
+            : dash,
+        ],
+      ]
+    : [
+        [labels.kpiPosRevenue, dash],
+        [labels.kpiOnlineRevenue, dash],
+        [labels.kpiTotalRevenue, dash],
+      ];
+
+  const ordersBreakdown: ExportKv[] = [
+    [labels.kpiAllOrders, String(overview.ordersCount)],
+    [labels.kpiPosOrders, String(summary.liveOrdersCount ?? 0)],
+    [labels.kpiOnlineOrders, String(summary.onlineOrdersCount ?? 0)],
+  ];
+
+  const paymentMatrix = buildPaymentMatrixTable({
+    finance,
+    labels: financeLabels,
+    locale,
+  });
+  const taxMatrix = buildTaxMatrixTable({
+    finance,
+    labels: financeLabels,
+    locale,
+  });
+  const periodBuckets = buildPeriodBucketTable({
+    finance,
+    series: summary.revenueSeries || [],
+    labels: financeLabels,
+    locale,
+    emptyMessage: labels.noData,
+  });
+  const productStats = buildProductStatsTable({
+    finance,
+    productReporting: summary.productReporting,
+    labels: financeLabels,
+    locale,
+  });
+
   const online = summary.onlinePaymentSummary;
   const onlineHasAmounts =
     (online?.cashPaidCents ?? 0) > 0 ||
@@ -103,42 +190,13 @@ export function buildReportsPdfModel(
     fallbackCurrency: currency || meta.currency,
     hasRecordedAmounts: onlineHasAmounts,
   });
-
-  const executiveSummary: ReportsPdfKeyValue[] = [
-    [labels.kpiRevenue, money(overview.revenueMinor)],
-    [labels.kpiOrders, String(overview.ordersCount)],
-    [labels.kpiReceipts, String(overview.receiptsCount)],
-    [labels.kpiRefunds, String(overview.refundsCount)],
-    [labels.kpiAverageOrder, money(overview.averageOrderMinor)],
-    [labels.kpiVat, money(overview.vatMinor)],
-  ];
-
-  const revenueBreakdown: ReportsPdfKeyValue[] = [
-    [labels.kpiPosRevenue, money(summary.posRevenueCents ?? 0)],
-    [labels.kpiOnlineRevenue, money(summary.onlineRevenueCents ?? 0)],
-    [labels.kpiTotalRevenue, money(overview.revenueMinor)],
-  ];
-
-  const ordersBreakdown: ReportsPdfKeyValue[] = [
-    [labels.kpiAllOrders, String(overview.ordersCount)],
-    [labels.kpiPosOrders, String(summary.liveOrdersCount ?? 0)],
-    [labels.kpiOnlineOrders, String(summary.onlineOrdersCount ?? 0)],
-  ];
-
-  const posPaymentSummary: ReportsPdfKeyValue[] = [
-    [labels.paymentCash, money(paymentMethods.cashMinor)],
-    [labels.paymentCard, money(paymentMethods.cardMinor)],
-    [labels.paymentVoucher, money(paymentMethods.voucherMinor)],
-    [labels.paymentOther, money(paymentMethods.otherMinor)],
-  ];
-
   const cashPaid = online?.cashPaidCents ?? 0;
   const cardPaid = online?.cardPaidCents ?? 0;
   const onlinePaid = online?.onlinePaidCents ?? 0;
   const pending = online?.pendingCents ?? 0;
   const paidTotal = cashPaid + cardPaid + onlinePaid;
 
-  const onlinePaymentSummary: ReportsPdfKeyValue[] = [
+  const onlinePaymentSummary: ExportKv[] = [
     [labels.onlineCashPaid, money(cashPaid, onlineCurrency)],
     [labels.onlineCardPaid, money(cardPaid, onlineCurrency)],
     [labels.onlinePaidOnline, money(onlinePaid, onlineCurrency)],
@@ -146,20 +204,33 @@ export function buildReportsPdfModel(
     [labels.onlinePaidTotal, money(paidTotal, onlineCurrency)],
   ];
 
-  const onlineRevenueHeader: ReportsPdfKeyValue = [
-    labels.kpiOnlineRevenue,
-    money(summary.onlineRevenueCents ?? 0, onlineCurrency),
-  ];
+  const onlineRevenueHeader: ExportKv | null = onlineAvailable
+    ? [labels.kpiOnlineRevenue, money(summary.onlineRevenueCents ?? 0, onlineCurrency)]
+    : null;
 
-  const trendRows: ReportsPdfKeyValue[] = [];
-  if (!hourGrain && businessTrends.bestSalesDay?.trim()) {
+  const paymentLabels = {
+    cash: labels.paymentCash,
+    card: labels.paymentCard,
+    voucher: labels.paymentVoucher,
+    other: labels.paymentOther,
+    dash,
+  };
+  const trendRows: ExportKv[] = [];
+  // Peak revenueSeries label is only a calendar day/month when granularity is not hour.
+  // On hourly periods API may put "01:00" in bestSalesDay — never export that as a day.
+  const hourGrain = isHourlyPeriod(summary.period, summary.from, summary.to);
+  const bestDay = businessTrends.bestSalesDay?.trim() || "";
+  const looksLikeHour = /^\d{1,2}:\d{2}$/.test(bestDay);
+  if (!hourGrain && bestDay && !looksLikeHour) {
     trendRows.push([
-      peakBucketLabel(labels, period),
-      businessTrends.bestSalesDay.trim(),
+      isMonthlyPeriod(summary.period) ? labels.trendBestMonth : labels.trendBestDay,
+      bestDay,
     ]);
   }
   if (businessTrends.bestSalesHour?.trim()) {
     trendRows.push([labels.trendBestHour, businessTrends.bestSalesHour.trim()]);
+  } else if (hourGrain && looksLikeHour) {
+    trendRows.push([labels.trendBestHour, bestDay]);
   }
   if (businessTrends.largestReceiptMinor > 0) {
     trendRows.push([
@@ -180,71 +251,23 @@ export function buildReportsPdfModel(
     ]);
   }
 
-  const totalProductRevenue = topProducts.reduce(
-    (sum, product) => sum + product.revenueMinor,
-    0,
-  );
-
-  const revenueBars: ReportsPdfBarPoint[] = hasSeriesData(summary.revenueSeries)
-    ? summary.revenueSeries.map((point) => ({
-        label: point.label,
-        value: point.revenueMinor,
-        displayValue: money(point.revenueMinor),
-      }))
-    : [];
-
-  const salesByHourBars: ReportsPdfBarPoint[] =
-    !hourGrain && hasHourlyData(summary.salesByHour)
-      ? normalizeSalesByHour(summary.salesByHour)
-          .filter((point) => point.revenueMinor > 0)
-          .map((point) => ({
-            label: formatHourLabel(point.hour),
-            value: point.revenueMinor,
-            displayValue: money(point.revenueMinor),
-          }))
-      : [];
-
   return {
-    executiveSummary,
+    financialSummary,
     revenueBreakdown,
     ordersBreakdown,
-    posPaymentSummary,
+    paymentMatrix,
+    taxMatrix,
+    periodBuckets,
+    productStats,
     onlinePaymentSummary,
     onlineRevenueHeader,
     onlinePaymentInfo: labels.onlineRevenueInfo,
     businessTrends: trendRows,
-    revenueBars,
-    salesByHourBars,
-    showSalesByHour: salesByHourBars.length > 0,
-    topProducts: {
-      head: [
-        labels.colRank,
-        labels.colProduct,
-        labels.colQuantity,
-        labels.colRevenue,
-        labels.colShare,
-      ],
-      body: topProducts.map((product, index) => {
-        const share =
-          totalProductRevenue > 0
-            ? `${Math.round((product.revenueMinor / totalProductRevenue) * 100)}%`
-            : dash;
-        return [
-          String(index + 1),
-          product.productName,
-          String(product.quantity),
-          money(product.revenueMinor),
-          share,
-        ];
-      }),
-      emptyMessage: labels.noData,
-    },
-    taxes: [
-      [labels.taxNetRevenue, money(taxes.netRevenueMinor)],
-      [labels.taxVat, money(taxes.vatMinor)],
-      [labels.taxGrossRevenue, money(taxes.grossRevenueMinor)],
-      [labels.taxFiscalReceipts, String(taxes.fiscalReceiptsCount)],
-    ],
-    taxesScopeNote: labels.taxesScopeNote,
+    paymentNotice: labels.paymentNotCashDrawer,
+    taxNotice:
+      finance && (finance.incompleteNetVat || finance.adjusted.incompleteNetVat)
+        ? labels.incompleteTax
+        : null,
+    financeAvailable: Boolean(finance),
   };
 }

@@ -1,6 +1,7 @@
 import React from "react";
 import type { PortalSupportMessage } from "../../lib/portalApi";
 import type { PortalTranslations } from "../../lib/translations/portal";
+import { formatPortalDateTime } from "../../lib/formatLatin";
 import { supportMessageLastUpdate } from "../../lib/support/deriveSupportState";
 import { SupportRequestsEmptyState } from "./SupportRequestsEmptyState";
 import { portalTableShell, portalTextLink } from "../../lib/portalUi";
@@ -32,7 +33,7 @@ export function SupportRequestsList({
     if (!value) return t.labels.dash;
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return value;
-    return d.toLocaleString(locale);
+    return formatPortalDateTime(d, locale, t.labels.dash);
   }
 
   return (

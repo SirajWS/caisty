@@ -26,6 +26,8 @@ export function OrdersTable({
     status: string;
     payment: string;
     amount: string;
+    refunded?: string;
+    remaining?: string;
     cashier: string;
     device: string;
     receipt?: string;
@@ -51,7 +53,9 @@ export function OrdersTable({
     ? "dashboard-panel dashboard-panel--wide orders-panel--primary"
     : "dashboard-panel dashboard-panel--wide";
 
-  const colSpan = onViewOrder || onPrintOrder ? 9 : 8;
+  const extraAmountCols =
+    (columns.refunded ? 1 : 0) + (columns.remaining ? 1 : 0);
+  const colSpan = (onViewOrder || onPrintOrder ? 9 : 8) + extraAmountCols;
   const showPagination =
     pagination &&
     onPageChange &&
@@ -72,6 +76,8 @@ export function OrdersTable({
               <th>{columns.payment}</th>
               {columns.receipt ? <th>{columns.receipt}</th> : null}
               <th>{columns.amount}</th>
+              {columns.refunded ? <th>{columns.refunded}</th> : null}
+              {columns.remaining ? <th>{columns.remaining}</th> : null}
               <th>{columns.cashier}</th>
               <th>{columns.device}</th>
                   {onViewOrder || onPrintOrder ? (
@@ -115,6 +121,12 @@ export function OrdersTable({
                     </td>
                   ) : null}
                   <td data-label={columns.amount}>{row.amount}</td>
+                  {columns.refunded ? (
+                    <td data-label={columns.refunded}>{row.refundedAmount}</td>
+                  ) : null}
+                  {columns.remaining ? (
+                    <td data-label={columns.remaining}>{row.remainingAmount}</td>
+                  ) : null}
                   <td data-label={columns.cashier}>{row.cashier}</td>
                   <td data-label={columns.device}>{row.device}</td>
                   {onViewOrder || onPrintOrder ? (

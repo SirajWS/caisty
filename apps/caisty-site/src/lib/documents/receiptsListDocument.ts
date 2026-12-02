@@ -23,7 +23,8 @@ export function exportReceiptsListPdf(input: ReceiptsListDocumentInput): void {
   const model = buildReceiptsListPdfModel(input);
   const { meta, labels } = input;
 
-  const pdf = new CaistyPdfDocument();
+  // Landscape keeps receipt identifiers and monetary columns readable.
+  const pdf = new CaistyPdfDocument({ orientation: "landscape" });
   pdf.setFooterLabels({
     generatedBy: labels.generatedBy,
     website: labels.website,
@@ -32,17 +33,30 @@ export function exportReceiptsListPdf(input: ReceiptsListDocumentInput): void {
   pdf.drawBrandHeader(labels.brandCloud, labels.docTitle);
   pdf.drawMetaBlock(meta, labels, { includeDate: true });
 
-  pdf.drawSectionTitle(labels.receiptSummary);
+  pdf.drawSectionTitle(labels.receiptSummary, { reserve: 36 });
   pdf.drawKeyValueRows(model.summary);
 
-  pdf.drawSectionTitle(labels.paymentSummary);
+  pdf.drawSectionTitle(labels.paymentSummary, { reserve: 36 });
   pdf.drawKeyValueRows(model.payments);
 
-  pdf.drawSectionTitle(model.table.title);
+  pdf.drawSectionTitle(model.table.title, { reserve: 40 });
   pdf.drawTable({
     head: model.table.head,
     body: model.table.body,
     emptyMessage: model.table.empty,
+    minReserve: 28,
+    columnStyles: {
+      0: { cellWidth: 46, overflow: "linebreak" }, // receipt id
+      1: { cellWidth: 28, overflow: "linebreak" }, // date
+      2: { cellWidth: 20, overflow: "linebreak" }, // time
+      3: { cellWidth: 28, overflow: "linebreak" }, // device
+      4: { cellWidth: 22, overflow: "linebreak" }, // payment
+      5: { cellWidth: 28, halign: "right", overflow: "linebreak" }, // original
+      6: { cellWidth: 28, halign: "right", overflow: "linebreak" }, // refunded
+      7: { cellWidth: 28, halign: "right", overflow: "linebreak" }, // remaining
+      8: { cellWidth: 26, overflow: "linebreak" }, // status
+      9: { cellWidth: 22, overflow: "linebreak" }, // fiscal
+    },
   });
 
   pdf.save(buildReceiptsListPdfFilename(meta.label, meta.generatedAt));

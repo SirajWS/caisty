@@ -1,6 +1,7 @@
 import type { PortalTranslations } from "../../lib/translations/portal";
 import type { PosReleaseConfig } from "../../config/posConfig";
 import type { PosHubDerivedState } from "../../lib/posHub/types";
+import { formatPortalDate } from "../../lib/formatLatin";
 import { formatInstallerBytes } from "../../lib/posHub/format";
 
 export function PosVersionUpdates({
@@ -15,7 +16,7 @@ export function PosVersionUpdates({
   locale: string;
 }) {
   const releaseDate = release.releaseDate
-    ? new Date(release.releaseDate).toLocaleDateString(locale)
+    ? formatPortalDate(release.releaseDate, locale)
     : p.valueNotAvailable;
   const notes =
     release.releaseNotesSummary ||

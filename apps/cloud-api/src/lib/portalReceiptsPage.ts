@@ -45,6 +45,10 @@ import {
   type SalesPeriodInput,
 } from "./portalReportsPeriod.js";
 import {
+  loadPosFinancialReportingForPeriod,
+  type PortalPosFinancialSummary,
+} from "./portalFinancialReportingLoad.js";
+import {
   fetchPosRevenueCentsForPeriod,
   loadActiveBusinessCurrency,
   paymentRowFinanciallyIncluded,
@@ -86,6 +90,8 @@ export type PortalReceiptListItem = PortalReceiptRecord & {
   lastEventType: string | null;
   lastEventAt: string | null;
   cashier: string | null;
+  refundedAmountCents: number;
+  remainingAmountCents: number;
 };
 
 export type PortalReceiptsSummary = {
@@ -108,6 +114,7 @@ export type PortalReceiptsSummary = {
     otherCents: number;
     currency: string;
   };
+  posFinancial?: PortalPosFinancialSummary;
 };
 
 export type PortalReceiptsPageData = {
@@ -116,6 +123,7 @@ export type PortalReceiptsPageData = {
   from?: string;
   to?: string;
   summary: PortalReceiptsSummary;
+  posFinancial?: PortalPosFinancialSummary;
   receipts: PortalReceiptListItem[];
   pagination: {
     total: number;
@@ -139,6 +147,7 @@ export type PortalReceiptPrintStats = {
 export type PortalReceiptRefundSummary = {
   originalAmountCents: number;
   refundedAmountCents: number;
+  remainingAmountCents: number;
   refundableAmountCents: number;
   currency: string;
 };
@@ -193,6 +202,42 @@ export type FetchPortalReceiptsInput = {
   offset?: string | number;
   page?: string | number;
 };
+
+export function applyPosFinancialToReceiptsSummary(
+  summary: PortalReceiptsSummary,
+  posFinancial: PortalPosFinancialSummary | undefined,
+): PortalReceiptsSummary {
+  if (!posFinancial) {
+    return { ...summary, posFinancial: undefined };
+  }
+  const excludedTransactionCount =
+    posFinancial.exclusions.foreignCurrency +
+    posFinancial.exclusions.missingCurrency +
+    posFinancial.exclusions.unsupportedCurrency +
+    posFinancial.exclusions.inconsistentCurrency +
+    posFinancial.exclusions.invalidFinancial;
+  return {
+    ...summary,
+    mixedCurrency: Boolean(posFinancial.mixedCurrency),
+    financialCurrency: posFinancial.currency,
+    excludedTransactionCount,
+    excludedCurrencies:
+      posFinancial.exclusions.foreignCurrency > 0
+        ? summary.excludedCurrencies
+        : [],
+    hasCurrencyInconsistencies:
+      posFinancial.exclusions.inconsistentCurrency > 0 ||
+      posFinancial.exclusions.invalidFinancial > 0 ||
+      posFinancial.exclusions.missingCurrency > 0,
+    posFinancial,
+  };
+}
+
+function eventPayloadRecord(payload: unknown): Record<string, unknown> {
+  return payload && typeof payload === "object"
+    ? (payload as Record<string, unknown>)
+    : {};
+}
 
 export function resolveReceiptsReportWindow(
   input: Pick<FetchPortalReceiptsInput, "period" | "from" | "to">,
@@ -256,8 +301,13 @@ function receiptScope(
 async function loadReceiptEventStats(
   orgId: string,
   receiptIds: string[],
-): Promise<Map<string, ReceiptLifecycleDisplay>> {
-  const stats = new Map<string, ReceiptLifecycleDisplay>();
+): Promise<
+  Map<string, { lifecycle: ReceiptLifecycleDisplay; refundedAmountCents: number }>
+> {
+  const stats = new Map<
+    string,
+    { lifecycle: ReceiptLifecycleDisplay; refundedAmountCents: number }
+  >();
   if (receiptIds.length === 0) return stats;
 
   const rows = await db
@@ -267,6 +317,7 @@ async function loadReceiptEventStats(
       eventType: posReceiptEvents.eventType,
       occurredAt: posReceiptEvents.occurredAt,
       actor: posReceiptEvents.actor,
+      payload: posReceiptEvents.payload,
     })
     .from(posReceiptEvents)
     .where(
@@ -286,9 +337,8 @@ async function loadReceiptEventStats(
 
   for (const receiptId of receiptIds) {
     const events = byReceipt.get(receiptId) ?? [];
-    stats.set(
-      receiptId,
-      aggregateReceiptLifecycle(
+    stats.set(receiptId, {
+      lifecycle: aggregateReceiptLifecycle(
         events.map((event) => ({
           eventType: event.eventType,
           occurredAt: event.occurredAt,
@@ -296,7 +346,13 @@ async function loadReceiptEventStats(
           eventId: event.eventId,
         })),
       ),
-    );
+      refundedAmountCents: computeRefundedAmountCents(
+        events.map((event) => ({
+          eventType: event.eventType,
+          payload: eventPayloadRecord(event.payload),
+        })),
+      ),
+    });
   }
 
   return stats;
@@ -517,7 +573,8 @@ async function mapReceiptRowsToListItems(input: {
           ? paymentsByOrder.get(row.localOrderId) ?? []
           : []),
     );
-    const stats = eventStats.get(row.id) ?? emptyReceiptLifecycle();
+    const eventStatsForRow = eventStats.get(row.id);
+    const stats = eventStatsForRow?.lifecycle ?? emptyReceiptLifecycle();
     const mapped = mapPortalReceiptRecord({
       row,
       paymentMethod,
@@ -527,6 +584,7 @@ async function mapReceiptRowsToListItems(input: {
         row.localOrderId,
       ),
     });
+    const refundedAmountCents = eventStatsForRow?.refundedAmountCents ?? 0;
 
     return {
       ...mapped,
@@ -538,6 +596,8 @@ async function mapReceiptRowsToListItems(input: {
       lastEventType: stats.lastEventType,
       lastEventAt: stats.lastEventAt,
       cashier: stats.originalCashier,
+      refundedAmountCents,
+      remainingAmountCents: row.grossCents - refundedAmountCents,
     };
   });
 }
@@ -608,7 +668,7 @@ async function buildReceiptsSummary(input: {
       activeCount += 1;
     }
 
-    const stats = eventStats.get(row.id);
+    const stats = eventStats.get(row.id)?.lifecycle;
     if ((stats?.printRequestCount ?? 0) > 0) printedCount += 1;
     if ((stats?.reprintRequestCount ?? 0) > 0) reprintedCount += 1;
 
@@ -741,11 +801,19 @@ export async function fetchPortalReceiptsPage(
     paymentFilter,
   });
 
-  const [countRow] = await db
-    .select({ total: sql<number>`count(*)::int` })
-    .from(posReceipts)
-    .innerJoin(devices, eq(posReceipts.deviceId, devices.id))
-    .where(whereClause);
+  const [countRow, posFinancial] = await Promise.all([
+    db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(posReceipts)
+      .innerJoin(devices, eq(posReceipts.deviceId, devices.id))
+      .where(whereClause)
+      .then((rows) => rows[0]),
+    loadPosFinancialReportingForPeriod({
+      orgId: input.orgId,
+      customerId: input.customerId,
+      period,
+    }),
+  ]);
 
   const total = countRow?.total ?? 0;
   const totalPages = computeTotalPages(total, pagination.limit);
@@ -798,12 +866,17 @@ export async function fetchPortalReceiptsPage(
       rows: receiptRows,
     }),
   ]);
+  const financialSummary = applyPosFinancialToReceiptsSummary(
+    summary,
+    posFinancial,
+  );
 
   return {
     timezone: REPORTS_TIMEZONE,
     period: period.period,
     ...(period.kind === "custom" ? { from: period.from, to: period.to } : {}),
-    summary,
+    summary: financialSummary,
+    posFinancial,
     receipts,
     pagination: {
       total,
@@ -989,6 +1062,7 @@ export async function fetchPortalReceiptDetail(
     refundSummary: {
       originalAmountCents: row.grossCents,
       refundedAmountCents,
+      remainingAmountCents: row.grossCents - refundedAmountCents,
       refundableAmountCents: computeRefundableAmountCents(
         row.grossCents,
         refundedAmountCents,

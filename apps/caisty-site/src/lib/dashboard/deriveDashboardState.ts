@@ -12,9 +12,16 @@ import { formatPortalOrderStatus, formatPortalPaymentMethod } from "../portal/po
 import { formatMinorUnits } from "../money/formatMinorUnits";
 import { pickOperationalPaymentCurrency } from "@caisty/business-currency";
 import {
+  formatPortalDate,
+  formatPortalDateTime,
+  formatPortalTime,
+} from "../formatLatin";
+import {
   financialCurrencyScope,
   formatTemplate,
 } from "../portal/financialCurrencyScope";
+import { readPortalPosFinancial } from "../portal/posFinancial";
+import { derivePosPaymentBreakdown } from "../portal/derivePosPaymentBreakdown";
 import {
   deriveOnlinePaymentCards as buildOnlinePaymentCards,
   deriveOnlineRevenueHeader,
@@ -199,10 +206,10 @@ function deriveKpis(input: DeriveDashboardInput): DashboardKpi[] {
   let syncValue = dash;
   let syncStatus: DashboardKpi["status"] = "waiting_sync";
   if (lastSyncIso) {
-    syncValue = new Date(lastSyncIso).toLocaleString(input.locale);
+    syncValue = formatPortalDateTime(lastSyncIso, input.locale, dash);
     syncStatus = "value";
   } else if (data.lastSyncedAt) {
-    syncValue = data.lastSyncedAt.toLocaleString(input.locale);
+    syncValue = formatPortalDateTime(data.lastSyncedAt, input.locale, dash);
     syncStatus = "value";
   }
 
@@ -216,7 +223,6 @@ function deriveKpis(input: DeriveDashboardInput): DashboardKpi[] {
     ? formatTemplate(l.activeCurrencyAverageHint, { currency })
     : undefined;
 
-  const todayRevenueCents = asMinorOrCount(sales?.todayRevenueCents);
   const posRevenueCents = asMinorOrCount(sales?.posRevenueCents);
   const onlineRevenueCents = asMinorOrCount(sales?.onlineRevenueCents);
   const ordersToday = asMinorOrCount(sales?.ordersToday);
@@ -231,13 +237,45 @@ function deriveKpis(input: DeriveDashboardInput): DashboardKpi[] {
     ? formatMoney(onlineRevenueCents, currency, input.locale)
     : dash;
 
-  const revenueValue =
-    hasSales && scope.showMoney
-      ? formatMoney(todayRevenueCents, currency, input.locale)
-      : dash;
-  const revenueHint = !scope.showMoney && hasSales
+  const finance = readPortalPosFinancial(sales?.posFinancial);
+  const adjustedPosMinor = finance
+    ? asMinorOrCount(finance.adjusted.grossMinor)
+    : posRevenueCents;
+  const originalPosMinor = finance
+    ? asMinorOrCount(finance.original.grossMinor)
+    : posRevenueCents;
+  const refundedPosMinor = finance ? asMinorOrCount(finance.refunded.grossMinor) : 0;
+  const combinedAdjustedMinor = adjustedPosMinor + onlineRevenueCents;
+  const posAdjustedLabel = scope.showMoney
+    ? formatMoney(adjustedPosMinor, currency, input.locale)
+    : dash;
+  const posOriginalLabel = scope.showMoney
+    ? formatMoney(originalPosMinor, currency, input.locale)
+    : dash;
+  const posRefundedLabel = scope.showMoney
+    ? formatMoney(refundedPosMinor, currency, input.locale)
+    : dash;
+
+  const canShowLegacyMoney = hasSales && scope.showMoney && finance;
+  const revenueValue = canShowLegacyMoney
+    ? formatMoney(combinedAdjustedMinor, currency, input.locale)
+    : dash;
+  const revenueHint = hasSales && !finance
+    ? l.posFinancialUnavailable
+    : !scope.showMoney && hasSales
     ? l.financialTotalsUnavailable
-    : hasSales
+    : hasSales && finance
+      ? applyTemplate(
+          l.kpiRevenueHint,
+          {
+            original: posOriginalLabel,
+            refunds: posRefundedLabel,
+            adjusted: posAdjustedLabel,
+            online: onlineRevenueLabel,
+          },
+          `${posOriginalLabel} · ${posRefundedLabel} · ${posAdjustedLabel} · ${onlineRevenueLabel}`,
+        )
+      : hasSales
       ? applyTemplate(
           l.kpiRevenueSplitHint,
           { pos: posRevenueLabel, online: onlineRevenueLabel },
@@ -255,15 +293,18 @@ function deriveKpis(input: DeriveDashboardInput): DashboardKpi[] {
         `${liveOrdersCount} · ${onlineOrdersCount}`,
       )
     : syncHint;
+  const originalAverageMinor = finance
+    ? asMinorOrCount(finance.averageOriginalReceiptMinor)
+    : averageOrderMinor;
   const avgOrderValue =
-    hasSales && scope.showMoney
-      ? formatMoney(averageOrderMinor, currency, input.locale)
+    hasSales && scope.showMoney && finance
+      ? formatMoney(originalAverageMinor, currency, input.locale)
       : dash;
 
   return [
     {
       id: "revenue",
-      label: l.kpiRevenueToday,
+      label: finance ? l.kpiRevenueAdjusted : l.kpiRevenueToday,
       value: revenueValue,
       hint: hasSales ? revenueHint : syncHint,
       status: hasSales ? "value" : "waiting_sync",
@@ -277,12 +318,16 @@ function deriveKpis(input: DeriveDashboardInput): DashboardKpi[] {
     },
     {
       id: "avg_order",
-      label: l.kpiAvgOrder,
+      label: finance ? l.kpiAvgOriginalReceipt : l.kpiAvgOrder,
       value: avgOrderValue,
-      hint: !scope.showMoney && hasSales
+      hint: hasSales && !finance
+        ? l.posFinancialUnavailable
+        : !scope.showMoney && hasSales
         ? l.financialTotalsUnavailable
         : hasSales
-          ? averageHint
+          ? finance
+            ? l.kpiAvgOriginalHint
+            : averageHint
           : syncHint,
       status: hasSales ? "value" : "waiting_sync",
     },
@@ -593,7 +638,7 @@ function deriveLiveDevices(input: DeriveDashboardInput): LiveDeviceCard[] {
       platform: device.platform ?? input.t.pos.updatesPlatform,
       version: device.appVersion?.trim() || l.deviceVersionWaiting,
       lastHeartbeat: device.lastSeenAt
-        ? new Date(device.lastSeenAt).toLocaleString()
+        ? formatPortalDateTime(device.lastSeenAt, input.locale, dash)
         : dash,
       status: device.status ?? dash,
       license: device.licenseKey ?? l.noLicense,
@@ -611,7 +656,7 @@ function deriveReleaseCenter(
   const p = t.pos;
 
   const releaseDate = release.releaseDate
-    ? new Date(release.releaseDate).toLocaleDateString()
+    ? formatPortalDate(release.releaseDate, input.locale)
     : p.valueNotAvailable;
 
   return {
@@ -698,9 +743,9 @@ function deriveSystemHealth(
       id: "last_sync",
       label: l.systemLastSync,
       value: lastSyncIso
-        ? new Date(lastSyncIso).toLocaleString(input.locale)
+        ? formatPortalDateTime(lastSyncIso, input.locale, dash)
         : data.lastSyncedAt
-          ? data.lastSyncedAt.toLocaleString(input.locale)
+          ? formatPortalDateTime(data.lastSyncedAt, input.locale, dash)
           : dash,
       tone: lastSyncIso || data.lastSyncedAt ? "ok" : "unknown",
       healthy: Boolean(data.lastSyncedAt),
@@ -747,6 +792,7 @@ function deriveQuickActions(input: DeriveDashboardInput): DashboardQuickAction[]
 }
 
 function deriveRecentOrders(input: DeriveDashboardInput): PortalDashboardRecentOrder[] {
+  const l = input.t.dashboard.live;
   const sales = input.data.salesSummary;
   const recent = Array.isArray(sales?.recentOrders) ? sales.recentOrders : [];
   if (!recent.length) return [];
@@ -758,12 +804,33 @@ function deriveRecentOrders(input: DeriveDashboardInput): PortalDashboardRecentO
   return recent
     .filter((order): order is NonNullable<typeof order> => Boolean(order && typeof order === "object"))
     .map((order) => {
-      const statusRaw =
+      const receiptStatus =
+        typeof order.receiptStatus === "string"
+          ? order.receiptStatus.trim().toLowerCase()
+          : "";
+      const orderStatusRaw =
         typeof order.normalizedStatus === "string"
           ? order.normalizedStatus
           : typeof (order as unknown as { status?: unknown }).status === "string"
             ? String((order as unknown as { status: string }).status)
             : null;
+      let statusRaw = orderStatusRaw;
+      let statusLabel = formatPortalOrderStatus(statusRaw, input.t);
+      if (receiptStatus === "partial_refund") {
+        statusRaw = "partial_refund";
+        statusLabel = l.statusPartialRefund;
+      } else if (receiptStatus === "refunded") {
+        statusRaw = "refunded";
+        statusLabel = l.statusFullyRefunded;
+      } else if (
+        orderStatusRaw === "cancelled" ||
+        orderStatusRaw === "canceled"
+      ) {
+        statusRaw = "cancelled";
+        statusLabel = l.statusUnpaidCancellation;
+      } else if (statusRaw === "completed") {
+        statusLabel = l.statusCompletedSale;
+      }
       const amountCents =
         typeof order.amountCents === "number" && Number.isFinite(order.amountCents)
           ? order.amountCents
@@ -772,18 +839,12 @@ function deriveRecentOrders(input: DeriveDashboardInput): PortalDashboardRecentO
       return {
         id: typeof order.id === "string" && order.id ? order.id : `recent-${order.localOrderId || "unknown"}`,
         time: order.soldAt
-          ? new Date(order.soldAt).toLocaleTimeString(input.locale, {
-              hour: "2-digit",
-              minute: "2-digit",
-              timeZone: timezone,
-            })
+          ? formatPortalTime(order.soldAt, input.locale, timezone, dash)
           : dash,
         orderNumber: order.localOrderId || dash,
-        status: formatPortalOrderStatus(statusRaw, input.t),
+        status: statusLabel,
         statusKey: statusRaw || "unknown",
-        payment:
-          order.paymentDisplay ||
-          formatPortalPaymentMethod(order.paymentMethod, input.t),
+        payment: formatPortalPaymentMethod(order.paymentMethod, input.t),
         amount: formatMoney(
           amountCents,
           order.currency || currency,
@@ -901,11 +962,20 @@ export function deriveDashboardState(
     isStepLicensePlanDone(data.licenses, data.customer, data.invoices);
 
   const hasSalesData = Boolean(data.salesSummary?.hasSalesData);
+  const posFinancialAvailable = Boolean(
+    readPortalPosFinancial(data.salesSummary?.posFinancial),
+  );
+  const financialUnavailableNotice =
+    data.salesSummary && !data.salesSummaryError && !posFinancialAvailable
+      ? l.posFinancialUnavailable
+      : undefined;
 
   return {
     businessName,
     businessOnline,
     hasSalesData,
+    posFinancialAvailable,
+    financialUnavailableNotice,
     kpis: deriveKpis(input),
     health,
     activities: deriveActivities(input),
@@ -927,7 +997,168 @@ export function deriveDashboardState(
     onlinePaymentCards: deriveOnlinePaymentCards(input),
     onlineRevenueHeader: deriveOnlineRevenueHeaderState(input),
     taxes: deriveTaxes(input),
+    financeRevenue: deriveFinanceRevenue(input),
+    financeActivity: deriveFinanceActivity(input),
+    financeNotes: deriveFinanceNotes(input),
+    paymentBreakdown: derivePaymentBreakdown(input),
+    taxMatrix: deriveTaxMatrix(input),
+    taxIncomplete: deriveTaxIncomplete(input),
+    taxFiscalNote: readPortalPosFinancial(input.data.salesSummary?.posFinancial)
+      ? input.t.dashboard.live.taxFiscalNote
+      : undefined,
+    paymentFootnotes: derivePaymentFootnotes(input),
   };
+}
+
+function deriveFinanceRevenue(input: DeriveDashboardInput) {
+  const l = input.t.dashboard.live;
+  const dash = input.t.labels.dash;
+  const sales = input.data.salesSummary;
+  const finance = readPortalPosFinancial(sales?.posFinancial);
+  const scope = financialCurrencyScope(sales);
+  const currency = scope.financialCurrency || sales?.currency || "";
+  const hasSales = Boolean(sales?.hasSalesData);
+  if (!finance || !hasSales || !scope.showMoney) {
+    return [
+      { id: "original", label: l.financeOriginal, value: dash },
+      { id: "refunded", label: l.financeRefunded, value: dash },
+      { id: "adjusted", label: l.financeAdjusted, value: dash },
+    ];
+  }
+  return [
+    {
+      id: "original",
+      label: l.financeOriginal,
+      value: formatMoney(finance.original.grossMinor, currency, input.locale),
+    },
+    {
+      id: "refunded",
+      label: l.financeRefunded,
+      value: formatMoney(finance.refunded.grossMinor, currency, input.locale),
+    },
+    {
+      id: "adjusted",
+      label: l.financeAdjusted,
+      value: formatMoney(finance.adjusted.grossMinor, currency, input.locale),
+    },
+  ];
+}
+
+function deriveFinanceActivity(input: DeriveDashboardInput) {
+  const l = input.t.dashboard.live;
+  const dash = input.t.labels.dash;
+  const finance = readPortalPosFinancial(input.data.salesSummary?.posFinancial);
+  const hasSales = Boolean(input.data.salesSummary?.hasSalesData);
+  if (!finance || !hasSales) {
+    return [
+      { id: "sales", label: l.financeOriginalSales, value: dash },
+      { id: "full", label: l.financeFullRefunds, value: dash },
+      { id: "partial", label: l.financePartialRefunds, value: dash },
+      { id: "events", label: l.financeRefundEvents, value: dash },
+      { id: "cancel", label: l.financeCancellations, value: dash },
+    ];
+  }
+  const cancellations = finance.counts.unpaidCancellationAvailable
+    ? String(finance.counts.unpaidCancellationCount ?? 0)
+    : l.financeCancellationsUnavailable;
+  return [
+    { id: "sales", label: l.financeOriginalSales, value: String(finance.original.receiptCount) },
+    { id: "full", label: l.financeFullRefunds, value: String(finance.counts.fullyRefundedReceiptCount) },
+    { id: "partial", label: l.financePartialRefunds, value: String(finance.counts.partiallyRefundedReceiptCount) },
+    { id: "events", label: l.financeRefundEvents, value: String(finance.counts.confirmedRefundEventCount) },
+    { id: "affected", label: l.financeAffectedReceipts, value: String(finance.counts.distinctRefundedReceiptCount) },
+    { id: "cancel", label: l.financeCancellations, value: cancellations },
+  ];
+}
+
+function deriveFinanceNotes(input: DeriveDashboardInput): string[] {
+  const l = input.t.dashboard.live;
+  const finance = readPortalPosFinancial(input.data.salesSummary?.posFinancial);
+  if (!finance) return [];
+  const notes = [
+    l.financeSalePeriodNote,
+    l.financeEventPeriodNote,
+    applyTemplate(l.financeTimezoneNote, { timezone: finance.timezone }, finance.timezone),
+  ];
+  if (finance.counts.unpaidCancellationAvailable) {
+    notes.push(l.financeCancellationLimitation);
+  }
+  notes.push(
+    applyTemplate(
+      l.taxFiscalCount,
+      { count: String(finance.fiscalReceiptsCount) },
+      String(finance.fiscalReceiptsCount),
+    ),
+  );
+  return notes;
+}
+
+function moneyOrDash(
+  minor: number,
+  currency: string,
+  locale: string,
+  dash: string,
+  show: boolean,
+): string {
+  return show ? formatMoney(minor, currency, locale) : dash;
+}
+
+function derivePaymentBreakdown(input: DeriveDashboardInput) {
+  const l = input.t.dashboard.live;
+  const o = input.t.orders;
+  const dash = input.t.labels.dash;
+  const sales = input.data.salesSummary;
+  const finance = readPortalPosFinancial(sales?.posFinancial);
+  const scope = financialCurrencyScope(sales);
+  const show = Boolean(sales?.hasSalesData && scope.showMoney && finance);
+  return derivePosPaymentBreakdown({
+    posFinancial: sales?.posFinancial,
+    labels: {
+      cash: o.paymentCash,
+      card: o.paymentCard,
+      voucher: o.paymentVoucher,
+      other: o.paymentOther,
+      unallocated: l.financeUnallocated,
+      total: o.paymentTotal,
+    },
+    locale: input.locale,
+    dash,
+    show,
+  });
+}
+
+function derivePaymentFootnotes(input: DeriveDashboardInput): string[] {
+  const l = input.t.dashboard.live;
+  if (!readPortalPosFinancial(input.data.salesSummary?.posFinancial)) return [];
+  return [l.financeCashNotVerified, l.financePayoutNotVerified];
+}
+
+function deriveTaxMatrix(input: DeriveDashboardInput) {
+  const r = input.t.reports;
+  const dash = input.t.labels.dash;
+  const sales = input.data.salesSummary;
+  const finance = readPortalPosFinancial(sales?.posFinancial);
+  const scope = financialCurrencyScope(sales);
+  const currency = finance?.currency || scope.financialCurrency || sales?.currency || "";
+  const show = Boolean(sales?.hasSalesData && scope.showMoney && finance);
+  const rows = [
+    { id: "net", label: r.taxNetRevenue, original: finance?.original.netMinor ?? 0, refunded: finance?.refunded.netMinor ?? 0, adjusted: finance?.adjusted.netMinor ?? 0 },
+    { id: "vat", label: r.taxVat, original: finance?.original.vatMinor ?? 0, refunded: finance?.refunded.vatMinor ?? 0, adjusted: finance?.adjusted.vatMinor ?? 0 },
+    { id: "gross", label: r.taxGrossRevenue, original: finance?.original.grossMinor ?? 0, refunded: finance?.refunded.grossMinor ?? 0, adjusted: finance?.adjusted.grossMinor ?? 0 },
+  ];
+  return rows.map((row) => ({
+    id: row.id,
+    label: row.label,
+    original: moneyOrDash(row.original, currency, input.locale, dash, show),
+    refunded: moneyOrDash(row.refunded, currency, input.locale, dash, show),
+    adjusted: moneyOrDash(row.adjusted, currency, input.locale, dash, show),
+  }));
+}
+
+function deriveTaxIncomplete(input: DeriveDashboardInput): string | undefined {
+  const finance = readPortalPosFinancial(input.data.salesSummary?.posFinancial);
+  if (!finance?.incompleteNetVat) return undefined;
+  return input.t.dashboard.live.financeIncompleteVat;
 }
 
 function paymentTone(amountMinor: number): TaxCard["tone"] {
@@ -940,8 +1171,9 @@ function deriveTaxes(input: DeriveDashboardInput): TaxCard[] {
   const sales = input.data.salesSummary;
   const taxes = sales?.taxes;
   const hasSales = Boolean(sales?.hasSalesData);
+  const finance = readPortalPosFinancial(sales?.posFinancial);
 
-  if (!hasSales || !taxes) {
+  if (!hasSales || !taxes || !finance) {
     return [
       { id: "net", label: r.taxNetRevenue, value: waiting, tone: "unknown" },
       { id: "vat", label: r.taxVat, value: waiting, tone: "unknown" },

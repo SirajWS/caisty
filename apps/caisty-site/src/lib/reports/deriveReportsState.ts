@@ -4,6 +4,8 @@ import {
   financialCurrencyScope,
   formatTemplate,
 } from "../portal/financialCurrencyScope";
+import { readPortalPosFinancial } from "../portal/posFinancial";
+import { derivePosPaymentBreakdown } from "../portal/derivePosPaymentBreakdown";
 import {
   deriveOnlinePaymentCards,
   deriveOnlineRevenueHeader,
@@ -42,6 +44,7 @@ function reportsScope(summary: DeriveReportsInput["data"]["reportsSummary"]) {
     mixedCurrency: summary?.mixedCurrency,
     excludedTransactionCount: summary?.excludedTransactionCount,
     hasCurrencyInconsistencies: summary?.hasCurrencyInconsistencies,
+    posFinancial: summary?.posFinancial,
   });
 }
 
@@ -148,11 +151,15 @@ function deriveOverview(input: DeriveReportsInput): ReportsKpi[] {
   return [
     {
       id: "revenue",
-      label: r.kpiRevenue,
-      value: scope.showMoney
+      label: r.kpiCombinedRevenue,
+      value: scope.showMoney && readPortalPosFinancial(summary.posFinancial)
         ? formatMoney(overview.revenueMinor, currency, input.locale)
         : dash,
-      hint: unavailableHint,
+      hint:
+        unavailableHint ??
+        (!readPortalPosFinancial(summary.posFinancial)
+          ? input.t.dashboard.live.posFinancialUnavailable
+          : undefined),
     },
     {
       id: "orders",
@@ -172,18 +179,26 @@ function deriveOverview(input: DeriveReportsInput): ReportsKpi[] {
     {
       id: "avg_order",
       label: r.kpiAvgOrder,
-      value: scope.showMoney
+      value: scope.showMoney && readPortalPosFinancial(summary.posFinancial)
         ? formatMoney(overview.averageOrderMinor, currency, input.locale)
         : dash,
-      hint: unavailableHint ?? averageHint,
+      hint:
+        unavailableHint ??
+        (!readPortalPosFinancial(summary.posFinancial)
+          ? input.t.dashboard.live.posFinancialUnavailable
+          : averageHint),
     },
     {
       id: "vat",
       label: r.kpiVat,
-      value: scope.showMoney
+      value: scope.showMoney && readPortalPosFinancial(summary.posFinancial)
         ? formatMoney(overview.vatMinor, currency, input.locale)
         : dash,
-      hint: unavailableHint,
+      hint:
+        unavailableHint ??
+        (!readPortalPosFinancial(summary.posFinancial)
+          ? input.t.dashboard.live.posFinancialUnavailable
+          : undefined),
     },
   ];
 }
@@ -196,9 +211,11 @@ function deriveRevenueBreakdown(input: DeriveReportsInput): ReportsKpi[] {
 
   if (!summary?.hasSalesData) {
     return [
-      waitingKpi("pos_revenue", o.kpiPosRevenue, hint, dash),
+      waitingKpi("original_pos", o.kpiOriginalPosRevenue, hint, dash),
+      waitingKpi("pos_refunds", o.kpiConfirmedRefunds, hint, dash),
+      waitingKpi("adjusted_pos", o.kpiAdjustedPosRevenue, hint, dash),
       waitingKpi("online_revenue", o.kpiOnlineRevenue, hint, dash),
-      waitingKpi("total_revenue", o.kpiTotalRevenue, hint, dash),
+      waitingKpi("adjusted_combined", o.kpiAdjustedCombined, hint, dash),
     ];
   }
 
@@ -208,16 +225,37 @@ function deriveRevenueBreakdown(input: DeriveReportsInput): ReportsKpi[] {
     summary.paymentMethods.currency ||
     summary.overview.currency ||
     "";
+  const finance = readPortalPosFinancial(summary.posFinancial);
   const moneyHint = !scope.showMoney
     ? input.t.reports.financialTotalsUnavailable
-    : undefined;
+    : !finance
+      ? input.t.dashboard.live.posFinancialUnavailable
+      : undefined;
+  const onlineMinor = summary.onlineRevenueCents ?? 0;
+  const showPos = Boolean(scope.showMoney && finance);
 
   return [
     {
-      id: "pos_revenue",
-      label: o.kpiPosRevenue,
-      value: scope.showMoney
-        ? formatMoney(summary.posRevenueCents, currency, input.locale)
+      id: "original_pos",
+      label: o.kpiOriginalPosRevenue,
+      value: showPos && finance
+        ? formatMoney(finance.original.grossMinor, currency, input.locale)
+        : dash,
+      hint: moneyHint,
+    },
+    {
+      id: "pos_refunds",
+      label: o.kpiConfirmedRefunds,
+      value: showPos && finance
+        ? formatMoney(finance.refunded.grossMinor, currency, input.locale)
+        : dash,
+      hint: moneyHint,
+    },
+    {
+      id: "adjusted_pos",
+      label: o.kpiAdjustedPosRevenue,
+      value: showPos && finance
+        ? formatMoney(finance.adjusted.grossMinor, currency, input.locale)
         : dash,
       hint: moneyHint,
     },
@@ -225,15 +263,15 @@ function deriveRevenueBreakdown(input: DeriveReportsInput): ReportsKpi[] {
       id: "online_revenue",
       label: o.kpiOnlineRevenue,
       value: scope.showMoney
-        ? formatMoney(summary.onlineRevenueCents, currency, input.locale)
+        ? formatMoney(onlineMinor, currency, input.locale)
         : dash,
       hint: moneyHint,
     },
     {
-      id: "total_revenue",
-      label: o.kpiTotalRevenue,
-      value: scope.showMoney
-        ? formatMoney(summary.overview.revenueMinor, currency, input.locale)
+      id: "adjusted_combined",
+      label: o.kpiAdjustedCombined,
+      value: showPos && finance
+        ? formatMoney(finance.adjusted.grossMinor + onlineMinor, currency, input.locale)
         : dash,
       hint: moneyHint,
     },
@@ -361,48 +399,145 @@ function deriveHourlyBars(input: DeriveReportsInput): HourlyBar[] {
   const currency =
     reportsScope(summary).financialCurrency || summary.overview.currency || "";
 
+  const financeOk = Boolean(readPortalPosFinancial(summary.posFinancial));
   return normalizeSalesByHour(summary.salesByHour).map((point) => {
     const hour = String(point.hour).padStart(2, "0");
-    const revenue =
-      point.revenueMinor > 0
-        ? formatMoney(point.revenueMinor, currency, input.locale)
-        : null;
+    const adjusted = point.adjustedGrossMinor ?? point.revenueMinor;
+    const original = point.originalGrossMinor ?? 0;
+    const refunded = point.refundedGrossMinor ?? 0;
+    const active = original !== 0 || refunded !== 0 || adjusted !== 0;
+    if (!financeOk || !active) {
+      return { hour, value: null };
+    }
     return {
       hour,
-      value: point.revenueMinor > 0 ? point.revenueMinor : null,
-      tooltip: revenue
-        ? `${hour}:00 · ${revenue} · ${r.colOrders}: ${point.ordersCount}`
-        : undefined,
+      value: adjusted,
+      tooltip: `${hour}:00 · ${r.chartLegendOriginal} ${formatMoney(original, currency, input.locale)} · ${r.chartLegendRefunded} ${formatMoney(refunded, currency, input.locale)} · ${r.chartLegendAdjusted} ${formatMoney(adjusted, currency, input.locale)}`,
     };
   });
 }
 
-function deriveTopProducts(input: DeriveReportsInput): TopProductRow[] {
+function qtyOrDash(value: number | null | undefined, dash: string): string {
+  return value == null ? dash : String(value);
+}
+
+function productShare(amount: number, total: number, dash: string): string {
+  if (!(total > 0) || amount < 0) return dash;
+  return `${Math.round((amount / total) * 100)}%`;
+}
+
+function deriveTopProducts(input: DeriveReportsInput): {
+  groups: TopProductRow[];
+  skus: TopProductRow[];
+} {
   const summary = input.data.reportsSummary;
-  if (!summary?.hasSalesData) return [];
+  const dash = input.t.labels.dash;
+  if (!summary?.hasSalesData) return { groups: [], skus: [] };
 
   const scope = reportsScope(summary);
   const currency = scope.financialCurrency || summary.overview.currency || "";
+  const showMoney = scope.showMoney && Boolean(readPortalPosFinancial(summary.posFinancial));
+  const reporting = summary.productReporting;
+  const money = (minor: number) =>
+    showMoney ? formatMoney(minor, currency, input.locale) : dash;
+
+  if (reporting) {
+    const ranked = [...reporting.nameGroups].sort(
+      (a, b) =>
+        b.adjustedGrossMinor - a.adjustedGrossMinor ||
+        a.productName.localeCompare(b.productName),
+    );
+    const totalAdjusted =
+      ranked.reduce((sum, row) => sum + row.adjustedGrossMinor, 0) +
+      reporting.unattributedAdjustedGrossMinor;
+    const groups: TopProductRow[] = ranked.map((group, index) => ({
+      id: `group-${index}`,
+      rank: index + 1,
+      name: group.productName,
+      quantity: qtyOrDash(group.adjustedQuantity, dash),
+      revenue: money(group.adjustedGrossMinor),
+      share: productShare(group.adjustedGrossMinor, totalAdjusted, dash),
+      originalQuantity: qtyOrDash(group.originalQuantity, dash),
+      refundedQuantity: qtyOrDash(group.refundedQuantity, dash),
+      adjustedQuantity: qtyOrDash(group.adjustedQuantity, dash),
+      originalRevenue: money(group.originalGrossMinor),
+      refundedRevenue: money(group.refundedGrossMinor),
+      adjustedRevenue: money(group.adjustedGrossMinor),
+      skuCount: group.skuCount,
+      identityHint:
+        group.skuCount > 1 ? `${group.skuCount} SKUs` : undefined,
+    }));
+    if (
+      reporting.unattributedOriginalGrossMinor !== 0 ||
+      reporting.unattributedRefundedGrossMinor !== 0 ||
+      reporting.unattributedAdjustedGrossMinor !== 0
+    ) {
+      groups.push({
+        id: "unattributed",
+        rank: groups.length + 1,
+        name: input.t.reports.unattributedRefunds,
+        quantity: dash,
+        revenue: money(reporting.unattributedAdjustedGrossMinor),
+        share: productShare(
+          reporting.unattributedAdjustedGrossMinor,
+          totalAdjusted,
+          dash,
+        ),
+        originalQuantity: dash,
+        refundedQuantity: dash,
+        adjustedQuantity: dash,
+        originalRevenue: money(reporting.unattributedOriginalGrossMinor),
+        refundedRevenue: money(reporting.unattributedRefundedGrossMinor),
+        adjustedRevenue: money(reporting.unattributedAdjustedGrossMinor),
+      });
+    }
+    const skus: TopProductRow[] = [...reporting.products]
+      .sort(
+        (a, b) =>
+          b.adjustedGrossMinor - a.adjustedGrossMinor ||
+          a.productName.localeCompare(b.productName) ||
+          (a.sku ?? "").localeCompare(b.sku ?? ""),
+      )
+      .map((row, index) => ({
+        id: row.productKey || `sku-${index}`,
+        rank: index + 1,
+        name: row.productName,
+        quantity: qtyOrDash(row.adjustedQuantity, dash),
+        revenue: money(row.adjustedGrossMinor),
+        share: productShare(row.adjustedGrossMinor, totalAdjusted, dash),
+        originalQuantity: qtyOrDash(row.originalQuantity, dash),
+        refundedQuantity: qtyOrDash(row.refundedQuantity, dash),
+        adjustedQuantity: qtyOrDash(row.adjustedQuantity, dash),
+        originalRevenue: money(row.originalGrossMinor),
+        refundedRevenue: money(row.refundedGrossMinor),
+        adjustedRevenue: money(row.adjustedGrossMinor),
+        sku: row.sku ?? undefined,
+      }));
+    return { groups, skus };
+  }
+
   const totalRevenue = summary.topProducts.reduce(
     (sum, product) => sum + product.revenueMinor,
     0,
   );
-
-  return summary.topProducts.map((product, index) => {
-    const share =
-      totalRevenue > 0
-        ? `${Math.round((product.revenueMinor / totalRevenue) * 100)}%`
-        : input.t.labels.dash;
-
-    return {
+  return {
+    groups: summary.topProducts.map((product, index) => ({
       id: `product-${index}`,
       rank: index + 1,
       name: product.productName,
       quantity: String(product.quantity),
-      revenue: formatMoney(product.revenueMinor, currency, input.locale),
-      share,
-    };
-  });
+      revenue: money(product.revenueMinor),
+      share: productShare(product.revenueMinor, totalRevenue, dash),
+      originalQuantity: String(product.quantity),
+      refundedQuantity: dash,
+      adjustedQuantity: String(product.quantity),
+      originalRevenue: money(product.revenueMinor),
+      refundedRevenue: money(0),
+      adjustedRevenue: money(product.revenueMinor),
+      identityHint: product.category ?? undefined,
+    })),
+    skus: [],
+  };
 }
 
 function deriveTaxes(input: DeriveReportsInput): TaxCard[] {
@@ -426,15 +561,18 @@ function deriveTaxes(input: DeriveReportsInput): TaxCard[] {
 
   const { taxes } = summary;
   const scope = reportsScope(summary);
+  const finance = readPortalPosFinancial(summary.posFinancial);
   const currency =
     scope.financialCurrency || taxes.currency || summary.overview.currency || "";
-  const unavailable = r.financialTotalsUnavailable;
+  const unavailable = finance
+    ? r.financialTotalsUnavailable
+    : input.t.dashboard.live.posFinancialUnavailable;
 
   return [
     {
       id: "net",
       label: r.taxNetRevenue,
-      value: scope.showMoney
+      value: scope.showMoney && finance
         ? formatMoney(taxes.netRevenueMinor, currency, input.locale)
         : unavailable,
       tone: scope.showMoney ? paymentTone(taxes.netRevenueMinor) : "unknown",
@@ -442,7 +580,7 @@ function deriveTaxes(input: DeriveReportsInput): TaxCard[] {
     {
       id: "vat",
       label: r.taxVat,
-      value: scope.showMoney
+      value: scope.showMoney && finance
         ? formatMoney(taxes.vatMinor, currency, input.locale)
         : unavailable,
       tone: scope.showMoney ? paymentTone(taxes.vatMinor) : "unknown",
@@ -450,7 +588,7 @@ function deriveTaxes(input: DeriveReportsInput): TaxCard[] {
     {
       id: "gross",
       label: r.taxGrossRevenue,
-      value: scope.showMoney
+      value: scope.showMoney && finance
         ? formatMoney(taxes.grossRevenueMinor, currency, input.locale)
         : unavailable,
       tone: scope.showMoney ? paymentTone(taxes.grossRevenueMinor) : "unknown",
@@ -486,13 +624,13 @@ function deriveTrends(input: DeriveReportsInput): TrendCard[] {
   if (granularity === "day" && businessTrends.bestSalesDay?.trim()) {
     trends.push({
       id: "best_day",
-      label: r.trendBestDay,
+      label: r.trendBestDayAdjusted,
       value: businessTrends.bestSalesDay.trim(),
     });
   } else if (granularity === "month" && businessTrends.bestSalesDay?.trim()) {
     trends.push({
       id: "best_month",
-      label: r.trendBestMonth,
+      label: r.trendBestMonthAdjusted,
       value: businessTrends.bestSalesDay.trim(),
     });
   }
@@ -500,7 +638,7 @@ function deriveTrends(input: DeriveReportsInput): TrendCard[] {
   if (businessTrends.bestSalesHour?.trim()) {
     trends.push({
       id: "best_hour",
-      label: r.trendBestHour,
+      label: r.trendBestHourAdjusted,
       value: businessTrends.bestSalesHour.trim(),
     });
   }
@@ -508,7 +646,7 @@ function deriveTrends(input: DeriveReportsInput): TrendCard[] {
   if (businessTrends.largestReceiptMinor > 0) {
     trends.push({
       id: "largest_receipt",
-      label: r.trendLargestReceipt,
+      label: r.trendLargestReceiptOriginal,
       value: formatMoney(
         businessTrends.largestReceiptMinor,
         currency,
@@ -561,13 +699,136 @@ function granularityLabel(
   return r.revenueGranularityDaily;
 }
 
+function moneyOrDash(
+  minor: number,
+  currency: string,
+  locale: string,
+  dash: string,
+  show: boolean,
+): string {
+  return show ? formatMoney(minor, currency, locale) : dash;
+}
+
+function deriveFinanceRevenue(input: DeriveReportsInput) {
+  const l = input.t.dashboard.live;
+  const dash = input.t.labels.dash;
+  const summary = input.data.reportsSummary;
+  const finance = readPortalPosFinancial(summary?.posFinancial);
+  const scope = reportsScope(summary);
+  const currency = scope.financialCurrency || summary?.overview.currency || "";
+  const show = Boolean(summary?.hasSalesData && scope.showMoney && finance);
+  return [
+    { id: "original", label: l.financeOriginal, value: moneyOrDash(finance?.original.grossMinor ?? 0, currency, input.locale, dash, show) },
+    { id: "refunded", label: l.financeRefunded, value: moneyOrDash(finance?.refunded.grossMinor ?? 0, currency, input.locale, dash, show) },
+    { id: "adjusted", label: l.financeAdjusted, value: moneyOrDash(finance?.adjusted.grossMinor ?? 0, currency, input.locale, dash, show) },
+  ];
+}
+
+function deriveFinanceActivity(input: DeriveReportsInput) {
+  const l = input.t.dashboard.live;
+  const dash = input.t.labels.dash;
+  const finance = readPortalPosFinancial(input.data.reportsSummary?.posFinancial);
+  const hasSales = Boolean(input.data.reportsSummary?.hasSalesData);
+  if (!finance || !hasSales) {
+    return [
+      { id: "sales", label: l.financeOriginalSales, value: dash },
+      { id: "full", label: l.financeFullRefunds, value: dash },
+      { id: "partial", label: l.financePartialRefunds, value: dash },
+      { id: "events", label: l.financeRefundEvents, value: dash },
+      { id: "cancel", label: l.financeCancellations, value: dash },
+    ];
+  }
+  const cancellations = finance.counts.unpaidCancellationAvailable
+    ? String(finance.counts.unpaidCancellationCount ?? 0)
+    : l.financeCancellationsUnavailable;
+  return [
+    { id: "sales", label: l.financeOriginalSales, value: String(finance.original.receiptCount) },
+    { id: "full", label: l.financeFullRefunds, value: String(finance.counts.fullyRefundedReceiptCount) },
+    { id: "partial", label: l.financePartialRefunds, value: String(finance.counts.partiallyRefundedReceiptCount) },
+    { id: "events", label: l.financeRefundEvents, value: String(finance.counts.confirmedRefundEventCount) },
+    { id: "affected", label: l.financeAffectedReceipts, value: String(finance.counts.distinctRefundedReceiptCount) },
+    { id: "cancel", label: l.financeCancellations, value: cancellations },
+  ];
+}
+
+function deriveFinanceNotes(input: DeriveReportsInput): string[] {
+  const l = input.t.dashboard.live;
+  const finance = readPortalPosFinancial(input.data.reportsSummary?.posFinancial);
+  if (!finance) return [];
+  const notes = [
+    l.financeSalePeriodNote,
+    l.financeEventPeriodNote,
+    formatTemplate(l.financeTimezoneNote, { timezone: finance.timezone }),
+  ];
+  if (finance.counts.unpaidCancellationAvailable) {
+    notes.push(l.financeCancellationLimitation);
+  }
+  notes.push(
+    formatTemplate(l.taxFiscalCount, { count: String(finance.fiscalReceiptsCount) }),
+  );
+  return notes;
+}
+
+function derivePaymentBreakdown(input: DeriveReportsInput) {
+  const l = input.t.dashboard.live;
+  const o = input.t.orders;
+  const summary = input.data.reportsSummary;
+  const finance = readPortalPosFinancial(summary?.posFinancial);
+  const scope = reportsScope(summary);
+  const show = Boolean(summary?.hasSalesData && scope.showMoney && finance);
+  return derivePosPaymentBreakdown({
+    posFinancial: summary?.posFinancial,
+    labels: {
+      cash: o.paymentCash,
+      card: o.paymentCard,
+      voucher: o.paymentVoucher,
+      other: o.paymentOther,
+      unallocated: l.financeUnallocated,
+      total: o.paymentTotal,
+    },
+    locale: input.locale,
+    dash: input.t.labels.dash,
+    show,
+  });
+}
+
+function deriveTaxMatrix(input: DeriveReportsInput) {
+  const r = input.t.reports;
+  const dash = input.t.labels.dash;
+  const summary = input.data.reportsSummary;
+  const finance = readPortalPosFinancial(summary?.posFinancial);
+  const scope = reportsScope(summary);
+  const currency = finance?.currency || scope.financialCurrency || summary?.overview.currency || "";
+  const show = Boolean(summary?.hasSalesData && scope.showMoney && finance);
+  return [
+    { id: "net", label: r.taxNetRevenue, original: finance?.original.netMinor ?? 0, refunded: finance?.refunded.netMinor ?? 0, adjusted: finance?.adjusted.netMinor ?? 0 },
+    { id: "vat", label: r.taxVat, original: finance?.original.vatMinor ?? 0, refunded: finance?.refunded.vatMinor ?? 0, adjusted: finance?.adjusted.vatMinor ?? 0 },
+    { id: "gross", label: r.taxGrossRevenue, original: finance?.original.grossMinor ?? 0, refunded: finance?.refunded.grossMinor ?? 0, adjusted: finance?.adjusted.grossMinor ?? 0 },
+  ].map((row) => ({
+    id: row.id,
+    label: row.label,
+    original: moneyOrDash(row.original, currency, input.locale, dash, show),
+    refunded: moneyOrDash(row.refunded, currency, input.locale, dash, show),
+    adjusted: moneyOrDash(row.adjusted, currency, input.locale, dash, show),
+  }));
+}
+
 export function deriveReportsState(input: DeriveReportsInput): ReportsDerivedState {
   const r = input.t.reports;
+  const l = input.t.dashboard.live;
   const summary = input.data.reportsSummary;
   const hasSalesData = Boolean(summary?.hasSalesData);
   const scope = reportsScope(summary);
   const granularity = granularityFromData(input.data);
   const currency = scope.financialCurrency || summary?.overview.currency || "";
+  const finance = readPortalPosFinancial(summary?.posFinancial);
+  const products = deriveTopProducts(input);
+  const seriesHasMovement = (summary?.revenueSeries ?? []).some(
+    (point) =>
+      (point.originalGrossMinor ?? 0) !== 0 ||
+      (point.refundedGrossMinor ?? 0) !== 0 ||
+      (point.adjustedGrossMinor ?? point.revenueMinor) !== 0,
+  );
 
   return {
     overview: deriveOverview(input),
@@ -575,12 +836,12 @@ export function deriveReportsState(input: DeriveReportsInput): ReportsDerivedSta
     orderBreakdown: deriveOrderBreakdown(input),
     revenueChart: {
       range: mapPeriodToChartRange(input.data.period),
-      hasData: hasSalesData && (summary?.revenueSeries.length ?? 0) > 0,
-      placeholderMessage: r.chartPlaceholder,
-      series: summary?.revenueSeries ?? [],
+      hasData: Boolean(finance) && hasSalesData && seriesHasMovement,
+      placeholderMessage: finance ? r.chartPlaceholder : l.posFinancialUnavailable,
+      series: finance ? summary?.revenueSeries ?? [] : [],
       totalValue:
-        hasSalesData && scope.showMoney
-          ? formatMoney(summary!.overview.revenueMinor, currency, input.locale)
+        hasSalesData && scope.showMoney && finance
+          ? formatMoney(finance.adjusted.grossMinor, currency, input.locale)
           : input.t.labels.dash,
       currency,
       locale: input.locale,
@@ -588,17 +849,34 @@ export function deriveReportsState(input: DeriveReportsInput): ReportsDerivedSta
       granularityLabel: granularityLabel(granularity, r),
       ordersLabel: r.colOrders,
       ariaLabel: r.revenueChartTitle,
+      originalLabel: r.chartLegendOriginal,
+      refundedLabel: r.chartLegendRefunded,
+      adjustedLabel: r.chartLegendAdjusted,
     },
     hourlySales: {
       bars: deriveHourlyBars(input),
-      placeholderMessage: r.waitingPosSync,
+      placeholderMessage: finance ? r.waitingPosSync : l.posFinancialUnavailable,
     },
-    // Today/yesterday revenue series is already hourly — avoid duplicate chart.
     showHourlySales: granularity !== "hour",
     posPaymentCards: derivePosPayments(input),
     onlinePaymentCards: deriveOnlinePayments(input),
     onlineRevenueHeader: deriveOnlineRevenueHeaderState(input),
-    topProducts: deriveTopProducts(input),
+    posFinancialAvailable: Boolean(finance),
+    financeUnavailableHint: summary && !finance ? l.posFinancialUnavailable : undefined,
+    financeRevenue: deriveFinanceRevenue(input),
+    financeActivity: deriveFinanceActivity(input),
+    financeNotes: deriveFinanceNotes(input),
+    paymentBreakdown: derivePaymentBreakdown(input),
+    paymentFootnotes: finance
+      ? [l.financeCashNotVerified, l.financePayoutNotVerified]
+      : [],
+    taxMatrix: deriveTaxMatrix(input),
+    taxIncomplete: finance?.incompleteNetVat ? l.financeIncompleteVat : undefined,
+    taxFiscalNote: finance ? l.taxFiscalNote : undefined,
+    topProducts: products.groups,
+    skuProducts: products.skus,
+    rankingHint: r.rankingAdjustedGross,
+    unattributedHint: r.productInventoryNote,
     topEmployees: [],
     taxes: deriveTaxes(input),
     trends: deriveTrends(input),

@@ -17,6 +17,7 @@ import type {
   PosHubReadinessItem,
   PosHubTone,
 } from "../../lib/posHub/types";
+import { formatPortalDate, formatPortalDateTime } from "../../lib/formatLatin";
 import { formatInstallerBytes } from "../../lib/posHub/format";
 import { portalSectionLabel } from "../../lib/portalUi";
 import { useOpenDesktopPos } from "./useOpenDesktopPos";
@@ -410,7 +411,9 @@ export function PosHubDevices({
   function formatSeen(value: string | null | undefined): string {
     if (!value) return dash;
     const d = new Date(value);
-    return Number.isNaN(d.getTime()) ? value : d.toLocaleString(locale);
+    return Number.isNaN(d.getTime())
+      ? value
+      : formatPortalDateTime(d, locale, dash);
   }
 
   function versionLabel(device: PortalDevice): string {
@@ -489,7 +492,7 @@ export function PosHubReleaseCenter({
   locale: string;
 }) {
   const releaseDate = release.releaseDate
-    ? new Date(release.releaseDate).toLocaleDateString(locale)
+    ? formatPortalDate(release.releaseDate, locale)
     : p.valueNotAvailable;
   const notes =
     release.releaseNotesSummary ||

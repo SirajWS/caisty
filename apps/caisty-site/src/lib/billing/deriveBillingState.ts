@@ -1,4 +1,5 @@
 import { getActivePaidPlanTier, pickPrimaryPortalLicense } from "../portalLicensePick";
+import { formatPortalDateTime } from "../formatLatin";
 import type { BillingDerivedState, DeriveBillingInput, SubscriptionSummaryView } from "./types";
 
 function notConfigured(t: DeriveBillingInput["t"]): string {
@@ -48,7 +49,7 @@ function formatDate(
   if (!value) return dash;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return dash;
-  return d.toLocaleString(locale);
+  return formatPortalDateTime(d, locale, dash);
 }
 
 function deriveOverview(input: DeriveBillingInput): BillingDerivedState["overview"] {

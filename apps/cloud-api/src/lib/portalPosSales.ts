@@ -5,12 +5,21 @@ import { devices } from "../db/schema/devices.js";
 import {
   attachOperationalOnlineCurrency,
   averageOrderMinor,
+  fetchPortalSalesPeriodStats,
   fetchPortalTodaySalesStats,
   fetchPosTaxStatsForPeriod,
   PORTAL_ORDERS_TIMEZONE,
   type PortalPosTaxes,
 } from "./portalSalesSummary.js";
 import { fetchPortalOrdersPage } from "./portalOrdersPage.js";
+import {
+  loadPosFinancialReportingForPeriod,
+  type PortalPosFinancialSummary,
+} from "./portalFinancialReportingLoad.js";
+import {
+  asReportWindow,
+  type SalesPeriodInput,
+} from "./portalReportsPeriod.js";
 
 export type PortalTodaySalesSummary = {
   todayRevenueCents: number;
@@ -31,6 +40,7 @@ export type PortalTodaySalesSummary = {
   hasCurrencyInconsistencies: boolean;
   lastSynchronizationAt: string | null;
   taxes: PortalPosTaxes;
+  posFinancial?: PortalPosFinancialSummary;
 };
 
 function toIso(value: Date | null | undefined): string | null {
@@ -135,7 +145,11 @@ export function buildPortalDashboardSummaryResponse(
     ReturnType<typeof fetchPortalTodaySalesStats>
   >["onlinePaymentSummary"],
 ) {
-  const hasSalesData = summary.ordersToday > 0 || summary.receiptsToday > 0;
+  const hasSalesData =
+    summary.ordersToday > 0 ||
+    summary.receiptsToday > 0 ||
+    (summary.posFinancial?.original.receiptCount ?? 0) > 0 ||
+    (summary.posFinancial?.refunded.confirmedEventCount ?? 0) > 0;
   return {
     timezone: PORTAL_ORDERS_TIMEZONE,
     period: "today" as const,
@@ -166,6 +180,7 @@ export function buildPortalDashboardSummaryResponse(
       summary.currency,
     ),
     taxes: summary.taxes ?? emptyTaxes(summary.financialCurrency || summary.currency),
+    posFinancial: summary.posFinancial,
     recentOrders: recentOrders.map((order) => ({
       id: order.id,
       localOrderId: order.localOrderId,
@@ -188,17 +203,33 @@ export function buildPortalDashboardSummaryResponse(
 export async function fetchPortalDashboardBundle(input: {
   orgId: string;
   customerId: string;
+  period?: SalesPeriodInput;
+  now?: Date;
 }) {
-  const [stats, lastSynchronizationAt] = await Promise.all([
-    fetchPortalTodaySalesStats(input),
+  const period = input.period ?? "today";
+  const window = asReportWindow(period);
+  const [stats, lastSynchronizationAt, posFinancial] = await Promise.all([
+    fetchPortalSalesPeriodStats({
+      orgId: input.orgId,
+      customerId: input.customerId,
+      period: window,
+    }),
     fetchLastSynchronizationAt(input),
+    loadPosFinancialReportingForPeriod({
+      orgId: input.orgId,
+      customerId: input.customerId,
+      period: window,
+      now: input.now,
+    }),
   ]);
 
-  const taxes = await fetchPosTaxStatsForPeriod({
-    ...input,
-    period: "today",
-    financialCurrency: stats.financialCurrency,
-  });
+  const taxes: PortalPosTaxes = {
+    netRevenueMinor: posFinancial.adjusted.netMinor,
+    vatMinor: posFinancial.adjusted.vatMinor,
+    grossRevenueMinor: posFinancial.adjusted.grossMinor,
+    fiscalReceiptsCount: posFinancial.fiscalReceiptsCount,
+    currency: posFinancial.currency || stats.financialCurrency,
+  };
 
   const summary: PortalTodaySalesSummary = {
     todayRevenueCents: stats.revenueCents,
@@ -213,20 +244,31 @@ export async function fetchPortalDashboardBundle(input: {
       stats.revenueCents,
       stats.includedTransactionCount,
     ),
-    currency: stats.financialCurrency || stats.currency,
-    mixedCurrency: stats.mixedCurrency,
-    financialCurrency: stats.financialCurrency,
+    currency: posFinancial.currency || stats.financialCurrency || stats.currency,
+    mixedCurrency: stats.mixedCurrency || posFinancial.mixedCurrency,
+    financialCurrency: posFinancial.currency || stats.financialCurrency,
     includedTransactionCount: stats.includedTransactionCount,
-    excludedTransactionCount: stats.excludedTransactionCount,
+    excludedTransactionCount:
+      posFinancial.exclusions.foreignCurrency +
+      posFinancial.exclusions.missingCurrency +
+      posFinancial.exclusions.unsupportedCurrency +
+      posFinancial.exclusions.inconsistentCurrency +
+      posFinancial.exclusions.invalidFinancial,
     excludedCurrencies: stats.excludedCurrencies,
-    hasCurrencyInconsistencies: stats.hasCurrencyInconsistencies,
+    hasCurrencyInconsistencies:
+      stats.hasCurrencyInconsistencies ||
+      posFinancial.exclusions.inconsistentCurrency > 0 ||
+      posFinancial.exclusions.invalidFinancial > 0 ||
+      posFinancial.exclusions.missingCurrency > 0,
     lastSynchronizationAt,
     taxes,
+    posFinancial,
   };
 
   const ordersPage = await fetchPortalOrdersPage({
     ...input,
     periodStats: stats,
+    loadPosFinancial: false,
   });
 
   return buildPortalDashboardSummaryResponse(

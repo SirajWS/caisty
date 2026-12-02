@@ -11,6 +11,7 @@ import { Button } from "../components/ui/Button";
 import { useTheme } from "../lib/theme";
 import { useLanguage } from "../lib/LanguageContext";
 import { getPortalTranslations } from "../lib/translations";
+import { formatPortalDateTime } from "../lib/formatLatin";
 import { portalLocaleTag } from "../lib/portalLocale";
 import { pickPrimaryPortalLicense } from "../lib/portalLicensePick";
 import { portalCardShell, portalLicenseStatusBadge, portalPageShell, portalPageSubtitle, portalPageTitle, portalPrimaryCta } from "../lib/portalUi";
@@ -38,7 +39,7 @@ const PortalInstallPage: React.FC = () => {
     if (!value) return t.labels.dash;
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return value;
-    return d.toLocaleString(locale);
+    return formatPortalDateTime(d, locale, t.labels.dash);
   }
 
   React.useEffect(() => {

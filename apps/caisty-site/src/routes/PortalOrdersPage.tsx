@@ -15,6 +15,10 @@ import {
 } from "../lib/orders/ordersPagination";
 import { OrdersSummary } from "../components/orders/OrdersSummary";
 import { PaymentSummaryPair } from "../components/orders/PaymentSummaryPair";
+import { PaymentOverview } from "../components/orders/PaymentOverview";
+import { DashboardFinanceOverview } from "../components/dashboard/DashboardFinanceOverview";
+import { PosPaymentOverview } from "../components/dashboard/PosPaymentOverview";
+import { readPortalPosFinancial } from "../lib/portal/posFinancial";
 import { OrdersTable } from "../components/orders/OrdersTable";
 import { OnlineOrdersTable } from "../components/orders/OnlineOrdersTable";
 import { OrdersEmptyState } from "../components/orders/OrdersEmptyState";
@@ -71,11 +75,22 @@ const PortalOrdersPage: React.FC = () => {
     () => sliceOrdersPage(orders.providerOrders, onlinePagination),
     [orders.providerOrders, onlinePagination],
   );
-  const currencyBanner = formatCurrencyExclusionBanner({
-    summary: data.sales?.summary,
-    warning: o.mixedCurrencyWarning,
-    inconsistencyWarning: o.currencyInconsistencyWarning,
-  });
+  const currencyBanner = readPortalPosFinancial(
+    data.sales?.summary.posFinancial ?? data.sales?.posFinancial,
+  )
+    ? formatCurrencyExclusionBanner({
+        summary: data.sales?.summary,
+        warning: o.mixedCurrencyWarning,
+        inconsistencyWarning: o.currencyInconsistencyWarning,
+        detailed: {
+          foreign: t.dashboard.live.currencyForeign,
+          missing: t.dashboard.live.currencyMissing,
+          unsupported: t.dashboard.live.currencyUnsupported,
+          invalid: t.dashboard.live.currencyInvalid,
+          inconsistent: t.dashboard.live.currencyInconsistent,
+        },
+      })
+    : null;
 
   React.useEffect(() => {
     const nextPage = clampOrdersPage(
@@ -147,18 +162,30 @@ const PortalOrdersPage: React.FC = () => {
     try {
       const identity = await resolveDocumentIdentity(customer);
       const { exportOrdersPdf } = await import("../lib/documents/ordersDocument");
-      exportOrdersPdf({
-        meta: buildDocumentMeta({
-          identity,
-          period: { label: periodLabel },
-          generatedAt: new Date(),
-          timezone: sales.timezone,
-          currency: sales.summary.paymentSummary.currency,
-          locale,
-        }),
-        labels: buildOrdersDocumentLabels(t),
-        sales,
-      });
+      {
+        const labels = buildOrdersDocumentLabels(t);
+        const periodFrom = sales.posFinancial?.period?.fromInclusive || "";
+        const periodTo =
+          sales.posFinancial?.period?.toInclusive || periodFrom || "";
+        exportOrdersPdf({
+          meta: {
+            ...buildDocumentMeta({
+              identity,
+              period: { label: periodLabel },
+              generatedAt: new Date(),
+              timezone: sales.timezone,
+              currency: sales.summary.paymentSummary.currency,
+              locale,
+            }),
+            periodFrom: periodFrom || undefined,
+            periodTo: periodTo || undefined,
+            reportingSource: labels.brandCloud,
+            reportingScope: t.pdfDocuments.scopeOrganization,
+          },
+          labels,
+          sales,
+        });
+      }
     } finally {
       setExportingPdf(false);
     }
@@ -303,6 +330,12 @@ const PortalOrdersPage: React.FC = () => {
         </p>
       ) : null}
 
+      {orders.financialUnavailableNotice ? (
+        <p className="dashboard-text-muted" role="status">
+          {orders.financialUnavailableNotice}
+        </p>
+      ) : null}
+
       <OrdersSummary
         orderKpis={orders.orderKpis}
         revenueKpis={orders.revenueKpis}
@@ -310,7 +343,37 @@ const PortalOrdersPage: React.FC = () => {
         isLight={isLight}
       />
 
-      {!showErrorHero ? (
+      <DashboardFinanceOverview
+        revenueTitle={t.dashboard.live.financeRevenueTitle}
+        activityTitle={t.dashboard.live.financeActivityTitle}
+        revenue={orders.financeRevenue}
+        activity={orders.financeActivity}
+        notes={orders.financeNotes}
+      />
+
+      {!showErrorHero && orders.posFinancialAvailable && orders.paymentBreakdown.length > 0 ? (
+        <div className="orders-payment-summary-row">
+          <PosPaymentOverview
+            title={o.paymentSummaryTitle}
+            columns={{
+              original: t.dashboard.live.posPaymentOriginal,
+              refunded: t.dashboard.live.posPaymentRefunded,
+              adjusted: t.dashboard.live.posPaymentAdjusted,
+            }}
+            rows={orders.paymentBreakdown}
+            hint={orders.hasSalesData ? undefined : o.paymentEmptyHint}
+            footnotes={orders.paymentFootnotes}
+          />
+          <PaymentOverview
+            payments={orders.onlinePaymentCards}
+            title={o.onlinePaymentSummaryTitle}
+            hint={orders.hasSalesData ? undefined : o.paymentEmptyHint}
+            infoHint={orders.hasSalesData ? o.onlinePaymentSummaryInfo : undefined}
+            revenueHeader={orders.onlineRevenueHeader}
+            compact
+          />
+        </div>
+      ) : !showErrorHero && orders.posFinancialAvailable ? (
         <PaymentSummaryPair
           pos={{
             payments: orders.posPaymentCards,
@@ -324,6 +387,15 @@ const PortalOrdersPage: React.FC = () => {
             infoHint: orders.hasSalesData ? o.onlinePaymentSummaryInfo : undefined,
             revenueHeader: orders.onlineRevenueHeader,
           }}
+        />
+      ) : !showErrorHero ? (
+        <PaymentOverview
+          payments={orders.onlinePaymentCards}
+          title={o.onlinePaymentSummaryTitle}
+          hint={orders.hasSalesData ? undefined : o.paymentEmptyHint}
+          infoHint={orders.hasSalesData ? o.onlinePaymentSummaryInfo : undefined}
+          revenueHeader={orders.onlineRevenueHeader}
+          compact
         />
       ) : null}
 
@@ -369,6 +441,8 @@ const PortalOrdersPage: React.FC = () => {
           payment: o.colPayment,
           receipt: o.colReceiptLink,
           amount: o.colAmount,
+          refunded: o.colRefunded,
+          remaining: o.colRemaining,
           cashier: o.colCashier,
           device: o.colDevice,
           actions: o.colActions,
@@ -433,6 +507,7 @@ const PortalOrdersPage: React.FC = () => {
           sectionTotals: o.sectionTotals,
           sectionActivity: o.sectionActivity,
           refundedAmount: o.refundedAmountLabel,
+          remainingAmount: o.remainingAmountLabel,
           paymentChanged: o.paymentChangedLabel,
           close: o.orderDetailClose,
           dash: t.labels.dash,

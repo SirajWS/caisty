@@ -59,6 +59,10 @@ import { computeRefundedAmountCents } from "./receiptEventPayload.js";
 import { mapPortalReceiptEventRecord } from "./portalReceiptEvents.js";
 import { normalizeReceiptStatus } from "./receiptStatus.js";
 import { shiftService } from "./shiftService.js";
+import {
+  loadPosFinancialReportingForPeriod,
+  type PortalPosFinancialSummary,
+} from "./portalFinancialReportingLoad.js";
 
 export type PortalOrderPaymentRecord = {
   method: string;
@@ -87,6 +91,7 @@ export type PortalOrderRecord = {
   receiptNumber: string | null;
   receiptStatus: string | null;
   refundedAmountCents: number;
+  remainingAmountCents: number;
   hasPaymentChange: boolean;
   lines: PortalReceiptLineItem[];
   timeline: PortalOrderTimelineEntry[];
@@ -140,7 +145,9 @@ export type PortalOrdersPageData = {
       pendingCents: number;
       currency: string;
     };
+    posFinancial?: PortalPosFinancialSummary;
   };
+  posFinancial?: PortalPosFinancialSummary;
   orders: PortalOrderRecord[];
   providerOrders: PortalOrderRecord[];
   receipts: PortalReceiptRecord[];
@@ -248,6 +255,8 @@ export async function fetchPortalOrdersPage(input: {
   orgId: string;
   customerId: string;
   periodStats?: Awaited<ReturnType<typeof fetchPortalTodaySalesStats>>;
+  posFinancial?: PortalPosFinancialSummary;
+  loadPosFinancial?: boolean;
 }): Promise<PortalOrdersPageData> {
   const { orgId, customerId } = input;
   const scope = and(
@@ -256,11 +265,21 @@ export async function fetchPortalOrdersPage(input: {
     sqlIsTodayBerlin(posOrders.soldAt),
   );
 
-  const [periodStats, openShift] = await Promise.all([
+  const [periodStats, openShift, loadedPosFinancial] = await Promise.all([
     input.periodStats ??
       fetchPortalTodaySalesStats({ orgId, customerId }),
     shiftService.getOpenShiftForCustomer(orgId, customerId),
+    input.posFinancial
+      ? Promise.resolve(input.posFinancial)
+      : input.loadPosFinancial === false
+        ? Promise.resolve(undefined)
+        : loadPosFinancialReportingForPeriod({
+            orgId,
+            customerId,
+            period: "today",
+          }),
   ]);
+  const posFinancial = input.posFinancial ?? loadedPosFinancial;
 
   const orderRows = await db
     .select({
@@ -429,6 +448,9 @@ export async function fetchPortalOrdersPage(input: {
     const cashier = resolveCashier({ openShiftCashier, receiptEvents });
     const provider = isProviderOrder(row.platform);
     const paymentMethod = pickPrimaryPaymentMethod(paymentMethods);
+    const refundedAmountCents = computeRefundedAmountCents(receiptEvents ?? []);
+    const originalGrossCents = receipt?.grossCents ?? row.totalCents;
+    const remainingAmountCents = Math.max(0, originalGrossCents - refundedAmountCents);
     const resolvedPayment = resolvePortalOrderPayment({
       normalizedOrderStatus: normalizedStatus,
       paymentStatus: row.paymentStatus,
@@ -457,7 +479,8 @@ export async function fetchPortalOrdersPage(input: {
       receiptId: receipt?.id ?? null,
       receiptNumber: receipt?.receiptNumber ?? null,
       receiptStatus: receipt ? normalizeReceiptStatus(receipt.status) : null,
-      refundedAmountCents: computeRefundedAmountCents(receiptEvents ?? []),
+      refundedAmountCents,
+      remainingAmountCents,
       hasPaymentChange: hasPaymentChangeEvent(receiptEvents),
       lines,
       timeline: buildPortalOrderTimeline({
@@ -524,16 +547,29 @@ export async function fetchPortalOrdersPage(input: {
         periodStats.revenueCents,
         periodStats.includedTransactionCount,
       ),
-      mixedCurrency: periodStats.mixedCurrency,
-      financialCurrency: periodStats.financialCurrency,
+      mixedCurrency: periodStats.mixedCurrency || Boolean(posFinancial?.mixedCurrency),
+      financialCurrency: posFinancial?.currency || periodStats.financialCurrency,
       includedTransactionCount: periodStats.includedTransactionCount,
-      excludedTransactionCount: periodStats.excludedTransactionCount,
+      excludedTransactionCount: posFinancial
+        ? posFinancial.exclusions.foreignCurrency +
+          posFinancial.exclusions.missingCurrency +
+          posFinancial.exclusions.unsupportedCurrency +
+          posFinancial.exclusions.inconsistentCurrency +
+          posFinancial.exclusions.invalidFinancial
+        : periodStats.excludedTransactionCount,
       excludedCurrencies: periodStats.excludedCurrencies,
-      hasCurrencyInconsistencies: periodStats.hasCurrencyInconsistencies,
+      hasCurrencyInconsistencies:
+        periodStats.hasCurrencyInconsistencies ||
+        (posFinancial != null &&
+          (posFinancial.exclusions.inconsistentCurrency > 0 ||
+            posFinancial.exclusions.invalidFinancial > 0 ||
+            posFinancial.exclusions.missingCurrency > 0)),
       openShift,
       paymentSummary: periodStats.paymentSummary,
       onlinePaymentSummary: periodStats.onlinePaymentSummary,
+      posFinancial,
     },
+    posFinancial,
     orders: liveOrders,
     providerOrders,
     receipts,

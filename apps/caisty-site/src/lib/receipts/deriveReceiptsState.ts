@@ -1,6 +1,9 @@
 import { formatMinorUnits } from "../money/formatMinorUnits";
 import { pickOperationalPaymentCurrency } from "@caisty/business-currency";
+import { formatPortalDate, formatPortalTime } from "../formatLatin";
 import { financialCurrencyScope } from "../portal/financialCurrencyScope";
+import { derivePosPaymentBreakdown } from "../portal/derivePosPaymentBreakdown";
+import { readPortalPosFinancial } from "../portal/posFinancial";
 import { getReceiptsCountKpiLabel, mapReceiptsPeriodToApi } from "./receiptsPeriod";
 import type {
   DeriveReceiptsInput,
@@ -16,26 +19,11 @@ function formatMoney(minor: number, currency: string, locale: string): string {
 }
 
 function formatDate(iso: string | null, locale: string, timezone: string): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString(locale, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    timeZone: timezone,
-  });
+  return formatPortalDate(iso, locale, timezone);
 }
 
 function formatTime(iso: string | null, locale: string, timezone: string): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleTimeString(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: timezone,
-  });
+  return formatPortalTime(iso, locale, timezone);
 }
 
 function formatPaymentLabel(
@@ -146,38 +134,23 @@ function deriveSummary(input: DeriveReceiptsInput): ReceiptsKpi[] {
   const page = input.data.page;
   const countLabel = receiptsCountLabel(input);
 
-  if (!page || page.summary.receiptsCount === 0) {
+  if (!page) {
     const hint = r.waitingPosSyncShort;
     return [
-      waitingKpi("pos_revenue", r.kpiPosRevenue, hint, dash),
       waitingKpi("receipts_today", countLabel, hint, dash),
       waitingKpi("active", r.kpiActiveReceipts, hint, dash),
       waitingKpi("printed", r.kpiPrinted, hint, dash),
       waitingKpi("reprinted", r.kpiReprinted, hint, dash),
-      waitingKpi("refunds", r.kpiRefunds, hint, dash),
     ];
   }
 
   const { summary } = page;
-  const scope = financialCurrencyScope(summary);
-  const currency = pickOperationalPaymentCurrency({
-    recordedCurrency: summary.paymentSummary.currency || scope.financialCurrency,
-    fallbackCurrency: page.receipts[0]?.currency,
-    hasRecordedAmounts: summary.posRevenueCents > 0,
-  });
   return [
-    {
-      id: "pos_revenue",
-      label: r.kpiPosRevenue,
-      value: scope.showMoney
-        ? formatMoney(summary.posRevenueCents, currency, input.locale)
-        : dash,
-      hint: !scope.showMoney ? r.financialTotalsUnavailable : undefined,
-    },
     {
       id: "receipts_today",
       label: countLabel,
-      value: String(summary.receiptsCount),
+      value: String(page.pagination.total),
+      hint: r.kpiMatchedReceiptsHint,
     },
     {
       id: "active",
@@ -193,11 +166,6 @@ function deriveSummary(input: DeriveReceiptsInput): ReceiptsKpi[] {
       id: "reprinted",
       label: r.kpiReprinted,
       value: String(summary.reprintedCount),
-    },
-    {
-      id: "refunds",
-      label: r.kpiRefunds,
-      value: String(summary.refundsCount),
     },
   ];
 }
@@ -276,6 +244,23 @@ function mapReceiptRow(
     cashier: receipt.cashier?.trim() || input.t.receipts.cashierNotRecorded,
     payment: formatPaymentLabel(receipt.paymentMethod, input.t),
     amount: formatMoney(receipt.amountCents, receipt.currency, input.locale),
+    refundedAmount: formatMoney(
+      receipt.refundedAmountCents ?? 0,
+      receipt.currency,
+      input.locale,
+    ),
+    remainingAmount: formatMoney(
+      typeof receipt.remainingAmountCents === "number"
+        ? receipt.remainingAmountCents
+        : receipt.amountCents - (receipt.refundedAmountCents ?? 0),
+      receipt.currency,
+      input.locale,
+    ),
+    refundedAmountCents: receipt.refundedAmountCents ?? 0,
+    remainingAmountCents:
+      typeof receipt.remainingAmountCents === "number"
+        ? receipt.remainingAmountCents
+        : receipt.amountCents - (receipt.refundedAmountCents ?? 0),
     status: formatStatusLabel(receipt.status, input.t),
     statusRaw: receipt.status,
     fiscal: formatFiscalStatus(receipt.fiscalStatus, dash),
@@ -381,19 +366,135 @@ function derivePrintStats(input: DeriveReceiptsInput) {
 }
 
 export function deriveReceiptsState(input: DeriveReceiptsInput): ReceiptsDerivedState {
+  const page = input.data.page;
   const receipts =
-    input.data.page?.receipts.map((receipt) => mapReceiptRow(receipt, input)) ??
-    [];
+    page?.receipts.map((receipt) => mapReceiptRow(receipt, input)) ?? [];
+  const finance = readPortalPosFinancial(
+    page?.summary.posFinancial ?? page?.posFinancial,
+  );
+  const l = input.t.dashboard.live;
+  const r = input.t.receipts;
+  const o = input.t.orders;
+  const dash = input.t.labels.dash;
+  const scope = financialCurrencyScope(page?.summary);
+  const posFinancialAvailable = Boolean(finance);
+  const financialUnavailableNotice =
+    page && !posFinancialAvailable ? l.posFinancialUnavailable : undefined;
+  const showMoney = Boolean(finance && scope.showMoney);
+
+  const financeRevenue =
+    !finance || !showMoney
+      ? [
+          { id: "original", label: l.financeOriginal, value: dash },
+          { id: "refunded", label: l.financeRefunded, value: dash },
+          { id: "adjusted", label: l.financeAdjusted, value: dash },
+        ]
+      : [
+          {
+            id: "original",
+            label: l.financeOriginal,
+            value: formatMoney(
+              finance.original.grossMinor,
+              finance.currency,
+              input.locale,
+            ),
+          },
+          {
+            id: "refunded",
+            label: l.financeRefunded,
+            value: formatMoney(
+              finance.refunded.grossMinor,
+              finance.currency,
+              input.locale,
+            ),
+          },
+          {
+            id: "adjusted",
+            label: l.financeAdjusted,
+            value: formatMoney(
+              finance.adjusted.grossMinor,
+              finance.currency,
+              input.locale,
+            ),
+          },
+        ];
+
+  const financeActivity = !finance
+    ? [
+        { id: "sales", label: l.financeOriginalSales, value: dash },
+        { id: "full", label: l.financeFullRefunds, value: dash },
+        { id: "partial", label: l.financePartialRefunds, value: dash },
+        { id: "events", label: l.financeRefundEvents, value: dash },
+        { id: "affected", label: l.financeAffectedReceipts, value: dash },
+      ]
+    : [
+        {
+          id: "sales",
+          label: l.financeOriginalSales,
+          value: String(finance.original.receiptCount),
+        },
+        {
+          id: "full",
+          label: l.financeFullRefunds,
+          value: String(finance.counts.fullyRefundedReceiptCount),
+        },
+        {
+          id: "partial",
+          label: l.financePartialRefunds,
+          value: String(finance.counts.partiallyRefundedReceiptCount),
+        },
+        {
+          id: "events",
+          label: l.financeRefundEvents,
+          value: String(finance.counts.confirmedRefundEventCount),
+        },
+        {
+          id: "affected",
+          label: l.financeAffectedReceipts,
+          value: String(finance.counts.distinctRefundedReceiptCount),
+        },
+      ];
+
+  const financeNotes = finance
+    ? [
+        r.financePeriodHint,
+        l.financeSalePeriodNote,
+        l.financeEventPeriodNote,
+        l.financeTimezoneNote.split("{{timezone}}").join(finance.timezone),
+      ]
+    : [];
 
   return {
     summary: deriveSummary(input),
     payments: derivePayments(input),
+    financeRevenue,
+    financeActivity,
+    financeNotes,
+    paymentBreakdown: derivePosPaymentBreakdown({
+      posFinancial: finance,
+      labels: {
+        cash: r.paymentCash,
+        card: r.paymentCard,
+        voucher: r.paymentVoucher,
+        other: r.paymentOther,
+        unallocated: l.financeUnallocated,
+        total: o.paymentTotal,
+      },
+      locale: input.locale,
+      dash,
+      show: showMoney,
+    }),
+    paymentFootnotes: finance
+      ? [l.financeCashNotVerified, l.financePayoutNotVerified]
+      : [],
+    posFinancialAvailable,
+    financialUnavailableNotice,
     receipts,
     events: mapEventRows(input),
     printStats: derivePrintStats(input),
     detailReceipt: input.data.detail?.receipt ?? null,
     refundSummary: input.data.detail?.refundSummary ?? null,
     hasPaymentChange: input.data.detail?.hasPaymentChange ?? false,
-    hasReceipts: (input.data.page?.pagination.total ?? 0) > 0,
+    hasReceipts: (page?.pagination.total ?? 0) > 0,
   };
 }

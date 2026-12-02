@@ -1,8 +1,13 @@
 import { getCurrencyMinorUnitFactor, getCurrencyPrecision, isSupportedBusinessCurrency } from "./catalog";
+import {
+  ensureLatinNumberingLocale,
+  withLatinNumberingSystem,
+} from "./latinDigits";
 
 /**
  * Format ISO minor units with Intl currency style.
  * Unknown / empty codes do not fall back to EUR or 2 decimals.
+ * Always uses Latin digits (I18N.1), including Arabic locales.
  */
 export function formatMinorUnits(
   amountMinor: number,
@@ -21,10 +26,14 @@ export function formatMinorUnits(
     return `${amount} ${code}`;
   }
   const major = Number.isFinite(amountMinor) ? amountMinor / factor : 0;
-  return new Intl.NumberFormat(locale, {
+  const options: Intl.NumberFormatOptions = {
     style: "currency",
     currency: code,
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  }).format(major);
+  };
+  return new Intl.NumberFormat(
+    ensureLatinNumberingLocale(locale),
+    withLatinNumberingSystem(options),
+  ).format(major);
 }

@@ -15,6 +15,11 @@ import {
   Toolbar,
 } from "../components/ui";
 import { SubscriptionStatusPill } from "../lib/adminStatusPills";
+import {
+  ensureLatinNumberingLocale,
+  formatAdminDateTime,
+  withLatinNumberingSystem,
+} from "../lib/latinDigits";
 
 type Subscription = {
   id: string;
@@ -53,12 +58,15 @@ function formatPrice(
 
   const amount = amountCents / 100;
   try {
-    return new Intl.NumberFormat("en-GB", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
+    return new Intl.NumberFormat(
+      ensureLatinNumberingLocale("en-GB"),
+      withLatinNumberingSystem({
+        style: "currency",
+        currency,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }),
+    ).format(amount);
   } catch {
     return `${amount.toFixed(2)} ${currency}`;
   }
@@ -81,7 +89,7 @@ function formatDate(value?: string | null) {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("en-GB");
+  return formatAdminDateTime(d, "en-GB");
 }
 
 function formatInterval(s: Subscription): string {

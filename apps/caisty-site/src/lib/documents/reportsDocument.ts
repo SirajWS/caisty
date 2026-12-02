@@ -21,58 +21,67 @@ export function exportReportsPdf(input: ReportsDocumentInput): void {
     website: labels.website,
   });
 
-  // —— Page 1: Executive overview ——
   pdf.drawBrandHeader(labels.brandCloud, labels.docTitle);
-  pdf.drawMetaBlock(meta, labels);
+  pdf.drawMetaBlock(meta, labels, { includeDate: true });
 
-  pdf.drawSectionTitle(labels.executiveSummary);
-  pdf.drawKeyValueRows(model.executiveSummary);
+  pdf.drawSectionTitle(labels.financialSummaryTitle, { reserve: 48 });
+  pdf.drawKeyValueRows(model.financialSummary);
 
-  pdf.drawSectionTitle(labels.revenueBreakdownTitle);
+  pdf.drawSectionTitle(labels.revenueBreakdownTitle, { reserve: 28 });
   pdf.drawKeyValueRows(model.revenueBreakdown);
 
-  pdf.drawSectionTitle(labels.ordersBreakdownTitle);
+  pdf.drawSectionTitle(labels.ordersBreakdownTitle, { reserve: 28 });
   pdf.drawKeyValueRows(model.ordersBreakdown);
 
-  pdf.drawSectionTitle(labels.paymentPosTitle);
-  pdf.drawKeyValueRows(model.posPaymentSummary);
+  pdf.drawSectionTitle(labels.paymentMatrixTitle, { reserve: 42 });
+  pdf.drawTable({
+    head: model.paymentMatrix.head,
+    body: model.paymentMatrix.body,
+    emptyMessage: model.paymentMatrix.emptyMessage,
+    minReserve: 28,
+  });
+  pdf.drawMutedNote(model.paymentNotice);
 
-  pdf.drawSectionTitle(labels.paymentOnlineTitle);
+  pdf.drawSectionTitle(labels.taxMatrixTitle, { reserve: 42 });
+  pdf.drawTable({
+    head: model.taxMatrix.head,
+    body: model.taxMatrix.body,
+    emptyMessage: model.taxMatrix.emptyMessage,
+    minReserve: 28,
+  });
+  if (model.taxNotice) {
+    pdf.drawMutedNote(model.taxNotice);
+  }
+
+  pdf.drawSectionTitle(labels.paymentOnlineTitle, { reserve: 36 });
   if (model.onlineRevenueHeader) {
     pdf.drawKeyValueRows([model.onlineRevenueHeader]);
     pdf.drawMutedNote(model.onlinePaymentInfo);
+  } else {
+    pdf.drawMutedNote(labels.dash);
   }
   pdf.drawKeyValueRows(model.onlinePaymentSummary);
 
   if (model.businessTrends.length > 0) {
-    pdf.drawSectionTitle(labels.businessTrends);
+    pdf.drawSectionTitle(labels.businessTrends, { reserve: 32 });
     pdf.drawKeyValueRows(model.businessTrends);
   }
 
-  // —— Page 2: Charts & detail ——
-  pdf.addPage();
-  pdf.drawSectionTitle(labels.revenueSection);
-  if (model.revenueBars.length > 0) {
-    pdf.drawBarChart(model.revenueBars);
-  } else {
-    pdf.drawMutedNote(labels.noData);
-  }
-
-  if (model.showSalesByHour) {
-    pdf.drawSectionTitle(labels.salesByHour);
-    pdf.drawBarChart(model.salesByHourBars);
-  }
-
-  pdf.drawSectionTitle(labels.topProducts);
+  pdf.drawSectionTitle(labels.periodBucketsTitle, { reserve: 42 });
   pdf.drawTable({
-    head: model.topProducts.head,
-    body: model.topProducts.body,
-    emptyMessage: model.topProducts.emptyMessage,
+    head: model.periodBuckets.head,
+    body: model.periodBuckets.body,
+    emptyMessage: model.periodBuckets.emptyMessage,
+    minReserve: 28,
   });
 
-  pdf.drawSectionTitle(labels.taxes);
-  pdf.drawKeyValueRows(model.taxes);
-  pdf.drawMutedNote(model.taxesScopeNote);
+  pdf.drawSectionTitle(labels.productStatsTitle, { reserve: 42 });
+  pdf.drawTable({
+    head: model.productStats.head,
+    body: model.productStats.body,
+    emptyMessage: model.productStats.emptyMessage,
+    minReserve: 28,
+  });
 
   pdf.save(buildReportsPdfFilename(meta.label, meta.generatedAt));
 }

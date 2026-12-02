@@ -38,6 +38,7 @@ type OrderDetailDrawerLabels = {
   sectionTotals: string;
   sectionActivity: string;
   refundedAmount: string;
+  remainingAmount?: string;
   paymentChanged: string;
   close: string;
   dash: string;
@@ -366,6 +367,27 @@ export function OrderDetailDrawer({
                 <DrawerFact label={labels.gross}>
                   <span className="tabular-nums">{money(data.amountCents)}</span>
                 </DrawerFact>
+                {data.refundedAmountCents > 0 ? (
+                  <DrawerFact label={labels.refundedAmount}>
+                    <span className="tabular-nums">
+                      {money(data.refundedAmountCents)}
+                    </span>
+                  </DrawerFact>
+                ) : null}
+                {labels.remainingAmount ? (
+                  <DrawerFact label={labels.remainingAmount}>
+                    <span className="tabular-nums">
+                      {money(
+                        typeof data.remainingAmountCents === "number"
+                          ? data.remainingAmountCents
+                          : Math.max(
+                              0,
+                              data.amountCents - (data.refundedAmountCents ?? 0),
+                            ),
+                      )}
+                    </span>
+                  </DrawerFact>
+                ) : null}
                 <DrawerFact label={labels.businessDate}>
                   {data.businessDate ?? labels.dash}
                 </DrawerFact>

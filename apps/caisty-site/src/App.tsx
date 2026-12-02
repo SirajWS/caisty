@@ -41,6 +41,7 @@ const PortalBusinessPage = lazy(() => import("./routes/PortalBusinessPage"));
 const PortalPosPage = lazy(() => import("./routes/PortalPosPage"));
 const PortalOrdersPage = lazy(() => import("./routes/PortalOrdersPage"));
 const PortalReceiptsPage = lazy(() => import("./routes/PortalReceiptsPage"));
+const PortalRefundsPage = lazy(() => import("./routes/PortalRefundsPage"));
 const PortalReportsPage = lazy(() => import("./routes/PortalReportsPage"));
 const PortalChannelsPage = lazy(() => import("./routes/PortalChannelsPage"));
 const PortalProductsPage = lazy(() => import("./routes/PortalProductsPage"));
@@ -105,6 +106,7 @@ export default function App() {
           <Route path="pos" element={<Lazy><PortalPosPage /></Lazy>} />
           <Route path="orders" element={<Lazy><PortalOrdersPage /></Lazy>} />
           <Route path="receipts" element={<Lazy><PortalReceiptsPage /></Lazy>} />
+          <Route path="refunds" element={<Lazy><PortalRefundsPage /></Lazy>} />
           <Route path="reports" element={<Lazy><PortalReportsPage /></Lazy>} />
           <Route path="account" element={<Lazy><PortalAccountPage /></Lazy>} />
           <Route path="install" element={<Lazy><PortalInstallPage /></Lazy>} />

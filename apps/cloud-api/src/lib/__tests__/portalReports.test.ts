@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   aggregateReportTaxStats,
   aggregateTopProductsFromWinnerLines,
+  buildAdjustedRevenueSeries,
   buildPortalReportsResponse,
   buildRevenueSeriesFromBuckets,
   countOrdersByBerlinHour,
@@ -604,5 +605,112 @@ describe("fillCustomRevenueSeries", () => {
     expect(filled).toHaveLength(24);
     expect(filled[10]?.revenueMinor).toBe(400);
     expect(filled[0]?.revenueMinor).toBe(0);
+  });
+});
+
+describe("buildAdjustedRevenueSeries", () => {
+  it("attributes sales to sale time and refunds to confirmation time without clamping negatives", () => {
+    const series = buildAdjustedRevenueSeries({
+      granularity: "hour",
+      original: [
+        { soldAt: "2026-11-30T00:15:00.000Z", grossMinor: 28000 }, // 01:00 Berlin
+      ],
+      refunded: [
+        { occurredAt: "2026-11-30T00:40:00.000Z", grossMinor: 21000 }, // 01:00 Berlin
+        { occurredAt: "2026-11-29T23:30:00.000Z", grossMinor: 7000 }, // 00:00 Berlin
+      ],
+      ordersByHour: new Map([[1, 2]]),
+      ordersByDay: new Map(),
+      ordersByMonth: new Map(),
+    });
+    const hour0 = series.find((point) => point.label === "00:00");
+    const hour1 = series.find((point) => point.label === "01:00");
+    expect(hour0?.originalGrossMinor).toBe(0);
+    expect(hour0?.refundedGrossMinor).toBe(7000);
+    expect(hour0?.adjustedGrossMinor).toBe(-7000);
+    expect(hour1?.originalGrossMinor).toBe(28000);
+    expect(hour1?.refundedGrossMinor).toBe(21000);
+    expect(hour1?.adjustedGrossMinor).toBe(7000);
+    expect(hour1?.ordersCount).toBe(2);
+    expect(
+      series.reduce((sum, point) => sum + (point.adjustedGrossMinor ?? 0), 0),
+    ).toBe(0);
+  });
+
+  it("buckets persisted net/VAT without inventing missing components", () => {
+    const complete = buildAdjustedRevenueSeries({
+      granularity: "hour",
+      original: [
+        {
+          soldAt: "2026-11-30T00:15:00.000Z",
+          grossMinor: 28000,
+          netMinor: 23530,
+          vatMinor: 4470,
+        },
+      ],
+      refunded: [
+        {
+          occurredAt: "2026-11-30T00:40:00.000Z",
+          grossMinor: 21000,
+          netMinor: 17647,
+          vatMinor: 3353,
+        },
+      ],
+      ordersByHour: new Map([[1, 2]]),
+      ordersByDay: new Map(),
+      ordersByMonth: new Map(),
+    });
+    const hour1 = complete.find((point) => point.label === "01:00");
+    expect(hour1?.adjustedNetMinor).toBe(5883);
+    expect(hour1?.adjustedVatMinor).toBe(1117);
+    expect(hour1?.incompleteNetVat).toBe(false);
+
+    const incomplete = buildAdjustedRevenueSeries({
+      granularity: "hour",
+      original: [
+        {
+          soldAt: "2026-11-30T00:15:00.000Z",
+          grossMinor: 28000,
+          netMinor: null,
+          vatMinor: null,
+        },
+      ],
+      refunded: [],
+      ordersByHour: new Map([[1, 1]]),
+      ordersByDay: new Map(),
+      ordersByMonth: new Map(),
+    });
+    const incompleteHour = incomplete.find((point) => point.label === "01:00");
+    expect(incompleteHour?.adjustedGrossMinor).toBe(28000);
+    expect(incompleteHour?.adjustedNetMinor).toBeNull();
+    expect(incompleteHour?.adjustedVatMinor).toBeNull();
+    expect(incompleteHour?.incompleteNetVat).toBe(true);
+  });
+
+  it("reconciles daily buckets across a custom two-day window", () => {
+    const series = buildAdjustedRevenueSeries({
+      granularity: "day",
+      original: [
+        { soldAt: "2026-11-29T10:00:00.000Z", grossMinor: 78600 },
+        { soldAt: "2026-11-30T00:15:00.000Z", grossMinor: 28000 },
+      ],
+      refunded: [
+        { occurredAt: "2026-11-29T12:00:00.000Z", grossMinor: 35000 },
+        { occurredAt: "2026-11-30T00:40:00.000Z", grossMinor: 21000 },
+      ],
+      ordersByHour: new Map(),
+      ordersByDay: new Map([
+        ["2026-11-29", 6],
+        ["2026-11-30", 2],
+      ]),
+      ordersByMonth: new Map(),
+    });
+    expect(series.map((point) => point.adjustedGrossMinor)).toEqual([
+      43600,
+      7000,
+    ]);
+    expect(
+      series.reduce((sum, point) => sum + (point.adjustedGrossMinor ?? 0), 0),
+    ).toBe(50600);
   });
 });

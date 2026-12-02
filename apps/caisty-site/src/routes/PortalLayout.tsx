@@ -23,6 +23,7 @@ import {
   X,
   ScrollText,
   Share2,
+  Undo2,
 } from "lucide-react";
 import {
   fetchPortalMe,
@@ -95,6 +96,7 @@ function usePortalNav(): PortalNav {
         items: [
           { to: "/portal/orders", label: t.layout.navOrders, icon: <ShoppingBag size={18} /> },
           { to: "/portal/receipts", label: t.layout.navReceipts, icon: <ScrollText size={18} /> },
+          { to: "/portal/refunds", label: t.layout.navRefunds, icon: <Undo2 size={18} /> },
           { to: "/portal/reports", label: t.layout.navReports, icon: <BarChart3 size={18} /> },
         ],
       },

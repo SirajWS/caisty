@@ -1,20 +1,11 @@
 /**
- * REFUND.4 reporting contract. Dashboard UI is unchanged in REFUND.2.
+ * Legacy REFUND.2 reporting helper. REFUND.4a authoritative contract:
+ * `financialReporting.ts` (`aggregateFinancialReporting`).
  *
- * Original gross sales = completed original sales (never overwritten by later refunds).
- * Confirmed refund total = sum of confirmed correction events (counted once).
- * Adjusted gross = original gross − confirmed refunds.
- * Adjusted VAT = original VAT − confirmed VAT corrections.
- * Adjusted net = adjusted gross − adjusted VAT.
- * Unpaid cancellations are counted separately and do not reduce paid revenue.
- *
- * Period reporting: original sale date and correction event date stay independent.
- * A sale yesterday and its refund today remain separately reportable.
- *
- * Do not also exclude a refunded receipt from original gross while subtracting its
- * correction event — that would deduct twice. Current Dashboard KPI helper
- * receiptCountsTowardKpis still excludes refunded receipts; REFUND.4 must switch
- * these aggregations rather than combining both methods.
+ * This wrapper keeps UTC ISO string period bounds and derived tax from
+ * `taxRefundedFromPrevious` for existing tests. Do not use it for new
+ * dashboard/report totals — those still double-count if combined with
+ * `receiptCountsTowardKpis`.
  */
 
 import {

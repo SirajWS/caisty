@@ -2,6 +2,30 @@ import type { PosReleaseConfig } from "../../config/posConfig";
 import type { PosHubNotification, PosHubTone } from "../posHub/types";
 import type { PortalTranslations } from "../translations/portal";
 import type { TaxCard } from "../reports/types";
+
+export type FinanceMetricCard = {
+  id: string;
+  label: string;
+  value: string;
+};
+
+export type PosPaymentBreakdownRow = {
+  id: string;
+  label: string;
+  original: string;
+  refunded: string;
+  adjusted: string;
+  tone: PosHubTone;
+  isTotal?: boolean;
+};
+
+export type FinancialTaxRow = {
+  id: string;
+  label: string;
+  original: string;
+  refunded: string;
+  adjusted: string;
+};
 import type {
   PortalBusinessProfile,
   PortalCustomer,
@@ -199,5 +223,15 @@ export type DashboardDerivedState = {
   paymentCards: import("../orders/types").PaymentMethodCard[];
   onlinePaymentCards: import("../orders/types").PaymentMethodCard[];
   hasSalesData: boolean;
+  posFinancialAvailable: boolean;
+  financialUnavailableNotice?: string;
   taxes: TaxCard[];
+  financeRevenue: FinanceMetricCard[];
+  financeActivity: FinanceMetricCard[];
+  financeNotes: string[];
+  paymentBreakdown: PosPaymentBreakdownRow[];
+  taxMatrix: FinancialTaxRow[];
+  taxIncomplete?: string;
+  taxFiscalNote?: string;
+  paymentFootnotes: string[];
 };

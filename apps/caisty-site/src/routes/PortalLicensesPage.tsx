@@ -11,6 +11,7 @@ import { useTheme } from "../lib/theme";
 import { useLanguage } from "../lib/LanguageContext";
 import { getPortalTranslations } from "../lib/translations";
 import type { PortalTranslations } from "../lib/translations/portal";
+import { formatPortalDateTime } from "../lib/formatLatin";
 import { portalLocaleTag } from "../lib/portalLocale";
 import {
   portalInputClass,
@@ -60,7 +61,7 @@ const PortalLicensesPage: React.FC = () => {
     if (!value) return t.labels.dash;
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return value;
-    return d.toLocaleString(locale);
+    return formatPortalDateTime(d, locale, t.labels.dash);
   }
 
   const loadLicenses = React.useCallback(async () => {

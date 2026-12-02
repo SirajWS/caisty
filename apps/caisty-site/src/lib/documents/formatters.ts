@@ -1,3 +1,8 @@
+import {
+  formatDateLatin,
+  formatDateTimeLatin,
+  formatTimeLatin,
+} from "@caisty/business-currency";
 import { formatMinorUnits } from "../money/formatMinorUnits";
 
 export type PaymentMethodLabels = {
@@ -21,7 +26,7 @@ export function formatDocumentDateTime(
   locale: string,
   timezone: string,
 ): string {
-  return value.toLocaleString(locale, {
+  return formatDateTimeLatin(value, locale, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -36,7 +41,7 @@ export function formatDocumentDate(
   locale: string,
   timezone: string,
 ): string {
-  return value.toLocaleDateString(locale, {
+  return formatDateLatin(value, locale, {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -53,7 +58,7 @@ export function formatDocumentTime(
   if (!iso) return dash;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return dash;
-  return date.toLocaleTimeString(locale, {
+  return formatTimeLatin(date, locale, {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: timezone,

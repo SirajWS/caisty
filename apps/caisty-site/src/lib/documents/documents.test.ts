@@ -244,9 +244,10 @@ describe("buildOrdersPdfModel", () => {
     );
 
     const revenueMap = Object.fromEntries(model.revenueSummary);
-    expect(revenueMap["POS revenue"]).toMatch(/30[,.]00/);
+    expect(revenueMap["POS revenue"]).toBe("—");
     expect(revenueMap["Online revenue"]).toMatch(/15[,.]00/);
-    expect(revenueMap["Total revenue"]).toMatch(/45[,.]00/);
+    expect(revenueMap["Total revenue"]).toBe("—");
+    expect(revenueMap["Authoritative POS financial reporting is unavailable. Totals are not shown as zero."]).toBe("—");
   });
 
   it("renders POS payment summary once with Total and no duplicate totals section fields", () => {
@@ -263,7 +264,7 @@ describe("buildOrdersPdfModel", () => {
     expect(labels.filter((l) => l === "Cash")).toHaveLength(1);
 
     const posMap = Object.fromEntries(model.posPaymentSummary);
-    expect(posMap.Total).toMatch(/30[,.]00/);
+    expect(posMap.Total).toBe("—");
   });
 
   it("includes Online Payment Summary with Pending separate from Paid Total", () => {
@@ -310,7 +311,7 @@ describe("buildOrdersPdfModel", () => {
     expect(cancelled?.[2]).toBe("Cancelled");
 
     const paidCash = model.posOrders.body.find((row) => row[1] === "T100");
-    expect(paidCash?.[3]).toBe("Cash · Paid");
+    expect(paidCash?.[3]).toBe("Cash");
 
     const online = model.onlineOrders.body[0];
     expect(online?.[2]).toBe("Lieferando");
@@ -340,7 +341,7 @@ describe("buildOrdersPdfModel", () => {
     expect(model.posOrders.body).toHaveLength(12);
   });
 
-  it("keeps Card · Paid display from API paymentDisplay", () => {
+  it("prints translated card method without a raw Paid suffix", () => {
     const sales = sampleSales();
     sales.orders[0] = {
       ...sales.orders[0]!,
@@ -348,7 +349,7 @@ describe("buildOrdersPdfModel", () => {
       paymentDisplay: "Card · Paid",
     };
     const model = buildOrdersPdfModel(buildInput(sales));
-    expect(model.posOrders.body[0]?.[3]).toBe("Card · Paid");
+    expect(model.posOrders.body[0]?.[3]).toBe("Card");
   });
 });
 
@@ -846,7 +847,8 @@ describe("buildReceiptsListPdfModel", () => {
 
     expect(model.exportsFullList).toBe(true);
     expect(model.table.body).toHaveLength(8);
-    expect(model.summary.some(([k]) => k === "POS revenue")).toBe(true);
+    expect(model.summary.some(([k]) => k === "Original POS revenue")).toBe(true);
+    expect(model.summary.find(([k]) => k === "Original POS revenue")?.[1]).toBe("—");
     expect(model.payments.map(([k]) => k)).toEqual([
       "Cash",
       "Card",
@@ -854,122 +856,347 @@ describe("buildReceiptsListPdfModel", () => {
       "Other",
       "Total",
     ]);
+    expect(model.payments.map(([, v]) => v)).toEqual(["—", "—", "—", "—", "—"]);
+  });
+
+  it("uses posFinancial adjusted totals instead of legacy zero revenue", async () => {
+    const { buildReceiptsListPdfModel } = await import(
+      "./buildReceiptsListPdfModel"
+    );
+    const { buildReceiptsListDocumentLabels } = await import("./documentLabels");
+    const t = getPortalTranslations("en");
+    const payments = (cash: number, card: number) => ({
+      cashMinor: cash,
+      cardMinor: card,
+      voucherMinor: 0,
+      otherMinor: 0,
+      unallocatedMinor: 0,
+    });
+    const posFinancial = {
+      timezone: "Europe/Berlin",
+      period: { fromInclusive: "2026-11-30", toInclusive: "2026-11-30" },
+      salePeriodSemantics: "original_sold_at" as const,
+      refundPeriodSemantics: "confirmed_event_occurred_at" as const,
+      currency: "TND",
+      currencyPrecision: 3,
+      original: {
+        grossMinor: 28000,
+        netMinor: 23530,
+        vatMinor: 4470,
+        incompleteNetVat: false,
+        payments: payments(14000, 14000),
+        receiptCount: 2,
+        version2ReceiptCount: 2,
+        unversionedReceiptCount: 0,
+      },
+      refunded: {
+        grossMinor: 21000,
+        netMinor: 17647,
+        vatMinor: 3353,
+        incompleteNetVat: false,
+        payments: payments(14000, 7000),
+        confirmedEventCount: 2,
+        distinctReceiptCount: 2,
+      },
+      adjusted: {
+        grossMinor: 7000,
+        netMinor: 5883,
+        vatMinor: 1117,
+        incompleteNetVat: false,
+        payments: payments(0, 7000),
+      },
+      counts: {
+        unpaidCancellationCount: 0,
+        unpaidCancellationAvailable: true,
+        unpaidCancellationNote: "",
+        fullyRefundedReceiptCount: 1,
+        partiallyRefundedReceiptCount: 1,
+        confirmedRefundEventCount: 2,
+        distinctRefundedReceiptCount: 2,
+        fullyRefundedCountSemantics: "sale_period_receipt_status" as const,
+        refundEventCountSemantics: "event_period" as const,
+      },
+      averageOriginalReceiptMinor: 14000,
+      exclusions: {
+        foreignCurrency: 0,
+        missingCurrency: 0,
+        unsupportedCurrency: 0,
+        invalidFinancial: 0,
+        inconsistentCurrency: 0,
+      },
+      mixedCurrency: false,
+      incompleteNetVat: false,
+      cashHandoverVerified: false as const,
+      providerPayoutVerified: false as const,
+      fiscalReceiptsCount: 0,
+    };
+
+    const model = buildReceiptsListPdfModel({
+      meta: buildInput().meta,
+      labels: buildReceiptsListDocumentLabels(t),
+      page: {
+        timezone: "Europe/Berlin",
+        period: "today",
+        summary: {
+          receiptsCount: 2,
+          activeCount: 0,
+          printedCount: 2,
+          reprintedCount: 0,
+          refundsCount: 2,
+          posRevenueCents: 0,
+          paymentSummary: {
+            cashCents: 14000,
+            cardCents: 14000,
+            voucherCents: 0,
+            otherCents: 0,
+            currency: "TND",
+          },
+          posFinancial,
+        },
+        receipts: [
+          {
+            id: "k18",
+            localReceiptId: "k18",
+            receiptNumber: "R20261130-K18-0001",
+            issuedAt: "2026-11-30T10:00:00.000Z",
+            customer: null,
+            paymentMethod: "card",
+            status: "partial_refund",
+            fiscalStatus: "signed",
+            amountCents: 14000,
+            currency: "TND",
+            items: [],
+            deviceName: "K18",
+            printCount: 1,
+            reprintCount: 0,
+            lastEventType: "partial_refund",
+            lastEventAt: "2026-11-30T10:10:00.000Z",
+            cashier: "A",
+          },
+        ],
+        pagination: {
+          total: 2,
+          limit: 5,
+          offset: 0,
+          page: 1,
+          totalPages: 1,
+        },
+      },
+    });
+
+    const summary = Object.fromEntries(model.summary);
+    expect(summary["Original POS revenue"]).toMatch(/28[,.]000/);
+    expect(summary["Adjusted POS revenue"]).toMatch(/7[,.]000/);
+    const pay = Object.fromEntries(model.payments);
+    expect(pay.Total).toMatch(/7[,.]000/);
+    expect(pay.Card).toMatch(/7[,.]000/);
   });
 });
 
+function samplePosFinancial(overrides: Record<string, unknown> = {}) {
+  const payments = (cash: number, card: number) => ({
+    cashMinor: cash,
+    cardMinor: card,
+    voucherMinor: 0,
+    otherMinor: 0,
+    unallocatedMinor: 0,
+  });
+  return {
+    timezone: "Europe/Berlin",
+    period: { fromInclusive: "2026-11-30", toInclusive: "2026-11-30" },
+    salePeriodSemantics: "original_sold_at" as const,
+    refundPeriodSemantics: "confirmed_event_occurred_at" as const,
+    currency: "TND",
+    currencyPrecision: 3,
+    original: {
+      grossMinor: 28000,
+      netMinor: 23530,
+      vatMinor: 4470,
+      incompleteNetVat: false,
+      payments: payments(14000, 14000),
+      receiptCount: 2,
+      version2ReceiptCount: 2,
+      unversionedReceiptCount: 0,
+    },
+    refunded: {
+      grossMinor: 21000,
+      netMinor: 17647,
+      vatMinor: 3353,
+      incompleteNetVat: false,
+      payments: payments(14000, 7000),
+      confirmedEventCount: 2,
+      distinctReceiptCount: 2,
+    },
+    adjusted: {
+      grossMinor: 7000,
+      netMinor: 5883,
+      vatMinor: 1117,
+      incompleteNetVat: false,
+      payments: payments(0, 7000),
+    },
+    averageOriginalReceiptMinor: 14000,
+    counts: {
+      unpaidCancellationCount: 0,
+      unpaidCancellationAvailable: true,
+      unpaidCancellationNote: "",
+      fullyRefundedReceiptCount: 1,
+      partiallyRefundedReceiptCount: 1,
+      confirmedRefundEventCount: 2,
+      distinctRefundedReceiptCount: 2,
+      fullyRefundedCountSemantics: "sale_period_receipt_status" as const,
+      refundEventCountSemantics: "event_period" as const,
+    },
+    exclusions: {
+      foreignCurrency: 0,
+      missingCurrency: 0,
+      unsupportedCurrency: 0,
+      invalidFinancial: 0,
+      inconsistentCurrency: 0,
+    },
+    incompleteNetVat: false,
+    mixedCurrency: false,
+    cashHandoverVerified: false as const,
+    providerPayoutVerified: false as const,
+    fiscalReceiptsCount: 2,
+    ...overrides,
+  };
+}
+
 describe("buildReportsPdfModel", () => {
-  it("builds an executive model with revenue/order/payment splits", () => {
+  it("builds unified financial matrices from authoritative posFinancial", () => {
     const t = getPortalTranslations("en");
     const model = buildReportsPdfModel({
       meta: {
         businessName: "Demo GmbH",
         storeName: "Main",
-        label: "Today",
-        generatedAt: new Date("2026-07-16T14:00:00.000Z"),
+        label: "30 Nov 2026",
+        generatedAt: new Date("2026-11-30T14:00:00.000Z"),
         timezone: "Europe/Berlin",
-        currency: "EUR",
-        locale: "en-US",
+        currency: "TND",
+        locale: "en-GB",
+        reportingSource: "Caisty Cloud",
+        reportingScope: "organization",
       },
       labels: buildReportsDocumentLabels(t),
       summary: {
         timezone: "Europe/Berlin",
-        period: "today",
+        period: "custom",
+        from: "2026-11-30",
+        to: "2026-11-30",
         hasSalesData: true,
         overview: {
-          revenueMinor: 4500,
-          ordersCount: 3,
-          receiptsCount: 3,
-          refundsCount: 0,
-          averageOrderMinor: 1500,
-          vatMinor: 500,
-          currency: "EUR",
+          revenueMinor: 7000,
+          ordersCount: 2,
+          receiptsCount: 2,
+          refundsCount: 2,
+          averageOrderMinor: 14000,
+          vatMinor: 1117,
+          currency: "TND",
         },
-        posRevenueCents: 3000,
-        onlineRevenueCents: 1500,
+        posRevenueCents: 7000,
+        onlineRevenueCents: 0,
         liveOrdersCount: 2,
-        onlineOrdersCount: 1,
+        onlineOrdersCount: 0,
         revenueSeries: [
           {
-            label: "10:00",
-            bucketStart: "2026-07-16T08:00:00.000Z",
-            revenueMinor: 4500,
-            ordersCount: 3,
+            label: "01:00",
+            bucketStart: "1970-01-01T01:00:00.000Z",
+            revenueMinor: 7000,
+            ordersCount: 2,
+            originalGrossMinor: 28000,
+            refundedGrossMinor: 21000,
+            adjustedGrossMinor: 7000,
+            adjustedNetMinor: 5883,
+            adjustedVatMinor: 1117,
+            incompleteNetVat: false,
           },
         ],
-        salesByHour: [{ hour: 10, revenueMinor: 4500, ordersCount: 3 }],
+        salesByHour: [],
         paymentMethods: {
-          cashMinor: 3000,
-          cardMinor: 0,
+          cashMinor: 0,
+          cardMinor: 7000,
           voucherMinor: 0,
           otherMinor: 0,
-          currency: "EUR",
+          currency: "TND",
         },
         onlinePaymentSummary: {
-          cashPaidCents: 500,
-          cardPaidCents: 400,
-          onlinePaidCents: 600,
-          pendingCents: 100,
-          currency: "EUR",
+          cashPaidCents: 0,
+          cardPaidCents: 0,
+          onlinePaidCents: 0,
+          pendingCents: 0,
+          currency: "TND",
         },
-        topProducts: [
-          {
-            productName: "Coffee",
-            quantity: 3,
-            revenueMinor: 4500,
-            category: null,
-          },
-        ],
+        topProducts: [],
         topEmployees: [],
         taxes: {
-          netRevenueMinor: 4000,
-          vatMinor: 500,
-          grossRevenueMinor: 4500,
-          fiscalReceiptsCount: 3,
-          currency: "EUR",
+          netRevenueMinor: 5883,
+          vatMinor: 1117,
+          grossRevenueMinor: 7000,
+          fiscalReceiptsCount: 2,
+          currency: "TND",
         },
         businessTrends: {
-          bestSalesDay: "10:00",
-          bestSalesHour: "10:00",
-          largestReceiptMinor: 2000,
-          mostUsedPayment: "cash",
-          mostSoldProduct: "Coffee",
-          currency: "EUR",
+          bestSalesDay: null,
+          bestSalesHour: "01:00",
+          largestReceiptMinor: 14000,
+          mostUsedPayment: "card",
+          mostSoldProduct: "BURGER",
+          currency: "TND",
+        },
+        posFinancial: samplePosFinancial(),
+        productReporting: {
+          rankingBasis: "adjusted_gross",
+          products: [
+            {
+              productKey: "p_n7anuw9",
+              sku: "p_n7anuw9",
+              productName: "BURGER",
+              identityKind: "sku",
+              originalQuantity: 2,
+              refundedQuantity: 2,
+              adjustedQuantity: 0,
+              originalGrossMinor: 14000,
+              refundedGrossMinor: 14000,
+              adjustedGrossMinor: 0,
+              quantityAttributionComplete: true,
+            },
+            {
+              productKey: "p_qmq3bcp",
+              sku: "p_qmq3bcp",
+              productName: "BURGER",
+              identityKind: "sku",
+              originalQuantity: 2,
+              refundedQuantity: 1,
+              adjustedQuantity: 1,
+              originalGrossMinor: 14000,
+              refundedGrossMinor: 7000,
+              adjustedGrossMinor: 7000,
+              quantityAttributionComplete: true,
+            },
+          ],
+          nameGroups: [],
+          unattributedOriginalGrossMinor: 0,
+          unattributedRefundedGrossMinor: 0,
+          unattributedAdjustedGrossMinor: 0,
         },
       },
     });
 
-    expect(model.revenueBreakdown.map(([k]) => k)).toEqual([
-      "POS revenue",
-      "Online revenue",
-      "Total revenue",
-    ]);
-    expect(model.ordersBreakdown.map(([k]) => k)).toEqual([
-      "All orders",
-      "POS orders",
-      "Online orders",
-    ]);
-    expect(model.onlinePaymentSummary.map(([k]) => k)).toEqual([
-      "Cash paid",
-      "Card paid",
-      "Paid online",
-      "Pending",
-      "Paid total",
-    ]);
-    expect(model.showSalesByHour).toBe(false);
-    expect(model.businessTrends.some(([k]) => k === "Best sales day")).toBe(
-      false,
+    expect(model.financeAvailable).toBe(true);
+    expect(model.paymentMatrix.body.find((row) => row[0] === "Total")?.[3]).toMatch(
+      /7[,.]000/,
     );
-    expect(model.topProducts.body[0]).toEqual([
-      "1",
-      "Coffee",
-      "3",
-      expect.stringMatching(/45[,.]00/),
-      "100%",
+    expect(model.taxMatrix.body[0]?.[3]).toMatch(/5[,.]883/);
+    expect(model.periodBuckets.body[0]?.[0]).toBe("01:00");
+    expect(model.periodBuckets.body[0]?.[1]).toBe("2");
+    expect(model.productStats.body).toHaveLength(2);
+    expect(model.productStats.body.map((row) => row[1]).sort()).toEqual([
+      "p_n7anuw9",
+      "p_qmq3bcp",
     ]);
-    expect(model.taxesScopeNote).toMatch(/POS/i);
   });
 
-  it("prints mixed-history financial totals in the active currency only", () => {
+  it("keeps unavailable finance as dashes instead of inventing zeros", () => {
     const t = getPortalTranslations("en");
     const model = buildReportsPdfModel({
       meta: {
@@ -990,9 +1217,6 @@ describe("buildReportsPdfModel", () => {
         hasSalesData: true,
         mixedCurrency: true,
         financialCurrency: "TND",
-        includedTransactionCount: 4,
-        excludedTransactionCount: 2,
-        excludedCurrencies: ["DZD"],
         overview: {
           revenueMinor: 107000,
           ordersCount: 6,
@@ -1022,14 +1246,7 @@ describe("buildReportsPdfModel", () => {
           pendingCents: 0,
           currency: "",
         },
-        topProducts: [
-          {
-            productName: "Coffee",
-            quantity: 2,
-            revenueMinor: 0,
-            category: null,
-          },
-        ],
+        topProducts: [],
         topEmployees: [],
         taxes: {
           netRevenueMinor: 0,
@@ -1049,10 +1266,89 @@ describe("buildReportsPdfModel", () => {
       },
     });
 
-    expect(model.executiveSummary.find(([k]) => k === "Revenue")?.[1]).toMatch(
-      /107\.000/,
+    expect(model.financeAvailable).toBe(false);
+    expect(model.financialSummary.every(([, value]) => value === "—")).toBe(true);
+    expect(model.paymentMatrix.body).toEqual([]);
+    expect(model.periodBuckets.body).toEqual([]);
+  });
+
+  it("maps hour-grain bestSalesDay values to Best sales hour, not Best sales day", () => {
+    const t = getPortalTranslations("en");
+    const model = buildReportsPdfModel({
+      meta: {
+        businessName: "Demo GmbH",
+        storeName: "Main",
+        label: "Yesterday",
+        periodFrom: "2026-11-30",
+        periodTo: "2026-11-30",
+        generatedAt: new Date("2026-12-01T08:00:00.000Z"),
+        timezone: "Europe/Berlin",
+        currency: "TND",
+        locale: "en-GB",
+      },
+      labels: buildReportsDocumentLabels(t),
+      summary: {
+        timezone: "Europe/Berlin",
+        period: "yesterday",
+        from: "2026-11-30",
+        to: "2026-11-30",
+        hasSalesData: true,
+        overview: {
+          revenueMinor: 7000,
+          ordersCount: 2,
+          receiptsCount: 2,
+          refundsCount: 2,
+          averageOrderMinor: 14000,
+          vatMinor: 1117,
+          currency: "TND",
+        },
+        posRevenueCents: 7000,
+        onlineRevenueCents: 0,
+        liveOrdersCount: 2,
+        onlineOrdersCount: 0,
+        revenueSeries: [],
+        salesByHour: [],
+        paymentMethods: {
+          cashMinor: 0,
+          cardMinor: 7000,
+          voucherMinor: 0,
+          otherMinor: 0,
+          currency: "TND",
+        },
+        onlinePaymentSummary: {
+          cashPaidCents: 0,
+          cardPaidCents: 0,
+          onlinePaidCents: 0,
+          pendingCents: 0,
+          currency: "TND",
+        },
+        topProducts: [],
+        topEmployees: [],
+        taxes: {
+          netRevenueMinor: 5883,
+          vatMinor: 1117,
+          grossRevenueMinor: 7000,
+          fiscalReceiptsCount: 2,
+          currency: "TND",
+        },
+        businessTrends: {
+          bestSalesDay: "01:00",
+          bestSalesHour: null,
+          largestReceiptMinor: 14000,
+          mostUsedPayment: "card",
+          mostSoldProduct: "BURGER",
+          currency: "TND",
+        },
+        posFinancial: samplePosFinancial(),
+      },
+    });
+
+    expect(model.businessTrends.some(([k]) => k === "Best sales day")).toBe(false);
+    expect(model.businessTrends.find(([k]) => k === "Best sales hour")?.[1]).toBe(
+      "01:00",
     );
-    expect(model.executiveSummary.find(([k]) => k === "Orders")?.[1]).toBe("6");
-    expect(model.revenueBars).toEqual([]);
+    expect(
+      model.financialSummary.find(([k]) => k.includes("Online"))?.[1],
+    ).not.toBe("—");
   });
 });

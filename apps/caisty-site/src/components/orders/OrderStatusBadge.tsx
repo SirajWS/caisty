@@ -25,6 +25,8 @@ export function OrderStatusBadge({
         return "caisty-badge caisty-badge--success";
       case "cancelled":
         return "caisty-badge caisty-badge--neutral";
+      case "partial_refund":
+        return "caisty-badge caisty-badge--progress";
       case "refunded":
         return "caisty-badge caisty-badge--danger";
       default:

@@ -2,23 +2,15 @@ import { and, eq } from "drizzle-orm";
 
 import { db } from "../db/client.js";
 import { devices } from "../db/schema/devices.js";
+import { posOrders } from "../db/schema/posSync.js";
 import {
-  posOrderLines,
-  posOrders,
-  posReceipts,
-} from "../db/schema/posSync.js";
-import {
-  aggregateEffectivePaymentSummary,
   aggregatePaymentSummary,
   orderLinesLookupKey,
   PORTAL_ORDERS_TIMEZONE,
   type OnlinePaymentSummaryCents,
   type PaymentBucket,
 } from "./portalOrders.js";
-import {
-  asPosQuantity,
-  evaluateSaleFinancialInclusion,
-} from "../../../../packages/business-currency/src/index.ts";
+import { asPosQuantity } from "../../../../packages/business-currency/src/index.ts";
 import { isProviderOrder } from "./orderSource.js";
 import {
   dedupeProviderOrders,
@@ -26,12 +18,12 @@ import {
 } from "./dedupeProviderOrders.js";
 import {
   attachOperationalOnlineCurrency,
-  averageOrderMinor,
-  fetchPaymentsForSalesPeriod,
   fetchPortalSalesPeriodStats,
-  fetchPosTaxStatsForPeriod,
-  paymentRowFinanciallyIncluded,
 } from "./portalSalesSummary.js";
+import {
+  loadPosFinancialReportingBundle,
+  serializeProductReporting,
+} from "./portalFinancialReportingLoad.js";
 import {
   asReportWindow,
   enumerateIsoDates,
@@ -65,12 +57,33 @@ export type PortalReportsRevenuePoint = {
   bucketStart: string;
   revenueMinor: number;
   ordersCount: number;
+  originalGrossMinor?: number;
+  refundedGrossMinor?: number;
+  adjustedGrossMinor?: number;
+  /** Bucket net/VAT from persisted snapshots; null when incomplete. */
+  originalNetMinor?: number | null;
+  refundedNetMinor?: number | null;
+  adjustedNetMinor?: number | null;
+  originalVatMinor?: number | null;
+  refundedVatMinor?: number | null;
+  adjustedVatMinor?: number | null;
+  incompleteNetVat?: boolean;
 };
 
 export type PortalReportsHourlyPoint = {
   hour: number;
   revenueMinor: number;
   ordersCount: number;
+  originalGrossMinor?: number;
+  refundedGrossMinor?: number;
+  adjustedGrossMinor?: number;
+  originalNetMinor?: number | null;
+  refundedNetMinor?: number | null;
+  adjustedNetMinor?: number | null;
+  originalVatMinor?: number | null;
+  refundedVatMinor?: number | null;
+  adjustedVatMinor?: number | null;
+  incompleteNetVat?: boolean;
 };
 
 export type PortalReportsPaymentMethods = {
@@ -131,22 +144,12 @@ export type PortalReportsSummaryData = {
   excludedTransactionCount: number;
   excludedCurrencies: string[];
   hasCurrencyInconsistencies: boolean;
+  posFinancial?: import("./portalFinancialReportingLoad.js").PortalPosFinancialSummary;
+  productReporting?: import("./portalFinancialReportingLoad.js").PortalProductReporting;
 };
 
 function customerDeviceScope(orgId: string, customerId: string) {
   return and(eq(devices.orgId, orgId), eq(devices.customerId, customerId));
-}
-
-function receiptScope(
-  orgId: string,
-  customerId: string,
-  period: SalesPeriodInput,
-) {
-  return and(
-    eq(posReceipts.orgId, orgId),
-    customerDeviceScope(orgId, customerId),
-    sqlInReportWindow(posReceipts.soldAt, asReportWindow(period)),
-  );
 }
 
 function orderScope(
@@ -159,10 +162,6 @@ function orderScope(
     customerDeviceScope(orgId, customerId),
     sqlInReportWindow(posOrders.soldAt, asReportWindow(period)),
   );
-}
-
-function averageOrderMinorLocal(revenueMinor: number, ordersCount: number): number {
-  return averageOrderMinor(revenueMinor, ordersCount);
 }
 
 function formatHourLabel(hour: number): string {
@@ -334,6 +333,153 @@ export function berlinDayBucketKey(value: Date | string): string {
 export function berlinMonthBucketKey(value: Date | string): string {
   const parts = getBerlinDateParts(value);
   return `${String(parts.year).padStart(4, "0")}-${String(parts.month).padStart(2, "0")}-01`;
+}
+
+type SeriesMoneyMovement = {
+  grossMinor: number;
+  netMinor?: number | null;
+  vatMinor?: number | null;
+};
+
+type BucketMoney = {
+  gross: number;
+  net: number;
+  vat: number;
+  incomplete: boolean;
+};
+
+function emptyBucketMoney(): BucketMoney {
+  return { gross: 0, net: 0, vat: 0, incomplete: false };
+}
+
+function addBucketMoney(
+  map: Map<string | number, BucketMoney>,
+  key: string | number,
+  movement: SeriesMoneyMovement,
+) {
+  const current = map.get(key) ?? emptyBucketMoney();
+  current.gross += movement.grossMinor;
+  if (movement.netMinor == null || !Number.isFinite(movement.netMinor)) {
+    current.incomplete = true;
+  } else {
+    current.net += movement.netMinor;
+  }
+  if (movement.vatMinor == null || !Number.isFinite(movement.vatMinor)) {
+    current.incomplete = true;
+  } else {
+    current.vat += movement.vatMinor;
+  }
+  map.set(key, current);
+}
+
+function moneyOrNull(value: number, incomplete: boolean): number | null {
+  return incomplete ? null : value;
+}
+
+export function buildAdjustedRevenueSeries(input: {
+  granularity: RevenueSeriesGranularity;
+  original: Array<SeriesMoneyMovement & { soldAt: string }>;
+  refunded: Array<SeriesMoneyMovement & { occurredAt: string }>;
+  ordersByHour: Map<number, number>;
+  ordersByDay: Map<string, number>;
+  ordersByMonth: Map<string, number>;
+}): PortalReportsRevenuePoint[] {
+  const originalByHour = new Map<number, BucketMoney>();
+  const refundedByHour = new Map<number, BucketMoney>();
+  const originalByDay = new Map<string, BucketMoney>();
+  const refundedByDay = new Map<string, BucketMoney>();
+  const originalByMonth = new Map<string, BucketMoney>();
+  const refundedByMonth = new Map<string, BucketMoney>();
+
+  for (const sale of input.original) {
+    addBucketMoney(originalByHour, berlinHourBucket(sale.soldAt), sale);
+    addBucketMoney(originalByDay, berlinDayBucketKey(sale.soldAt), sale);
+    addBucketMoney(originalByMonth, berlinMonthBucketKey(sale.soldAt), sale);
+  }
+  for (const refund of input.refunded) {
+    addBucketMoney(refundedByHour, berlinHourBucket(refund.occurredAt), refund);
+    addBucketMoney(refundedByDay, berlinDayBucketKey(refund.occurredAt), refund);
+    addBucketMoney(refundedByMonth, berlinMonthBucketKey(refund.occurredAt), refund);
+  }
+
+  const point = (
+    label: string,
+    bucketStart: string,
+    original: BucketMoney,
+    refunded: BucketMoney,
+    ordersCount: number,
+  ): PortalReportsRevenuePoint => {
+    const incomplete = original.incomplete || refunded.incomplete;
+    return {
+      label,
+      bucketStart,
+      originalGrossMinor: original.gross,
+      refundedGrossMinor: refunded.gross,
+      adjustedGrossMinor: original.gross - refunded.gross,
+      revenueMinor: original.gross - refunded.gross,
+      ordersCount,
+      originalNetMinor: moneyOrNull(original.net, original.incomplete),
+      refundedNetMinor: moneyOrNull(refunded.net, refunded.incomplete),
+      adjustedNetMinor: moneyOrNull(original.net - refunded.net, incomplete),
+      originalVatMinor: moneyOrNull(original.vat, original.incomplete),
+      refundedVatMinor: moneyOrNull(refunded.vat, refunded.incomplete),
+      adjustedVatMinor: moneyOrNull(original.vat - refunded.vat, incomplete),
+      incompleteNetVat: incomplete,
+    };
+  };
+
+  if (input.granularity === "hour") {
+    const hours = [
+      ...new Set([
+        ...originalByHour.keys(),
+        ...refundedByHour.keys(),
+        ...input.ordersByHour.keys(),
+      ]),
+    ].sort((a, b) => a - b);
+    return hours.map((hour) =>
+      point(
+        formatHourLabel(hour),
+        new Date(Date.UTC(1970, 0, 1, hour, 0, 0)).toISOString(),
+        originalByHour.get(hour) ?? emptyBucketMoney(),
+        refundedByHour.get(hour) ?? emptyBucketMoney(),
+        input.ordersByHour.get(hour) ?? 0,
+      ),
+    );
+  }
+  if (input.granularity === "day") {
+    const days = [
+      ...new Set([
+        ...originalByDay.keys(),
+        ...refundedByDay.keys(),
+        ...input.ordersByDay.keys(),
+      ]),
+    ].sort();
+    return days.map((day) =>
+      point(
+        day,
+        new Date(`${day}T00:00:00.000Z`).toISOString(),
+        originalByDay.get(day) ?? emptyBucketMoney(),
+        refundedByDay.get(day) ?? emptyBucketMoney(),
+        input.ordersByDay.get(day) ?? 0,
+      ),
+    );
+  }
+  const months = [
+    ...new Set([
+      ...originalByMonth.keys(),
+      ...refundedByMonth.keys(),
+      ...input.ordersByMonth.keys(),
+    ]),
+  ].sort();
+  return months.map((month) =>
+    point(
+      month.slice(0, 7),
+      new Date(`${month}T00:00:00.000Z`).toISOString(),
+      originalByMonth.get(month) ?? emptyBucketMoney(),
+      refundedByMonth.get(month) ?? emptyBucketMoney(),
+      input.ordersByMonth.get(month) ?? 0,
+    ),
+  );
 }
 
 function incrementCount(map: Map<string | number, number>, key: string | number) {
@@ -547,6 +693,16 @@ export function fillCustomRevenueSeries(
         bucketStart: new Date(Date.UTC(1970, 0, 1, hour, 0, 0)).toISOString(),
         revenueMinor: 0,
         ordersCount: 0,
+        originalGrossMinor: 0,
+        refundedGrossMinor: 0,
+        adjustedGrossMinor: 0,
+        originalNetMinor: 0,
+        refundedNetMinor: 0,
+        adjustedNetMinor: 0,
+        originalVatMinor: 0,
+        refundedVatMinor: 0,
+        adjustedVatMinor: 0,
+        incompleteNetVat: false,
       });
     }
     return filled;
@@ -562,6 +718,16 @@ export function fillCustomRevenueSeries(
         bucketStart,
         revenueMinor: 0,
         ordersCount: 0,
+        originalGrossMinor: 0,
+        refundedGrossMinor: 0,
+        adjustedGrossMinor: 0,
+        originalNetMinor: 0,
+        refundedNetMinor: 0,
+        adjustedNetMinor: 0,
+        originalVatMinor: 0,
+        refundedVatMinor: 0,
+        adjustedVatMinor: 0,
+        incompleteNetVat: false,
       };
     });
   }
@@ -576,6 +742,16 @@ export function fillCustomRevenueSeries(
       bucketStart,
       revenueMinor: 0,
       ordersCount: 0,
+      originalGrossMinor: 0,
+      refundedGrossMinor: 0,
+      adjustedGrossMinor: 0,
+      originalNetMinor: 0,
+      refundedNetMinor: 0,
+      adjustedNetMinor: 0,
+      originalVatMinor: 0,
+      refundedVatMinor: 0,
+      adjustedVatMinor: 0,
+      incompleteNetVat: false,
     };
   });
 }
@@ -602,6 +778,8 @@ export function buildPortalReportsResponse(input: {
   excludedTransactionCount?: number;
   excludedCurrencies?: string[];
   hasCurrencyInconsistencies?: boolean;
+  posFinancial?: import("./portalFinancialReportingLoad.js").PortalPosFinancialSummary;
+  productReporting?: import("./portalFinancialReportingLoad.js").PortalProductReporting;
 }): PortalReportsSummaryData {
   const hasSalesData =
     input.overview.ordersCount > 0 ||
@@ -617,7 +795,10 @@ export function buildPortalReportsResponse(input: {
     ...(input.period === "custom"
       ? { from: input.from, to: input.to }
       : {}),
-    hasSalesData,
+    hasSalesData:
+      hasSalesData ||
+      Boolean(input.posFinancial?.original.receiptCount) ||
+      Boolean(input.posFinancial?.counts.confirmedRefundEventCount),
     mixedCurrency: Boolean(input.mixedCurrency),
     financialCurrency: input.financialCurrency ?? input.overview.currency ?? "",
     includedTransactionCount: input.includedTransactionCount ?? 0,
@@ -637,6 +818,8 @@ export function buildPortalReportsResponse(input: {
     topEmployees: [],
     taxes: input.taxes,
     businessTrends: input.businessTrends,
+    posFinancial: input.posFinancial,
+    productReporting: input.productReporting,
   };
 }
 
@@ -650,10 +833,9 @@ export async function fetchPortalReportsSummary(input: {
   const period = window;
   const granularity = revenueSeriesGranularityForWindow(window);
 
-  const [periodStats, paymentRows, orderRows, receiptRows, topProductLineRows] =
+  const [periodStats, orderRows, financialBundle] =
     await Promise.all([
       fetchPortalSalesPeriodStats({ orgId, customerId, period }),
-      fetchPaymentsForSalesPeriod({ orgId, customerId, period }),
       db
         .select({
           id: posOrders.id,
@@ -669,195 +851,147 @@ export async function fetchPortalReportsSummary(input: {
         .from(posOrders)
         .innerJoin(devices, eq(posOrders.deviceId, devices.id))
         .where(orderScope(orgId, customerId, period)),
-      db
-        .select({
-          deviceId: posReceipts.deviceId,
-          localOrderId: posReceipts.localOrderId,
-          orderId: posOrders.id,
-          platform: posOrders.platform,
-          soldAt: posReceipts.soldAt,
-          grossCents: posReceipts.grossCents,
-          netCents: posReceipts.netCents,
-          taxCents: posReceipts.taxCents,
-          status: posReceipts.status,
-          fiscalStatus: posReceipts.fiscalStatus,
-          currency: posReceipts.currency,
-          orderCurrency: posOrders.currency,
-        })
-        .from(posReceipts)
-        .innerJoin(devices, eq(posReceipts.deviceId, devices.id))
-        .leftJoin(
-          posOrders,
-          and(
-            eq(posReceipts.orgId, posOrders.orgId),
-            eq(posReceipts.deviceId, posOrders.deviceId),
-            eq(posReceipts.localOrderId, posOrders.localOrderId),
-          ),
-        )
-        .where(receiptScope(orgId, customerId, period)),
-      db
-        .select({
-          orderId: posOrders.id,
-          productName: posOrderLines.productName,
-          quantity: posOrderLines.quantity,
-          lineTotalCents: posOrderLines.lineTotalCents,
-          orderCurrency: posOrders.currency,
-        })
-        .from(posOrderLines)
-        .innerJoin(posOrders, eq(posOrderLines.orderId, posOrders.id))
-        .innerJoin(devices, eq(posOrders.deviceId, devices.id))
-        .where(orderScope(orgId, customerId, period)),
+      loadPosFinancialReportingBundle({ orgId, customerId, period }),
     ]);
+  const posFinancial = financialBundle.finance;
+  const productReporting = serializeProductReporting(financialBundle.aggregation);
 
   const winners = selectReportOrderWinners(orderRows);
-  const winnerKeys = reportWinnerOrderKeys(winners);
-
-  const includedReceipts = receiptRows.filter((row) =>
-    receiptIncludedInReportAggregates(row, winnerKeys),
-  );
   const financialCurrency = periodStats.financialCurrency;
-  const financialReceipts = includedReceipts.filter((row) =>
-    evaluateSaleFinancialInclusion({
-      activeCurrency: financialCurrency,
-      sources: [
-        { currency: row.currency },
-        ...(row.orderId ? [{ currency: row.orderCurrency }] : []),
-      ],
-    }).included,
-  );
-  const financialWinnerOrderIds = new Set(
-    winners
-      .filter((row) =>
-        evaluateSaleFinancialInclusion({
-          activeCurrency: financialCurrency,
-          sources: [{ currency: row.currency }],
-        }).included,
-      )
-      .map((row) => row.id),
-  );
 
-  const taxStats = aggregateReportTaxStats(financialReceipts);
-  const mixedCurrency = periodStats.mixedCurrency;
-  const currency = financialCurrency;
-  const posTaxes = await fetchPosTaxStatsForPeriod({
-    orgId,
-    customerId,
-    period,
-    financialCurrency,
-  });
-
+  const mixedCurrency = posFinancial.mixedCurrency || periodStats.mixedCurrency;
+  const currency = posFinancial.currency || financialCurrency;
   const ordersCount = periodStats.ordersCount;
-  const receiptsCount = periodStats.receiptsCount;
-  const revenueMinor = periodStats.revenueCents;
-  const vatMinor = posTaxes.vatMinor;
-  const largestReceiptMinor = taxStats.largest;
-
-  const paymentSummary = aggregateEffectivePaymentSummary(
-    paymentRows.filter((row) =>
-      paymentRowFinanciallyIncluded(row, financialCurrency),
-    ),
-  );
+  const exclusionTotal =
+    posFinancial.exclusions.foreignCurrency +
+    posFinancial.exclusions.missingCurrency +
+    posFinancial.exclusions.unsupportedCurrency +
+    posFinancial.exclusions.invalidFinancial +
+    posFinancial.exclusions.inconsistentCurrency;
 
   const ordersByHour = countOrdersByBerlinHour(winners);
   const ordersByDay = countOrdersByBerlinDay(winners);
   const ordersByMonth = countOrdersByBerlinMonth(winners);
 
-  const kpiRevenueByHour = sumReceiptRevenueByBerlinHour(financialReceipts, {
-    kpiOnly: true,
-  });
-  const kpiRevenueByDay = sumReceiptRevenueByBerlinDay(financialReceipts, {
-    kpiOnly: true,
-  });
-  const kpiRevenueByMonth = sumReceiptRevenueByBerlinMonth(financialReceipts, {
-    kpiOnly: true,
-  });
-  // salesByHour historically summed all receipt gross (not KPI-filtered).
-  const allRevenueByHour = sumReceiptRevenueByBerlinHour(financialReceipts, {
-    kpiOnly: false,
-  });
-
-  const revenueSeries = buildRevenueSeriesFromBuckets({
+  const revenueSeries = buildAdjustedRevenueSeries({
     granularity,
-    revenueByHour: kpiRevenueByHour,
+    original: financialBundle.aggregation.originalMovements,
+    refunded: financialBundle.aggregation.refundedMovements,
     ordersByHour,
-    revenueByDay: kpiRevenueByDay,
     ordersByDay,
-    revenueByMonth: kpiRevenueByMonth,
     ordersByMonth,
   });
 
+  const hourlySeries = buildAdjustedRevenueSeries({
+    granularity: "hour",
+    original: financialBundle.aggregation.originalMovements,
+    refunded: financialBundle.aggregation.refundedMovements,
+    ordersByHour,
+    ordersByDay,
+    ordersByMonth,
+  });
   const salesByHour = fillSalesByHour24(
-    Array.from({ length: 24 }, (_, hour) => ({
-      hour,
-      revenueMinor: allRevenueByHour.get(hour) ?? 0,
-      ordersCount: ordersByHour.get(hour) ?? 0,
+    hourlySeries.map((point) => ({
+      hour: Number.parseInt(point.label.slice(0, 2), 10),
+      revenueMinor: point.adjustedGrossMinor ?? point.revenueMinor,
+      ordersCount: point.ordersCount,
+      originalGrossMinor: point.originalGrossMinor,
+      refundedGrossMinor: point.refundedGrossMinor,
+      adjustedGrossMinor: point.adjustedGrossMinor,
+      originalNetMinor: point.originalNetMinor,
+      refundedNetMinor: point.refundedNetMinor,
+      adjustedNetMinor: point.adjustedNetMinor,
+      originalVatMinor: point.originalVatMinor,
+      refundedVatMinor: point.refundedVatMinor,
+      adjustedVatMinor: point.adjustedVatMinor,
+      incompleteNetVat: point.incompleteNetVat,
     })),
   );
 
-  const topProducts = aggregateTopProductsFromWinnerLines(
-    topProductLineRows.filter(
-      (row) =>
-        financialWinnerOrderIds.has(row.orderId) &&
-        evaluateSaleFinancialInclusion({
-          activeCurrency: financialCurrency,
-          sources: [{ currency: row.orderCurrency }],
-        }).included,
-    ),
-    financialWinnerOrderIds,
+  const rankedGroups = [...productReporting.nameGroups].sort(
+    (a, b) =>
+      b.adjustedGrossMinor - a.adjustedGrossMinor ||
+      a.productName.localeCompare(b.productName),
   );
+  const topProducts: PortalReportsTopProduct[] = rankedGroups.map((group) => ({
+    productName: group.productName,
+    quantity: group.adjustedQuantity ?? 0,
+    revenueMinor: group.adjustedGrossMinor,
+    category: group.skuCount > 1 ? `${group.skuCount} SKUs` : null,
+  }));
 
   const bestSeriesPoint = revenueSeries.reduce<PortalReportsRevenuePoint | null>(
     (best, point) => {
-      if (!best || point.revenueMinor > best.revenueMinor) return point;
+      const value = point.adjustedGrossMinor ?? point.revenueMinor;
+      const bestValue = best?.adjustedGrossMinor ?? best?.revenueMinor ?? Number.NEGATIVE_INFINITY;
+      if (!best || value > bestValue) return point;
       return best;
     },
     null,
   );
+  const bestAdjusted = bestSeriesPoint?.adjustedGrossMinor ?? bestSeriesPoint?.revenueMinor ?? 0;
 
   const bestHourPoint = salesByHour.reduce<PortalReportsHourlyPoint | null>(
     (best, point) => {
-      if (!best || point.revenueMinor > best.revenueMinor) return point;
+      const value = point.adjustedGrossMinor ?? point.revenueMinor;
+      const bestValue = best?.adjustedGrossMinor ?? best?.revenueMinor ?? Number.NEGATIVE_INFINITY;
+      if (!best || value > bestValue) return point;
       return best;
     },
     null,
   );
+  const bestHourAdjusted =
+    bestHourPoint?.adjustedGrossMinor ?? bestHourPoint?.revenueMinor ?? 0;
 
+  const combinedAdjustedMinor =
+    posFinancial.adjusted.grossMinor + periodStats.onlineRevenueCents;
   const overview: PortalReportsOverview = {
-    revenueMinor,
+    revenueMinor: combinedAdjustedMinor,
     ordersCount,
-    receiptsCount,
-    refundsCount: periodStats.refundsCount,
-    averageOrderMinor: averageOrderMinorLocal(
-      revenueMinor,
-      periodStats.includedTransactionCount,
-    ),
-    vatMinor,
+    receiptsCount: posFinancial.original.receiptCount,
+    refundsCount: posFinancial.counts.confirmedRefundEventCount,
+    averageOrderMinor: posFinancial.averageOriginalReceiptMinor,
+    vatMinor: posFinancial.adjusted.vatMinor,
     currency,
   };
 
   const paymentMethods: PortalReportsPaymentMethods = {
-    cashMinor: paymentSummary.cashCents,
-    cardMinor: paymentSummary.cardCents,
-    voucherMinor: paymentSummary.voucherCents,
-    otherMinor: paymentSummary.otherCents,
-    currency,
+    cashMinor: posFinancial.adjusted.payments.cashMinor,
+    cardMinor: posFinancial.adjusted.payments.cardMinor,
+    voucherMinor: posFinancial.adjusted.payments.voucherMinor,
+    otherMinor: posFinancial.adjusted.payments.otherMinor,
+    currency: posFinancial.currency || currency,
   };
 
   const taxes: PortalReportsTaxes = {
-    netRevenueMinor: posTaxes.netRevenueMinor,
-    vatMinor: posTaxes.vatMinor,
-    grossRevenueMinor: posTaxes.grossRevenueMinor,
-    fiscalReceiptsCount: posTaxes.fiscalReceiptsCount,
-    currency: posTaxes.currency || currency,
+    netRevenueMinor: posFinancial.adjusted.netMinor,
+    vatMinor: posFinancial.adjusted.vatMinor,
+    grossRevenueMinor: posFinancial.adjusted.grossMinor,
+    fiscalReceiptsCount: posFinancial.fiscalReceiptsCount,
+    currency: posFinancial.currency || currency,
   };
 
+  const originalPaymentsForTrend = {
+    cashCents: posFinancial.original.payments.cashMinor,
+    cardCents: posFinancial.original.payments.cardMinor,
+    voucherCents: posFinancial.original.payments.voucherMinor,
+    otherCents: posFinancial.original.payments.otherMinor,
+  };
+  const largestOriginal = financialBundle.aggregation.originalMovements.reduce(
+    (max, row) => (row.grossMinor > max ? row.grossMinor : max),
+    0,
+  );
+
   const businessTrends: PortalReportsBusinessTrends = {
-    bestSalesDay: bestSeriesPoint?.label ?? null,
-    bestSalesHour: bestHourPoint ? formatHourLabel(bestHourPoint.hour) : null,
-    largestReceiptMinor,
-    mostUsedPayment: pickMostUsedPayment(paymentSummary),
-    mostSoldProduct: topProducts[0]?.productName ?? null,
-    currency,
+    bestSalesDay: bestAdjusted > 0 ? bestSeriesPoint?.label ?? null : null,
+    bestSalesHour:
+      bestHourAdjusted > 0 && bestHourPoint
+        ? formatHourLabel(bestHourPoint.hour)
+        : null,
+    largestReceiptMinor: largestOriginal,
+    mostUsedPayment: pickMostUsedPayment(originalPaymentsForTrend),
+    mostSoldProduct: rankedGroups[0]?.productName ?? null,
+    currency: posFinancial.currency || currency,
   };
 
   const filledSeries =
@@ -870,7 +1004,7 @@ export async function fetchPortalReportsSummary(input: {
     from: window.kind === "custom" ? window.from : undefined,
     to: window.kind === "custom" ? window.to : undefined,
     overview,
-    posRevenueCents: periodStats.posRevenueCents,
+    posRevenueCents: posFinancial.adjusted.grossMinor,
     onlineRevenueCents: periodStats.onlineRevenueCents,
     liveOrdersCount: periodStats.liveOrdersCount,
     onlineOrdersCount: periodStats.onlineOrdersCount,
@@ -885,10 +1019,18 @@ export async function fetchPortalReportsSummary(input: {
     taxes,
     businessTrends,
     mixedCurrency,
-    financialCurrency,
+    financialCurrency: currency,
     includedTransactionCount: periodStats.includedTransactionCount,
-    excludedTransactionCount: periodStats.excludedTransactionCount,
-    excludedCurrencies: periodStats.excludedCurrencies,
-    hasCurrencyInconsistencies: periodStats.hasCurrencyInconsistencies,
+    excludedTransactionCount: exclusionTotal,
+    excludedCurrencies:
+      posFinancial.exclusions.foreignCurrency > 0
+        ? periodStats.excludedCurrencies
+        : [],
+    hasCurrencyInconsistencies:
+      posFinancial.exclusions.inconsistentCurrency > 0 ||
+      posFinancial.exclusions.invalidFinancial > 0 ||
+      posFinancial.exclusions.missingCurrency > 0,
+    posFinancial,
+    productReporting,
   });
 }

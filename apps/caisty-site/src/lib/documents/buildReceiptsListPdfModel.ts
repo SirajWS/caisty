@@ -25,6 +25,9 @@ export type ReceiptsListDocumentLabels = {
   paymentSummary: string;
   paymentTotal: string;
   kpiPosRevenue: string;
+  kpiOriginalPosRevenue?: string;
+  kpiConfirmedRefunds?: string;
+  kpiAdjustedPosRevenue?: string;
   kpiReceipts: string;
   kpiActiveReceipts: string;
   kpiPrinted: string;
@@ -40,8 +43,12 @@ export type ReceiptsListDocumentLabels = {
   colDate: string;
   colTime: string;
   colCashier: string;
+  colDevice?: string;
   colPayment: string;
   colAmount: string;
+  colOriginal?: string;
+  colRefunded?: string;
+  colRemaining?: string;
   colStatus: string;
   colFiscal: string;
   colPrintCount: string;
@@ -51,6 +58,10 @@ export type ReceiptsListDocumentLabels = {
   statusPartialRefund: string;
   statusVoided: string;
   dash: string;
+  reportingSource?: string;
+  reportingScope?: string;
+  reportingPeriod?: string;
+  periodLabel?: string;
 };
 
 export type ReceiptsListPdfModel = {
@@ -104,46 +115,69 @@ export function buildReceiptsListPdfModel(input: {
     dash,
   };
 
-  const pos = summary.paymentSummary;
-  const paymentTotal =
-    (pos.cashCents ?? 0) +
-    (pos.cardCents ?? 0) +
-    (pos.voucherCents ?? 0) +
-    (pos.otherCents ?? 0);
+  const finance = page.summary.posFinancial ?? page.posFinancial;
+  const originalLabel = labels.kpiOriginalPosRevenue ?? labels.kpiPosRevenue;
+  const refundedLabel = labels.kpiConfirmedRefunds ?? labels.kpiRefunds;
+  const adjustedLabel = labels.kpiAdjustedPosRevenue ?? labels.kpiPosRevenue;
 
   return {
     exportsFullList: true,
     summary: [
-      [labels.kpiPosRevenue, money(summary.posRevenueCents)],
+      [
+        originalLabel,
+        finance ? money(finance.original.grossMinor) : dash,
+      ],
+      [
+        refundedLabel,
+        finance ? money(finance.refunded.grossMinor) : dash,
+      ],
+      [
+        adjustedLabel,
+        finance ? money(finance.adjusted.grossMinor) : dash,
+      ],
       [labels.kpiReceipts, String(summary.receiptsCount)],
       [labels.kpiActiveReceipts, String(summary.activeCount)],
       [labels.kpiPrinted, String(summary.printedCount)],
       [labels.kpiReprinted, String(summary.reprintedCount)],
       [labels.kpiRefunds, String(summary.refundsCount)],
     ],
-    payments: [
-      [labels.paymentCash, money(pos.cashCents)],
-      [labels.paymentCard, money(pos.cardCents)],
-      [labels.paymentVoucher, money(pos.voucherCents)],
-      [labels.paymentOther, money(pos.otherCents)],
-      [labels.paymentTotal, money(paymentTotal)],
-    ],
+    payments: finance
+      ? [
+          [labels.paymentCash, money(finance.adjusted.payments.cashMinor)],
+          [labels.paymentCard, money(finance.adjusted.payments.cardMinor)],
+          [labels.paymentVoucher, money(finance.adjusted.payments.voucherMinor)],
+          [labels.paymentOther, money(finance.adjusted.payments.otherMinor)],
+          [labels.paymentTotal, money(finance.adjusted.grossMinor)],
+        ]
+      : [
+          [labels.paymentCash, dash],
+          [labels.paymentCard, dash],
+          [labels.paymentVoucher, dash],
+          [labels.paymentOther, dash],
+          [labels.paymentTotal, dash],
+        ],
     table: {
       title: labels.tableTitle,
       head: [
         labels.colReceiptNumber,
         labels.colDate,
         labels.colTime,
-        labels.colCashier,
+        labels.colDevice || labels.colCashier,
         labels.colPayment,
-        labels.colAmount,
+        labels.colOriginal || labels.colAmount,
+        labels.colRefunded || "Refunded",
+        labels.colRemaining || "Remaining",
         labels.colStatus,
         labels.colFiscal,
-        labels.colPrintCount,
-        labels.colLastEvent,
       ],
       body: page.receipts.map((receipt) => {
         const issued = receipt.issuedAt;
+        const original = receipt.amountCents;
+        const refunded = receipt.refundedAmountCents ?? 0;
+        const remaining =
+          receipt.remainingAmountCents != null
+            ? receipt.remainingAmountCents
+            : Math.max(0, original - refunded);
         return [
           receipt.receiptNumber?.trim() || receipt.localReceiptId || dash,
           issued
@@ -152,17 +186,16 @@ export function buildReceiptsListPdfModel(input: {
                 ?.trim() || dash
             : dash,
           formatDocumentTime(issued, locale, timezone, dash),
-          receipt.cashier?.trim() || dash,
+          receipt.deviceName?.trim() ||
+            receipt.stationCode?.trim() ||
+            receipt.cashier?.trim() ||
+            dash,
           formatPaymentMethodLabel(receipt.paymentMethod, paymentLabels),
-          money(receipt.amountCents),
+          money(original),
+          money(refunded),
+          money(remaining),
           statusLabel(receipt.status, labels),
           formatStatusLabel(receipt.fiscalStatus, dash),
-          receipt.printStatus === "unknown"
-            ? dash
-            : String(receipt.printCount ?? 0),
-          receipt.printStatus === "unknown"
-            ? dash
-            : receipt.lastEventType?.trim() || dash,
         ];
       }),
       empty: labels.tableEmpty,

@@ -30,6 +30,7 @@ import { registerPortalOrdersRoutes } from "./routes/portal-orders.js";
 import { registerPortalDashboardRoutes } from "./routes/portal-dashboard.js";
 import { registerPortalReportsRoutes } from "./routes/portal-reports.js";
 import { registerPortalReceiptsRoutes } from "./routes/portal-receipts.js";
+import { registerPortalRefundsRoutes } from "./routes/portal-refunds.js";
 import { registerPortalShiftsRoutes } from "./routes/portal-shifts.js";
 import { registerPortalSupportRoutes } from "./routes/portal-support.js";
 import { registerPortalTrialLicenseRoutes } from "./routes/portal-trial-license.js";
@@ -48,6 +49,7 @@ import { registerPosCatalogRoutes } from "./routes/pos-catalog.js";
 import { registerPosCatalogWriteRoutes } from "./routes/pos-catalog-write.js";
 import { registerPublicCatalogMediaRoutes } from "./routes/public-catalog-media.js";
 import { registerPosSyncRoutes } from "./routes/pos-sync.js";
+import { registerPosReportsRoutes } from "./routes/pos-reports.js";
 import { registerCountryConfigRoutes } from "./routes/country-config.js";
 import { registerAdminFiscalRoutes } from "./routes/admin/fiscal.js";
 import { registerAdminReceiptsRoutes } from "./routes/admin/receipts.js";
@@ -138,6 +140,7 @@ export async function buildServer() {
   await registerPortalDashboardRoutes(app);
   await registerPortalReportsRoutes(app);
   await registerPortalReceiptsRoutes(app);
+  await registerPortalRefundsRoutes(app);
   await registerPortalShiftsRoutes(app);
   await registerPortalTrialLicenseRoutes(app);
   await registerPortalSupportRoutes(app);
@@ -186,6 +189,7 @@ export async function buildServer() {
   await registerPosCatalogRoutes(app);
   await registerPosCatalogWriteRoutes(app);
   await registerPosRefundRoutes(app);
+  await registerPosReportsRoutes(app);
   await registerPublicCatalogMediaRoutes(app);
   await registerPosSyncRoutes(app);
 

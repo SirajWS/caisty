@@ -2,6 +2,10 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import { fetchPortalDashboardBundle } from "../lib/portalPosSales.js";
 import { verifyPortalToken } from "../lib/portalJwt.js";
+import {
+  parsePortalReportsSummaryQuery,
+  PortalReportsQueryError,
+} from "../lib/portalReportsPeriod.js";
 
 interface PortalJwtPayload {
   customerId: string;
@@ -34,11 +38,22 @@ export async function registerPortalDashboardRoutes(app: FastifyInstance) {
     }
 
     try {
+      const query = (request.query ?? {}) as {
+        period?: unknown;
+        from?: unknown;
+        to?: unknown;
+      };
+      const period = parsePortalReportsSummaryQuery(query);
       return await fetchPortalDashboardBundle({
         orgId: payload.orgId,
         customerId: payload.customerId,
+        period,
       });
     } catch (err: unknown) {
+      if (err instanceof PortalReportsQueryError) {
+        reply.code(err.statusCode);
+        return { ok: false, error: err.code, message: err.message };
+      }
       request.log.error(
         { err, customerId: payload.customerId },
         "GET /portal/dashboard/summary failed",
