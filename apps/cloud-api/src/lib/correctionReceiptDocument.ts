@@ -155,6 +155,13 @@ export type CorrectionDocumentSummary = Pick<
   | "occurredAt"
   | "refundReasonCode"
   | "refundReasonLabel"
+  | "actorId"
+  | "employeeId"
+  | "employeeName"
+  | "refundDeviceId"
+  | "refundStationCode"
+  | "originalStationCode"
+  | "originalPaymentMethod"
   | "refundClassification"
   | "currency"
   | "currencyPrecision"
@@ -375,6 +382,15 @@ export function summarizeCorrectionDocument(
     occurredAt: document.occurredAt,
     refundReasonCode: document.refundReasonCode,
     refundReasonLabel: document.refundReasonLabel,
+    // REPORTS.UI.1 — identity/display fields for POS lists and exports; actorId
+    // stays the original audit actor.
+    actorId: document.actorId,
+    employeeId: document.employeeId,
+    employeeName: document.employeeName,
+    refundDeviceId: document.refundDeviceId,
+    refundStationCode: document.refundStationCode,
+    originalStationCode: document.originalStationCode,
+    originalPaymentMethod: document.originalPaymentMethod,
     refundClassification: document.refundClassification,
     currency: document.currency,
     currencyPrecision: document.currencyPrecision,

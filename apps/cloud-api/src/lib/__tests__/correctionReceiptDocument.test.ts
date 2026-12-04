@@ -7,6 +7,7 @@ import {
   isConfirmedMonetaryRefundEvent,
   paginateCorrectionDocuments,
   parseCorrectionPagination,
+  summarizeCorrectionDocument,
   type CorrectionEventRecord,
   type CorrectionOriginalReceipt,
 } from "../correctionReceiptDocument.js";
@@ -550,5 +551,33 @@ describe("EMP.1e correction document employee and station", () => {
     expect(legacy.employeeId).toBeNull();
     expect(legacy.employeeName).toBeNull();
     expect(legacy.refundStationCode).toBeNull();
+  });
+});
+
+describe("REPORTS.UI.1 correction list summary keeps identity", () => {
+  it("includes employee, audit actor and station codes in the list summary", () => {
+    const base = v2First();
+    const withEmployee = {
+      ...base,
+      payload: { ...(base.payload as Record<string, unknown>), actorEmployeeId: "emp-1", actorEmployeeName: "khalil" },
+    };
+    const [doc] = buildCorrectionReceiptDocuments({
+      receipt: v2Receipt,
+      events: [withEmployee],
+      stationCodes: new Map([[DEVICE, "K20"]]),
+    });
+    const summary = summarizeCorrectionDocument(doc);
+    expect(summary).toMatchObject({
+      employeeId: "emp-1",
+      employeeName: "khalil",
+      actorId: "portal:cust",
+      refundStationCode: "K20",
+      originalStationCode: "K20",
+      originalPaymentMethod: doc.originalPaymentMethod,
+      refundedGrossAmountCents: doc.refundedGrossAmountCents,
+    });
+    const [legacy] = buildCorrectionReceiptDocuments({ receipt: v2Receipt, events: [v2First()] });
+    expect(summarizeCorrectionDocument(legacy).employeeName).toBeNull();
+    expect(summarizeCorrectionDocument(legacy).actorId).toBe("portal:cust");
   });
 });
