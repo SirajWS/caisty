@@ -670,7 +670,8 @@ export const portalAr: PortalTranslations = {
     correctionAdditional: "معلومات إضافية",
     originalGross: "إجمالي الإيصال الأصلي",
     refundReason: "سبب الاسترداد",
-    correctionActor: "المنفّذ",
+    correctionActor: "تم الاسترداد بواسطة",
+    correctionOwnerAuthorization: "تفويض المالك",
     refundDevice: "جهاز الاسترداد",
     payoutStatus: "حالة دفع المزود",
     currentProfileNote:
@@ -755,6 +756,7 @@ export const portalAr: PortalTranslations = {
     viewCorrection: "عرض مستند التصحيح",
     closeDetail: "إغلاق",
     readOnlyNotice: "هذه الصفحة للعرض فقط. لا يمكن تنفيذ استردادات من هنا.",
+    ownerAuthorization: "تفويض المالك",
     exportTooLarge: "التصدير كبير جداً. ضيّق عوامل التصفية وحاول مرة أخرى.",
   },
   reports: {

@@ -4,6 +4,7 @@ import {
   formatDocumentMoney,
 } from "../documents/formatters";
 import { appliedPeriodLabel } from "../reports/reportsPeriod";
+import { refundActorLabel } from "./refundActorLabel";
 import type { DerivedRefundsState, RefundsData, RefundsTableRow } from "./types";
 
 function money(
@@ -85,7 +86,7 @@ export function deriveRefundsState(input: {
       paymentLabel: event.paymentMethod || (event.financialApplicable ? dash : na),
       originDeviceLabel: event.originDeviceName || dash,
       execDeviceLabel: event.executionDeviceName || dash,
-      actorLabel: event.actor || dash,
+      actorLabel: refundActorLabel(event, r.ownerAuthorization) || dash,
       statusLabel: typeLabel(event.eventType),
     };
   });

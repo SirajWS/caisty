@@ -7,6 +7,7 @@ import {
 import type { DocumentMeta } from "./types";
 import type { PortalRefundsResponse } from "../portalApi";
 import type { PortalTranslations } from "../translations/portal";
+import { refundActorLabel } from "../refunds/refundActorLabel";
 
 export type RefundsDocumentLabels = {
   brandCloud: string;
@@ -39,6 +40,15 @@ export type RefundsDocumentLabels = {
   colRefunded: string;
   colEstimated: string;
   colDevice: string;
+  colActor: string;
+  ownerAuthorization: string;
+  summaryRefundedNet: string;
+  paymentCash: string;
+  paymentCard: string;
+  paymentVoucher: string;
+  paymentOther: string;
+  paymentUnallocated: string;
+  paymentTotal: string;
   typePartial: string;
   typeFull: string;
   typeUnpaid: string;
@@ -84,6 +94,15 @@ export function buildRefundsDocumentLabels(
     colRefunded: r.colRefunded,
     colEstimated: r.colEstimated,
     colDevice: r.colOriginDevice,
+    colActor: r.colActor,
+    ownerAuthorization: r.ownerAuthorization,
+    summaryRefundedNet: r.summaryRefundedNet,
+    paymentCash: t.receipts.paymentCash,
+    paymentCard: t.receipts.paymentCard,
+    paymentVoucher: t.receipts.paymentVoucher,
+    paymentOther: t.receipts.paymentOther,
+    paymentUnallocated: t.dashboard.live.financeUnallocated,
+    paymentTotal: pdf.paymentTotal,
     typePartial: r.typePartial,
     typeFull: r.typeFull,
     typeUnpaid: r.typeUnpaid,
@@ -128,7 +147,7 @@ export function exportRefundsPdf(input: RefundsDocumentInput): void {
   pdf.drawSectionTitle(labels.financialSummaryTitle, { reserve: 40 });
   pdf.drawKeyValueRows([
     [labels.summaryRefundedGross, money(page.summary.confirmedRefundedGrossMinor)],
-    ["Net", money(page.summary.confirmedRefundedNetMinor)],
+    [labels.summaryRefundedNet, money(page.summary.confirmedRefundedNetMinor)],
     ["VAT", money(page.summary.confirmedRefundedVatMinor)],
     [labels.summaryRefundEvents, String(page.summary.confirmedRefundEventCount)],
     [labels.summaryAffected, String(page.summary.distinctAffectedReceipts)],
@@ -137,12 +156,12 @@ export function exportRefundsPdf(input: RefundsDocumentInput): void {
 
   pdf.drawSectionTitle(labels.paymentTitle, { reserve: 36 });
   pdf.drawKeyValueRows([
-    ["CASH", money(page.summary.payments.cashMinor)],
-    ["CARD", money(page.summary.payments.cardMinor)],
-    ["VOUCHER", money(page.summary.payments.voucherMinor)],
-    ["OTHER", money(page.summary.payments.otherMinor)],
-    ["UNALLOCATED", money(page.summary.payments.unallocatedMinor)],
-    ["TOTAL", money(page.summary.payments.totalMinor)],
+    [labels.paymentCash, money(page.summary.payments.cashMinor)],
+    [labels.paymentCard, money(page.summary.payments.cardMinor)],
+    [labels.paymentVoucher, money(page.summary.payments.voucherMinor)],
+    [labels.paymentOther, money(page.summary.payments.otherMinor)],
+    [labels.paymentUnallocated, money(page.summary.payments.unallocatedMinor)],
+    [labels.paymentTotal, money(page.summary.payments.totalMinor)],
   ]);
 
   const typeLabel = (eventType: string) => {
@@ -163,6 +182,7 @@ export function exportRefundsPdf(input: RefundsDocumentInput): void {
       labels.colRefunded,
       labels.colEstimated,
       labels.colDevice,
+      labels.colActor,
     ],
     body: page.events.map((event) => {
       const when = new Date(event.occurredAt);
@@ -181,19 +201,21 @@ export function exportRefundsPdf(input: RefundsDocumentInput): void {
           ? money(event.estimatedOrderGrossMinor)
           : labels.na,
         event.originDeviceName || labels.dash,
+        refundActorLabel(event, labels.ownerAuthorization) || labels.dash,
       ];
     }),
     emptyMessage: labels.noData,
     minReserve: 28,
     columnStyles: {
-      0: { cellWidth: 36, overflow: "linebreak" },
-      1: { cellWidth: 32, overflow: "linebreak" },
-      2: { cellWidth: 40, overflow: "linebreak" },
-      3: { cellWidth: 42, overflow: "linebreak" },
-      4: { cellWidth: 36, overflow: "linebreak" },
+      0: { cellWidth: 32, overflow: "linebreak" },
+      1: { cellWidth: 28, overflow: "linebreak" },
+      2: { cellWidth: 36, overflow: "linebreak" },
+      3: { cellWidth: 38, overflow: "linebreak" },
+      4: { cellWidth: 30, overflow: "linebreak" },
       5: { cellWidth: 28, halign: "right", overflow: "linebreak" },
       6: { cellWidth: 28, halign: "right", overflow: "linebreak" },
-      7: { cellWidth: 32, overflow: "linebreak" },
+      7: { cellWidth: 28, overflow: "linebreak" },
+      8: { cellWidth: 28, overflow: "linebreak" },
     },
   });
 

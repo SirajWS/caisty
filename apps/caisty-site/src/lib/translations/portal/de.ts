@@ -672,7 +672,8 @@ export const portalDe: PortalTranslations = {
     correctionAdditional: "Weitere Angaben",
     originalGross: "Originalbeleg brutto",
     refundReason: "Erstattungsgrund",
-    correctionActor: "Akteur",
+    correctionActor: "Erstattet von",
+    correctionOwnerAuthorization: "Inhaber-Freigabe",
     refundDevice: "Erstattungsgerät",
     payoutStatus: "Anbieter-Auszahlungsstatus",
     currentProfileNote:
@@ -758,6 +759,7 @@ export const portalDe: PortalTranslations = {
     viewCorrection: "Korrekturdokument anzeigen",
     closeDetail: "Schließen",
     readOnlyNotice: "Diese Übersicht ist schreibgeschützt. Rückerstattungen können hier nicht ausgeführt werden.",
+    ownerAuthorization: "Inhaber-Freigabe",
     exportTooLarge: "Export zu groß. Filter eingrenzen und erneut versuchen.",
   },
   reports: {

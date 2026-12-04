@@ -19,6 +19,7 @@ import { PortalPagination } from "../components/portal/PortalPagination";
 import { PortalExportPdfButton } from "../components/portal/PortalExportPdfButton";
 import { OrdersErrorState } from "../components/orders/OrdersErrorState";
 import { buildDocumentMeta, resolveDocumentIdentity } from "../lib/documents/documentMeta";
+import { refundActorLabel } from "../lib/refunds/refundActorLabel";
 import {
   portalPageShell,
   portalPageSubtitle,
@@ -500,7 +501,9 @@ const PortalRefundsPage: React.FC = () => {
               <dt className="opacity-70">{r.colReason}</dt>
               <dd>{data.selectedEvent.reason || r.dash}</dd>
               <dt className="opacity-70">{r.colActor}</dt>
-              <dd>{data.selectedEvent.actor || r.dash}</dd>
+              <dd title={data.selectedEvent.actor || undefined}>
+                {refundActorLabel(data.selectedEvent, r.ownerAuthorization) || r.dash}
+              </dd>
               <dt className="opacity-70">{r.colOriginDevice}</dt>
               <dd>{data.selectedEvent.originDeviceName || r.dash}</dd>
               <dt className="opacity-70">{r.colExecDevice}</dt>

@@ -1250,6 +1250,8 @@ export type PortalRefundsEventRow = {
   executionDeviceId: string | null;
   executionDeviceName: string | null;
   actor: string | null;
+  employeeId?: string | null;
+  employeeName?: string | null;
   currency: string;
   status: string;
   financialApplicable: boolean;
@@ -1375,6 +1377,11 @@ export type PortalCorrectionReceiptDocument = {
   refundReasonLabel: string | null;
   refundReasonText: string | null;
   actorId: string | null;
+  /** EMP.1e — display only; actorId stays the audit identity. */
+  employeeId?: string | null;
+  employeeName?: string | null;
+  refundStationCode?: string | null;
+  originalStationCode?: string | null;
   refundDeviceId: string | null;
   originalSaleDeviceId: string | null;
   providerPayoutStatus: string | null;

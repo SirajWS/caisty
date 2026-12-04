@@ -671,7 +671,8 @@ export const portalEn = {
     correctionAdditional: "Additional information",
     originalGross: "Original receipt gross",
     refundReason: "Refund reason",
-    correctionActor: "Actor",
+    correctionActor: "Refund by",
+    correctionOwnerAuthorization: "Owner authorization",
     refundDevice: "Refund device",
     payoutStatus: "Provider payout status",
     currentProfileNote:
@@ -757,6 +758,7 @@ export const portalEn = {
     viewCorrection: "View correction document",
     closeDetail: "Close",
     readOnlyNotice: "This overview is read-only. Refunds cannot be executed here.",
+    ownerAuthorization: "Owner authorization",
     exportTooLarge: "Export is too large. Narrow the filters and try again.",
   },
   reports: {

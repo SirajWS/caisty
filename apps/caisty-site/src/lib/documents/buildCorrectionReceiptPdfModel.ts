@@ -1,4 +1,5 @@
 import type { PortalCorrectionReceiptDocument } from "../portalApi";
+import { refundActorLabel } from "../refunds/refundActorLabel";
 import {
   compactCorrectionReference,
   formatCorrectionMinorUnits,
@@ -51,6 +52,7 @@ export type CorrectionReceiptDocumentLabels = {
   originalGross: string;
   refundReason: string;
   actor: string;
+  ownerAuthorization: string;
   refundDevice: string;
   historicalReconstruction: string;
   incompleteInformation: string;
@@ -174,8 +176,17 @@ export function buildCorrectionReceiptPdfModel(input: {
       labels.originalGross,
       formatDocumentMoney(document.originalGrossAmountCents, currency, locale),
     ],
-    [labels.refundDevice, document.refundDeviceId?.trim() || labels.unavailable],
-    [labels.actor, document.actorId?.trim() || labels.unavailable],
+    [
+      labels.refundDevice,
+      document.refundStationCode?.trim() || document.refundDeviceId?.trim() || labels.unavailable,
+    ],
+    [
+      labels.actor,
+      refundActorLabel(
+        { employeeName: document.employeeName, actor: document.actorId },
+        labels.ownerAuthorization,
+      ) || labels.unavailable,
+    ],
     [labels.canonicalId, document.correctionDocumentId],
     [
       labels.payoutStatus,

@@ -671,7 +671,8 @@ export const portalFr: PortalTranslations = {
     correctionAdditional: "Informations complémentaires",
     originalGross: "Brut du reçu original",
     refundReason: "Motif du remboursement",
-    correctionActor: "Acteur",
+    correctionActor: "Remboursé par",
+    correctionOwnerAuthorization: "Autorisation du propriétaire",
     refundDevice: "Appareil de remboursement",
     payoutStatus: "Statut de paiement prestataire",
     currentProfileNote:
@@ -757,6 +758,7 @@ export const portalFr: PortalTranslations = {
     viewCorrection: "Voir le document de correction",
     closeDetail: "Fermer",
     readOnlyNotice: "Cette vue est en lecture seule. Aucun remboursement ne peut être exécuté ici.",
+    ownerAuthorization: "Autorisation du propriétaire",
     exportTooLarge: "Export trop volumineux. Affinez les filtres et réessayez.",
   },
   reports: {

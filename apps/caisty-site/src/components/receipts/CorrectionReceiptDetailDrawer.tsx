@@ -10,6 +10,7 @@ import {
   formatStoredTaxRateBps,
 } from "../../lib/receipts/correctionDocuments";
 import type { PortalCorrectionReceiptDocument } from "../../lib/portalApi";
+import { refundActorLabel } from "../../lib/refunds/refundActorLabel";
 
 export function CorrectionReceiptDetailDrawer({
   open,
@@ -62,6 +63,7 @@ export function CorrectionReceiptDetailDrawer({
     originalGross: string;
     refundReason: string;
     actor: string;
+    ownerAuthorization: string;
     refundDevice: string;
     historicalReconstruction: string;
     incompleteInformation: string;
@@ -336,14 +338,19 @@ export function CorrectionReceiptDetailDrawer({
                   </div>
                   <div className="caisty-drawer-fact">
                     <dt className="caisty-drawer-fact-label">{labels.actor}</dt>
-                    <dd className="caisty-drawer-fact-value">
-                      {correction.actorId || labels.unavailableValue}
+                    <dd className="caisty-drawer-fact-value" title={correction.actorId || undefined}>
+                      {refundActorLabel(
+                        { employeeName: correction.employeeName, actor: correction.actorId },
+                        labels.ownerAuthorization,
+                      ) || labels.unavailableValue}
                     </dd>
                   </div>
                   <div className="caisty-drawer-fact">
                     <dt className="caisty-drawer-fact-label">{labels.refundDevice}</dt>
                     <dd className="caisty-drawer-fact-value break-all">
-                      {correction.refundDeviceId || labels.unavailableValue}
+                      {correction.refundStationCode ||
+                        correction.refundDeviceId ||
+                        labels.unavailableValue}
                     </dd>
                   </div>
                   <div className="caisty-drawer-fact">

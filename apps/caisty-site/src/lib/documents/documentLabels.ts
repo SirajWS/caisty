@@ -446,6 +446,7 @@ export function buildCorrectionReceiptDocumentLabels(
     originalGross: r.originalGross,
     refundReason: r.refundReason,
     actor: r.correctionActor,
+    ownerAuthorization: r.correctionOwnerAuthorization,
     refundDevice: r.refundDevice,
     historicalReconstruction: r.historicalReconstruction,
     incompleteInformation: r.incompleteInformation,
