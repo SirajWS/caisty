@@ -10,8 +10,16 @@ import { usePortalDeviceManagement } from "../lib/devices/usePortalDeviceManagem
 import {
   formatDeviceApiError,
   PortalDeviceApiError,
+  renamePortalDevice,
   type PortalDeviceActionKind,
 } from "../lib/devices/portalDeviceApi";
+import {
+  DEVICE_NAME_MAX,
+  deviceDisplayLabel,
+  deviceRenameErrorKey,
+  normalizeDeviceNameInput,
+  validateDeviceNameInput,
+} from "../lib/devices/deviceDisplayName";
 import type { DeviceDialogState } from "../lib/devices/deviceManagementTypes";
 import { DeviceManagementOverview } from "../components/devices/DeviceManagementOverview";
 import { DeviceLifecycleCard } from "../components/devices/DeviceLifecycleCard";
@@ -39,6 +47,16 @@ const PortalDevicesPage: React.FC = () => {
   const [dialogError, setDialogError] = React.useState<string | null>(null);
   const [dialogBusy, setDialogBusy] = React.useState(false);
   const [actionToast, setActionToast] = React.useState<string | null>(null);
+  // EMP.DEVICE.2: rename dialog (owner-only; Cloud is authoritative).
+  const [rename, setRename] = React.useState<{
+    deviceId: string;
+    stationCode: string | null;
+    currentName: string;
+    value: string;
+  } | null>(null);
+  const [renameError, setRenameError] = React.useState<string | null>(null);
+  const [renameBusy, setRenameBusy] = React.useState(false);
+  const renameInputId = React.useId();
 
   const state = React.useMemo(
     () =>
@@ -155,6 +173,49 @@ const PortalDevicesPage: React.FC = () => {
     }
   }, [dialog, dialogBusy, mgmt, errorLabels, limitHint, d]);
 
+  const openRename = React.useCallback(
+    (deviceId: string) => {
+      const card = state.devices.find((c) => c.id === deviceId);
+      if (!card || mgmt.actionBusyDeviceId) return;
+      setRenameError(null);
+      setRename({
+        deviceId,
+        stationCode: card.stationCode,
+        currentName: card.name,
+        value: card.name,
+      });
+    },
+    [state.devices, mgmt.actionBusyDeviceId],
+  );
+
+  const closeRename = React.useCallback(() => {
+    if (renameBusy) return;
+    setRename(null);
+    setRenameError(null);
+  }, [renameBusy]);
+
+  const confirmRename = React.useCallback(async () => {
+    if (!rename || renameBusy) return;
+    const invalid = validateDeviceNameInput(rename.value);
+    if (invalid) {
+      setRenameError(d[invalid]);
+      return;
+    }
+    setRenameBusy(true);
+    setRenameError(null);
+    try {
+      await renamePortalDevice(rename.deviceId, normalizeDeviceNameInput(rename.value));
+      setRename(null);
+      setActionToast(d.renameSuccess);
+      await mgmt.reload();
+    } catch (err) {
+      const key = err instanceof PortalDeviceApiError ? deviceRenameErrorKey(err.serverCode) : null;
+      setRenameError(key ? d[key] : formatDeviceApiError(err, errorLabels, limitHint));
+    } finally {
+      setRenameBusy(false);
+    }
+  }, [rename, renameBusy, d, mgmt, errorLabels, limitHint]);
+
   React.useEffect(() => {
     if (!actionToast) return;
     const id = window.setTimeout(() => setActionToast(null), 4000);
@@ -235,6 +296,7 @@ const PortalDevicesPage: React.FC = () => {
     identifier: d.colIdentifier,
     notLicensed: d.notLicensed,
     licensePending: d.licensePendingShort,
+    rename: d.actionRename,
   };
 
   const footerLinks = [
@@ -318,6 +380,7 @@ const PortalDevicesPage: React.FC = () => {
                     const card = state.devices.find((c) => c.id === deviceId);
                     openAction(deviceId, card?.name ?? d.unnamedDevice, action);
                   }}
+                  onRename={openRename}
                 >
                   {device.isHistorical ? null : (
                     <DeviceAssignedEmployees
@@ -334,6 +397,47 @@ const PortalDevicesPage: React.FC = () => {
       )}
 
       <DevicesFooter links={footerLinks} isLight={isLight} />
+
+      {rename ? (
+        <DeviceConfirmDialog
+          open
+          title={d.renameDialogTitle}
+          description={d.renameDialogDescription.replace("{{station}}", rename.stationCode ?? "—")}
+          cancelLabel={d.releaseDialogCancel}
+          confirmLabel={d.renameSave}
+          busy={renameBusy}
+          error={renameError}
+          onCancel={closeRename}
+          onConfirm={() => void confirmRename()}
+          media={
+            <div>
+              <p className="devices-rename-current" data-testid="device-rename-current">
+                <bdi>{deviceDisplayLabel(rename.currentName, rename.stationCode, d.unnamedDevice)}</bdi>
+              </p>
+              <label className="devices-rename-label" htmlFor={renameInputId}>
+                {d.renameFieldLabel}
+              </label>
+              <input
+                id={renameInputId}
+                className="devices-rename-input"
+                value={rename.value}
+                maxLength={DEVICE_NAME_MAX}
+                autoComplete="off"
+                autoFocus
+                disabled={renameBusy}
+                data-testid="device-rename-input"
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setRename((prev) => (prev ? { ...prev, value } : prev));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void confirmRename();
+                }}
+              />
+            </div>
+          }
+        />
+      ) : null}
 
       {dialog && dialogContent ? (
         <DeviceConfirmDialog

@@ -19,6 +19,10 @@ export type DeviceManagementSeatView = {
 export type DeviceManagementCardView = {
   id: string;
   name: string;
+  /** EMP.DEVICE.2: Cloud station identifier (e.g. K19), null until assigned. */
+  stationCode: string | null;
+  /** EMP.DEVICE.2: active, pending and blocked devices can be renamed. */
+  canRename: boolean;
   lifecycleStatus: string;
   lifecycleLabel: string;
   lifecycleBadgeClass: string;

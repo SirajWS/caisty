@@ -8,6 +8,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
+import { deviceDisplayLabel } from "../../lib/devices/deviceDisplayName";
 import type { PortalDeviceManagementDevice } from "../../lib/devices/portalDeviceApi";
 import {
   EMPLOYEE_ROLES,
@@ -414,7 +415,7 @@ export function EmployeeDevicesDialog({
                     onChange={() => toggle(d.id)}
                   />
                   <span>
-                    <bdi>{d.name?.trim() || t.unnamedDevice}</bdi>
+                    <bdi>{deviceDisplayLabel(d.name, d.stationCode, t.unnamedDevice)}</bdi>
                   </span>
                   {!isAssignableDevice(d) ? (
                     <span className="portal-employee-muted">{t.deviceNotAssignableHint}</span>

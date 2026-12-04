@@ -61,6 +61,8 @@ describe("EMP.PORTAL.1a DeviceLifecycleCard", () => {
   const device: DeviceManagementCardView = {
     id: "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     name: "Till 1",
+    stationCode: "K19",
+    canRename: true,
     lifecycleStatus: "active",
     lifecycleLabel: "Active",
     lifecycleBadgeClass: "x",

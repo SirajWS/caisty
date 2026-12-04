@@ -32,6 +32,8 @@ export type PortalDeviceManagementSummary = {
 export type PortalDeviceManagementDevice = {
   id: string;
   name: string;
+  /** EMP.DEVICE.2: Cloud station identifier (e.g. K19); null until assigned. */
+  stationCode?: string | null;
   type: string;
   lifecycleStatus: string;
   connectivityStatus: "online" | "offline" | "never_seen";
@@ -118,6 +120,8 @@ export function sanitizeDeviceApiMessage(
 
 export class PortalDeviceApiError extends Error {
   readonly code: PortalDeviceApiErrorCode;
+  /** EMP.DEVICE.2: the raw Cloud error code (e.g. NOT_ORG_OWNER), if any. */
+  readonly serverCode?: string;
   readonly httpStatus: number;
   readonly maxDevices?: number | null;
   readonly usedSeats?: number;
@@ -139,6 +143,7 @@ export class PortalDeviceApiError extends Error {
     this.usedSeats = input.usedSeats;
     this.remainingSeats = input.remainingSeats;
     this.code = normalizeDeviceErrorCode(input.code, input.httpStatus);
+    this.serverCode = input.code;
     this.shouldReload = shouldReloadForCode(this.code);
   }
 }
@@ -182,8 +187,9 @@ function shouldReloadForCode(code: PortalDeviceApiErrorCode): boolean {
 
 /** Shared authenticated GET/POST helper (EMP.PORTAL.1a reuses it for assignments). */
 export async function portalDeviceFetch<T>(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   path: string,
+  payload?: Record<string, unknown>,
 ): Promise<T> {
   const token = getStoredPortalToken();
   if (!token) {
@@ -198,7 +204,11 @@ export async function portalDeviceFetch<T>(
   try {
     res = await fetch(`${API_BASE}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${token}` },
+      headers:
+        payload === undefined
+          ? { Authorization: `Bearer ${token}` }
+          : { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
     });
   } catch {
     throw new PortalDeviceApiError({
@@ -278,6 +288,21 @@ export async function runPortalDeviceAction(
   return portalDeviceFetch(
     "POST",
     `/portal/devices/${encodeURIComponent(deviceId)}/${segment}`,
+  );
+}
+
+/**
+ * EMP.DEVICE.2 — rename a device (owner only). Cloud is authoritative; only the
+ * name changes (id, station code, license and assignments stay as they are).
+ */
+export async function renamePortalDevice(
+  deviceId: string,
+  name: string,
+): Promise<{ ok: true; changed: boolean; device: { id: string; name: string; stationCode: string | null } }> {
+  return portalDeviceFetch(
+    "PUT",
+    `/portal/devices/${encodeURIComponent(deviceId)}/name`,
+    { name },
   );
 }
 

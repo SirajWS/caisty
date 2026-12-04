@@ -130,6 +130,11 @@ export function deriveDeviceManagementState(input: {
     (device) => ({
       id: device.id,
       name: device.name?.trim() || d.unnamedDevice,
+      stationCode: device.stationCode?.trim() || null,
+      canRename:
+        device.lifecycleStatus === "active" ||
+        device.lifecycleStatus === "pending_approval" ||
+        device.lifecycleStatus === "blocked",
       lifecycleStatus: device.lifecycleStatus,
       lifecycleLabel: lifecycleLabel(device.lifecycleStatus, input.t),
       lifecycleBadgeClass: badgeClassForStatus(device.lifecycleStatus),

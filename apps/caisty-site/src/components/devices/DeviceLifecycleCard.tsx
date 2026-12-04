@@ -30,6 +30,8 @@ export type DeviceLifecycleCardLabels = {
   identifier: string;
   notLicensed: string;
   licensePending: string;
+  /** EMP.DEVICE.2 */
+  rename?: string;
 };
 
 export function DeviceLifecycleCard({
@@ -39,6 +41,7 @@ export function DeviceLifecycleCard({
   anyActionBusy,
   canApprove,
   onAction,
+  onRename,
   children,
 }: {
   device: DeviceManagementCardView;
@@ -47,18 +50,34 @@ export function DeviceLifecycleCard({
   anyActionBusy: boolean;
   canApprove: boolean;
   onAction: (deviceId: string, action: PortalDeviceAllowedAction) => void;
+  /** EMP.DEVICE.2: open the rename dialog (owner-only; enforced by Cloud). */
+  onRename?: (deviceId: string) => void;
   /** EMP.PORTAL.1a: extra per-device content (assigned employees). */
   children?: ReactNode;
 }) {
   const actionsDisabled = anyActionBusy;
+  const showRename = Boolean(onRename && labels.rename && device.canRename);
 
   return (
     <article
       className={`devices-card devices-lifecycle-card${device.isHistorical ? " devices-lifecycle-card--historical" : ""}`}
     >
       <div className="devices-card-head">
-        <span className="devices-card-name" title={device.name}>
-          {device.name}
+        {/* EMP.DEVICE.2: "K20 — Name" (station code from Cloud). */}
+        <span
+          className="devices-card-name"
+          title={device.stationCode ? `${device.stationCode} — ${device.name}` : device.name}
+          data-testid="device-card-label"
+        >
+          {device.stationCode ? (
+            <>
+              <span className="devices-card-station" dir="ltr" data-testid="device-station-code">
+                {device.stationCode}
+              </span>
+              {" — "}
+            </>
+          ) : null}
+          <bdi>{device.name}</bdi>
         </span>
         <span
           className={`devices-status-badge ${device.lifecycleBadgeClass}`}
@@ -108,8 +127,19 @@ export function DeviceLifecycleCard({
         ) : null}
       </dl>
       {children}
-      {device.allowedActions.length > 0 ? (
+      {device.allowedActions.length > 0 || showRename ? (
         <div className="devices-lifecycle-actions">
+          {showRename ? (
+            <button
+              type="button"
+              className="devices-lifecycle-action devices-lifecycle-action--secondary"
+              disabled={actionsDisabled}
+              aria-label={`${labels.rename}: ${device.name}`}
+              onClick={() => onRename?.(device.id)}
+            >
+              {labels.rename}
+            </button>
+          ) : null}
           {device.allowedActions.map((action) => {
             const isApprove = action === "approve";
             const disabled =

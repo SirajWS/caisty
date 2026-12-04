@@ -3,6 +3,7 @@
  * mapping, view rows). No network, no React: unit-testable.
  */
 
+import { deviceDisplayLabel } from "../devices/deviceDisplayName";
 import type { PortalDeviceManagementDevice } from "../devices/portalDeviceApi";
 import {
   EMPLOYEE_ROLES,
@@ -167,7 +168,8 @@ export function buildEmployeeRows(input: {
               const d = deviceById.get(a.deviceId);
               return {
                 deviceId: a.deviceId,
-                name: d?.name?.trim() || input.unnamedDevice,
+                // EMP.DEVICE.2: Cloud name together with the station identifier.
+                name: deviceDisplayLabel(d?.name, d?.stationCode, input.unnamedDevice),
                 usable: d ? d.lifecycleStatus === "active" : false,
               };
             })
