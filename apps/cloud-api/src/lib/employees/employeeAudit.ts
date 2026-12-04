@@ -15,6 +15,9 @@ export const EMPLOYEE_AUDIT_ACTIONS = [
   "employee.reactivated",
   "employee.pin_rotated",
   "employee.sessions_revoked",
+  // EMP.DEVICE.1
+  "employee.device_assigned",
+  "employee.device_unassigned",
 ] as const;
 
 export type EmployeeAuditAction = (typeof EMPLOYEE_AUDIT_ACTIONS)[number];

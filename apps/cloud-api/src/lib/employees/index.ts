@@ -12,6 +12,7 @@ export * from "./employeeAuthMiddleware.js";
 export * from "./employeeSessionStore.js";
 export * from "./merchantOwnerAuth.js";
 export * from "./organizationOwnership.js";
+export * from "./employeeDeviceAssignments.js";
 export * from "./employeeDisplayNamePolicy.js";
 export * from "./employeeLastAdminPolicy.js";
 export * from "./employeeAudit.js";

@@ -115,6 +115,8 @@ function createMemoryLoginDeps(opts: {
   ];
   const employee = opts.employee === undefined ? activeEmployee() : opts.employee;
   const deps: EmployeeLoginDeps = {
+    // EMP.DEVICE.1: these EMP.1b.2 scenarios run on an assigned device.
+    isEmployeeAssignedToDevice: async () => true,
     findEmployeeById: async (id) =>
       employee && employee.id === id ? employee : null,
     findCredential: async (id) => {
@@ -199,6 +201,7 @@ function authDepsFromSessions(
       };
     },
     listOverrides: async () => overrides,
+    isEmployeeAssignedToDevice: async () => true,
     assertDeviceStillAuthorized: async () =>
       deviceOk
         ? { ok: true }

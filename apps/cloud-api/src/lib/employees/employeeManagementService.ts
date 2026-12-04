@@ -7,6 +7,7 @@ import { and, count, desc, eq, ilike, isNull, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 
 import { db } from "../../db/client.js";
+import { employeeDeviceAssignments } from "../../db/schema/employeeDeviceAssignments.js";
 import {
   employeeCredentials,
   employeePermissionOverrides,
@@ -713,13 +714,18 @@ export async function setEmployeePermissionOverrides(input: {
   return { ok: true, overrides: normalized };
 }
 
-/** POS login directory — active employees only, minimal fields. */
+/**
+ * POS login directory — active employees only, minimal fields.
+ * EMP.DEVICE.1: only employees with an active assignment to `deviceId`.
+ */
 export async function listEmployeeDirectory(input: {
   orgId: string;
+  deviceId: string;
 }): Promise<{
   ok: true;
   employees: { id: string; displayName: string; role: EmployeeRole }[];
 }> {
+  if (!input.orgId || !input.deviceId) return { ok: true, employees: [] };
   const rows = await db
     .select({
       id: employees.id,
@@ -727,6 +733,15 @@ export async function listEmployeeDirectory(input: {
       role: employees.role,
     })
     .from(employees)
+    .innerJoin(
+      employeeDeviceAssignments,
+      and(
+        eq(employeeDeviceAssignments.employeeId, employees.id),
+        eq(employeeDeviceAssignments.orgId, input.orgId),
+        eq(employeeDeviceAssignments.deviceId, input.deviceId),
+        isNull(employeeDeviceAssignments.revokedAt),
+      ),
+    )
     .where(
       and(
         eq(employees.orgId, input.orgId),

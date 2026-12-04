@@ -44,6 +44,7 @@ import { registerPortalCatalogImageRoutes } from "./routes/portal-catalog-images
 import { registerPortalPosCatalogGrantRoutes } from "./routes/portal-pos-catalog-grants.js";
 import { registerPortalPosRefundGrantRoutes } from "./routes/portal-pos-refund-grants.js";
 import { registerPortalEmployeeRoutes } from "./routes/portal-employees.js";
+import { registerPortalEmployeeDeviceRoutes } from "./routes/portal-employee-devices.js";
 import { registerPosRefundRoutes } from "./routes/pos-refunds.js";
 import { registerPosConfigRoutes } from "./routes/pos-config.js";
 import { registerPosCatalogRoutes } from "./routes/pos-catalog.js";
@@ -156,6 +157,7 @@ export async function buildServer() {
   await registerPortalPosCatalogGrantRoutes(app); // Short-lived POS catalog-write grants
   await registerPortalPosRefundGrantRoutes(app); // Short-lived POS refund.execute grants
   await registerPortalEmployeeRoutes(app); // EMP.1b.3 merchant-owner employee management
+  await registerPortalEmployeeDeviceRoutes(app); // EMP.DEVICE.1 owner-managed employee device assignments
 
   // ---------------------------------------------------------------------------
   // Admin-Auth (neues Admin-Auth-System)

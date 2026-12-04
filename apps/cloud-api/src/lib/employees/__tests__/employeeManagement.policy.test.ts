@@ -167,6 +167,7 @@ describe("EMP.1b.3 concurrent session switching", () => {
       }
     >();
     const deps: EmployeeLoginDeps = {
+      isEmployeeAssignedToDevice: async () => true, // EMP.DEVICE.1
       findEmployeeById: async () => ({
         id: EMP,
         orgId: ORG,

@@ -27,3 +27,4 @@ export * from "./catalogProducts";
 export * from "./catalogProductSources";
 export * from "./employees";
 export * from "./organizationOwners";
+export * from "./employeeDeviceAssignments";

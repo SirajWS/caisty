@@ -138,8 +138,10 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
       };
     }
 
+    // EMP.DEVICE.1: org and device come from device auth, never the query.
     const directory = await listEmployeeDirectory({
       orgId: auth.context.orgId,
+      deviceId: auth.context.deviceId,
     });
     return {
       ok: true,

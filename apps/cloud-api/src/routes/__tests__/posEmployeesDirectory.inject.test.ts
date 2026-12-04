@@ -99,7 +99,7 @@ describe("GET /pos/employees/directory", () => {
       role: "CASHIER",
     });
     expect(res.json().employees[0]).not.toHaveProperty("pinHash");
-    expect(mocks.listEmployeeDirectory).toHaveBeenCalledWith({ orgId: "org-1" });
+    expect(mocks.listEmployeeDirectory).toHaveBeenCalledWith({ orgId: "org-1", deviceId: "d1" });
     await app.close();
   });
 
@@ -154,6 +154,7 @@ describe("GET /pos/employees/directory", () => {
     });
     expect(mocks.listEmployeeDirectory).toHaveBeenCalledWith({
       orgId: "org-device",
+      deviceId: "d1",
     });
     await app.close();
   });

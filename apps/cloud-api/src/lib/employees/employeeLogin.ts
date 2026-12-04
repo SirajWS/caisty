@@ -118,6 +118,15 @@ export type EmployeeLoginDeps = {
     switchReason: string;
   }) => Promise<{ id: string }>;
   rateLimit?: EmployeeLoginRateLimitHooks;
+  /**
+   * EMP.DEVICE.1: the employee must hold an active assignment to this device.
+   * Required — a missing hook denies login (no implicit device access).
+   */
+  isEmployeeAssignedToDevice?: (input: {
+    orgId: string;
+    employeeId: string;
+    deviceId: string;
+  }) => Promise<boolean>;
 };
 
 export type EmployeeLoginSuccess = {
@@ -199,6 +208,24 @@ export async function loginEmployeeWithPin(
     employee.deactivatedAt ||
     !isEmployeeRole(employee.role)
   ) {
+    await rateLimit.recordFailure({
+      orgId: input.device.orgId,
+      employeeId,
+      deviceId: input.device.deviceId,
+    });
+    return EMPLOYEE_AUTH_GENERIC_FAILURE;
+  }
+
+  // EMP.DEVICE.1: no assignment to this device → same generic failure
+  // (checked before the PIN so unassigned devices cannot probe PINs).
+  const assigned = deps.isEmployeeAssignedToDevice
+    ? await deps.isEmployeeAssignedToDevice({
+        orgId: input.device.orgId,
+        employeeId,
+        deviceId: input.device.deviceId,
+      })
+    : false;
+  if (!assigned) {
     await rateLimit.recordFailure({
       orgId: input.device.orgId,
       employeeId,

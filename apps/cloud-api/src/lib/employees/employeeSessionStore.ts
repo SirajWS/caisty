@@ -27,6 +27,7 @@ import {
 } from "./employeeAuthRateLimit.js";
 import type { EmployeeAuthMiddlewareDeps } from "./employeeAuthMiddleware.js";
 import type { EmployeeLoginDeps } from "./employeeLogin.js";
+import { isEmployeeAssignedToDevice } from "./employeeDeviceAssignments.js";
 
 async function combinedCheck(input: {
   orgId: string;
@@ -78,6 +79,7 @@ export function createEmployeeLoginDeps(): EmployeeLoginDeps {
       recordFailure: combinedRecord,
       clearFailures: combinedClear,
     },
+    isEmployeeAssignedToDevice: (input) => isEmployeeAssignedToDevice(input),
     async findEmployeeById(employeeId) {
       const [row] = await db
         .select()
@@ -221,6 +223,7 @@ export function createEmployeeAuthMiddlewareDeps(assertDevice: EmployeeAuthMiddl
         .where(eq(employeePermissionOverrides.employeeId, employeeId));
     },
     assertDeviceStillAuthorized: assertDevice,
+    isEmployeeAssignedToDevice: (input) => isEmployeeAssignedToDevice(input),
   };
 }
 

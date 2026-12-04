@@ -63,6 +63,15 @@ export type EmployeeAuthMiddlewareDeps = {
     orgId: string;
     deviceId: string;
   }) => Promise<{ ok: true } | { ok: false; statusCode: number; message: string }>;
+  /**
+   * EMP.DEVICE.1: session is valid only while the employee is still assigned
+   * to the session's device. Missing hook → denied (fail closed).
+   */
+  isEmployeeAssignedToDevice?: (input: {
+    orgId: string;
+    employeeId: string;
+    deviceId: string;
+  }) => Promise<boolean>;
 };
 
 export type EmployeeAuthFailure = {
@@ -174,6 +183,22 @@ export async function authorizeEmployeeSession(
       statusCode: 401,
       code: "SESSION_CLAIM_MISMATCH",
       message: "Employee session is invalid.",
+    };
+  }
+
+  const assigned = deps.isEmployeeAssignedToDevice
+    ? await deps.isEmployeeAssignedToDevice({
+        orgId: session.orgId,
+        employeeId: session.employeeId,
+        deviceId: session.deviceId,
+      })
+    : false;
+  if (!assigned) {
+    return {
+      ok: false,
+      statusCode: 401,
+      code: "SESSION_ASSIGNMENT_REVOKED",
+      message: "Employee is no longer assigned to this device.",
     };
   }
 
