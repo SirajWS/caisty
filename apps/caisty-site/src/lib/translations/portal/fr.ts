@@ -1253,6 +1253,21 @@ export const portalFr: PortalTranslations = {
     releaseDialogNoticeExtended:
       "L'ancienne identité de l'appareil ne peut pas être réactivée. Une nouvelle connexion nécessite une demande d'activation. L'historique des ventes est conservé.",
     noPendingHint: "Aucune demande d'activation en attente.",
+    // EMP.PORTAL.1a
+    colIdentifier: "ID de l'appareil",
+    notLicensed: "Non associé à une licence",
+    licensePendingShort: "en attente",
+    employeesTitle: "Employés assignés",
+    employeesLoading: "Chargement des employés…",
+    employeesNone: "Aucun employé assigné. Les employés ne peuvent se connecter que sur les appareils qui leur sont assignés.",
+    employeesError: "Impossible de charger les employés assignés.",
+    employeesOwnerOnly: "Seul le propriétaire de l'organisation peut consulter les affectations des employés.",
+    employeesUnavailable: "Les affectations des employés ne sont pas encore disponibles.",
+    employeeInactive: "inactif",
+    employeeUnknown: "Employé inconnu",
+    employeeRoleCashier: "Caissier",
+    employeeRoleManager: "Responsable",
+    employeeRoleAdmin: "Administrateur",
   },
   billing: {
     center: {

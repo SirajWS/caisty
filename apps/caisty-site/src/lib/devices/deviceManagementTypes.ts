@@ -29,6 +29,14 @@ export type DeviceManagementCardView = {
   fingerprintMasked: string | null;
   appVersion: string;
   licensePlan: string;
+  /** EMP.PORTAL.1a: short device identifier (full id in fullId). */
+  shortId: string;
+  fullId: string;
+  /**
+   * EMP.PORTAL.1a: license association. License ids/keys are never exposed
+   * in the view (existing policy); only whether a license is bound or pending.
+   */
+  licenseState: "bound" | "pending" | "none";
   statusDescription: string;
   allowedActions: PortalDeviceAllowedAction[];
   isHistorical: boolean;

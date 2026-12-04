@@ -1253,6 +1253,21 @@ export const portalDe: PortalTranslations = {
     releaseDialogNoticeExtended:
       "Die alte Geräteidentität kann nicht reaktiviert werden. Eine erneute Verbindung erfordert eine neue Aktivierungsanfrage. Verkaufshistorie bleibt erhalten.",
     noPendingHint: "Keine ausstehenden Aktivierungsanfragen.",
+    // EMP.PORTAL.1a
+    colIdentifier: "Geräte-ID",
+    notLicensed: "Keiner Lizenz zugeordnet",
+    licensePendingShort: "ausstehend",
+    employeesTitle: "Zugewiesene Mitarbeitende",
+    employeesLoading: "Mitarbeitende werden geladen…",
+    employeesNone: "Keine Mitarbeitenden zugewiesen. Mitarbeitende können sich nur an Geräten anmelden, denen sie zugewiesen sind.",
+    employeesError: "Zugewiesene Mitarbeitende konnten nicht geladen werden.",
+    employeesOwnerOnly: "Nur der Inhaber der Organisation kann Mitarbeiterzuweisungen einsehen.",
+    employeesUnavailable: "Mitarbeiterzuweisungen sind noch nicht verfügbar.",
+    employeeInactive: "inaktiv",
+    employeeUnknown: "Unbekannte Person",
+    employeeRoleCashier: "Kassierer",
+    employeeRoleManager: "Manager",
+    employeeRoleAdmin: "Administrator",
   },
   billing: {
     center: {

@@ -1,5 +1,6 @@
 import type { DeviceManagementCardView } from "../../lib/devices/deviceManagementTypes";
 import type { PortalDeviceAllowedAction } from "../../lib/devices/portalDeviceApi";
+import type { ReactNode } from "react";
 
 const ACTION_LABEL_KEYS: Record<
   PortalDeviceAllowedAction,
@@ -25,6 +26,10 @@ export type DeviceLifecycleCardLabels = {
   unblock: string;
   release: string;
   approveDisabled: string;
+  /** EMP.PORTAL.1a */
+  identifier: string;
+  notLicensed: string;
+  licensePending: string;
 };
 
 export function DeviceLifecycleCard({
@@ -34,6 +39,7 @@ export function DeviceLifecycleCard({
   anyActionBusy,
   canApprove,
   onAction,
+  children,
 }: {
   device: DeviceManagementCardView;
   labels: DeviceLifecycleCardLabels;
@@ -41,6 +47,8 @@ export function DeviceLifecycleCard({
   anyActionBusy: boolean;
   canApprove: boolean;
   onAction: (deviceId: string, action: PortalDeviceAllowedAction) => void;
+  /** EMP.PORTAL.1a: extra per-device content (assigned employees). */
+  children?: ReactNode;
 }) {
   const actionsDisabled = anyActionBusy;
 
@@ -60,6 +68,22 @@ export function DeviceLifecycleCard({
       </div>
       <p className="devices-lifecycle-desc">{device.statusDescription}</p>
       <dl className="devices-card-meta">
+        <div className="devices-card-row">
+          <dt>{labels.identifier}</dt>
+          <dd className="font-mono text-xs" title={device.fullId} dir="ltr">
+            {device.shortId}
+          </dd>
+        </div>
+        <div className="devices-card-row">
+          <dt>{labels.plan}</dt>
+          <dd>
+            {device.licenseState === "none"
+              ? labels.notLicensed
+              : device.licenseState === "pending"
+                ? `${device.licensePlan} (${labels.licensePending})`
+                : device.licensePlan}
+          </dd>
+        </div>
         <div className="devices-card-row">
           <dt>{labels.type}</dt>
           <dd>{device.typeLabel}</dd>
@@ -83,6 +107,7 @@ export function DeviceLifecycleCard({
           </div>
         ) : null}
       </dl>
+      {children}
       {device.allowedActions.length > 0 ? (
         <div className="devices-lifecycle-actions">
           {device.allowedActions.map((action) => {

@@ -1249,6 +1249,21 @@ export const portalEn = {
     releaseDialogNoticeExtended:
       "The old device identity cannot be reactivated. A new connection requires a fresh activation request. Sales history is preserved.",
     noPendingHint: "No pending activation requests.",
+    // EMP.PORTAL.1a
+    colIdentifier: "Device ID",
+    notLicensed: "Not linked to a license",
+    licensePendingShort: "pending",
+    employeesTitle: "Assigned employees",
+    employeesLoading: "Loading employees…",
+    employeesNone: "No employees assigned. Employees can only sign in on devices they are assigned to.",
+    employeesError: "Assigned employees could not be loaded.",
+    employeesOwnerOnly: "Only the organization owner can view employee assignments.",
+    employeesUnavailable: "Employee assignments are not available yet.",
+    employeeInactive: "inactive",
+    employeeUnknown: "Unknown employee",
+    employeeRoleCashier: "Cashier",
+    employeeRoleManager: "Manager",
+    employeeRoleAdmin: "Administrator",
   },
   billing: {
     center: {

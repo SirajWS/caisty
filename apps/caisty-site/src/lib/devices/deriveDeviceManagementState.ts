@@ -6,6 +6,7 @@ import type {
   PortalDeviceManagementResponse,
 } from "./portalDeviceApi";
 import type { DeviceManagementCardView, DeviceManagementDerivedState } from "./deviceManagementTypes";
+import { shortIdentifier } from "./deviceEmployeeAssignments";
 
 const LIFECYCLE_ORDER: Record<string, number> = {
   pending_approval: 0,
@@ -148,6 +149,13 @@ export function deriveDeviceManagementState(input: {
       licensePlan: device.licensePlan
         ? formatPlanLabel(device.licensePlan, input.t)
         : dash,
+      shortId: shortIdentifier(device.id),
+      fullId: device.id,
+      licenseState: device.licenseId
+        ? "bound"
+        : device.pendingLicenseId
+          ? "pending"
+          : "none",
       statusDescription: lifecycleDescription(device, input.t),
       allowedActions: [...device.allowedActions] as PortalDeviceAllowedAction[],
       isHistorical:

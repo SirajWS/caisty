@@ -1246,6 +1246,21 @@ export const portalAr: PortalTranslations = {
     releaseDialogNoticeExtended:
       "لا يمكن إعادة تفعيل هوية الجهاز القديمة. يتطلب الاتصال مجدداً طلب تفعيل جديد. يُحفظ سجل المبيعات.",
     noPendingHint: "لا توجد طلبات تفعيل قيد الانتظار.",
+    // EMP.PORTAL.1a
+    colIdentifier: "معرّف الجهاز",
+    notLicensed: "غير مرتبط بترخيص",
+    licensePendingShort: "قيد الانتظار",
+    employeesTitle: "الموظفون المعيّنون",
+    employeesLoading: "جارٍ تحميل الموظفين…",
+    employeesNone: "لا يوجد موظفون معيّنون. لا يمكن للموظفين تسجيل الدخول إلا على الأجهزة المعيّنة لهم.",
+    employeesError: "تعذّر تحميل الموظفين المعيّنين.",
+    employeesOwnerOnly: "يمكن لمالك المؤسسة فقط عرض تعيينات الموظفين.",
+    employeesUnavailable: "تعيينات الموظفين غير متاحة بعد.",
+    employeeInactive: "غير نشط",
+    employeeUnknown: "موظف غير معروف",
+    employeeRoleCashier: "أمين الصندوق",
+    employeeRoleManager: "مدير",
+    employeeRoleAdmin: "مسؤول",
   },
   billing: {
     center: {

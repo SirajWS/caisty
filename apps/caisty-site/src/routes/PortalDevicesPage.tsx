@@ -19,6 +19,9 @@ import { DeviceEmptyState } from "../components/devices/DeviceEmptyState";
 import { DevicesFooter } from "../components/devices/DevicesFooter";
 import { DeviceConfirmDialog } from "../components/devices/DeviceConfirmDialog";
 import { portalPageShell, portalPageSubtitle, portalPageTitle } from "../lib/portalUi";
+import { DeviceAssignedEmployees } from "../components/devices/DeviceAssignedEmployees";
+import { assignmentDeviceIds } from "../lib/devices/deviceEmployeeAssignments";
+import { useDeviceEmployeeAssignments } from "../lib/devices/useDeviceEmployeeAssignments";
 
 const PortalDevicesPage: React.FC = () => {
   const { customer: _customer } = usePortalOutlet();
@@ -45,6 +48,34 @@ const PortalDevicesPage: React.FC = () => {
         t,
       }),
     [mgmt.data, locale, t],
+  );
+
+  // EMP.PORTAL.1a: assigned employees (EMP.DEVICE.1, owner-only, read-only).
+  const assignmentIds = React.useMemo(
+    () => assignmentDeviceIds(state.devices),
+    [state.devices],
+  );
+  const assignments = useDeviceEmployeeAssignments(
+    assignmentIds,
+    !mgmt.loading && !mgmt.error && assignmentIds.length > 0,
+  );
+  const assignedLabels = React.useMemo(
+    () => ({
+      title: d.employeesTitle,
+      loading: d.employeesLoading,
+      none: d.employeesNone,
+      error: d.employeesError,
+      ownerOnly: d.employeesOwnerOnly,
+      unavailable: d.employeesUnavailable,
+      inactive: d.employeeInactive,
+      unknown: d.employeeUnknown,
+      roles: {
+        CASHIER: d.employeeRoleCashier,
+        MANAGER: d.employeeRoleManager,
+        ADMIN: d.employeeRoleAdmin,
+      },
+    }),
+    [d],
   );
 
   const errorLabels = React.useMemo(
@@ -201,6 +232,9 @@ const PortalDevicesPage: React.FC = () => {
     unblock: d.actionUnblock,
     release: d.actionRelease,
     approveDisabled: d.approveDisabledNoSeats,
+    identifier: d.colIdentifier,
+    notLicensed: d.notLicensed,
+    licensePending: d.licensePendingShort,
   };
 
   const footerLinks = [
@@ -284,7 +318,15 @@ const PortalDevicesPage: React.FC = () => {
                     const card = state.devices.find((c) => c.id === deviceId);
                     openAction(deviceId, card?.name ?? d.unnamedDevice, action);
                   }}
-                />
+                >
+                  {device.isHistorical ? null : (
+                    <DeviceAssignedEmployees
+                      access={assignments.access}
+                      state={assignments.byDevice[device.id]}
+                      labels={assignedLabels}
+                    />
+                  )}
+                </DeviceLifecycleCard>
               ))}
             </div>
           </section>

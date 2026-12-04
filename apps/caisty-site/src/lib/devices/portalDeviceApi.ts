@@ -180,7 +180,8 @@ function shouldReloadForCode(code: PortalDeviceApiErrorCode): boolean {
   );
 }
 
-async function portalDeviceFetch<T>(
+/** Shared authenticated GET/POST helper (EMP.PORTAL.1a reuses it for assignments). */
+export async function portalDeviceFetch<T>(
   method: "GET" | "POST",
   path: string,
 ): Promise<T> {
