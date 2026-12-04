@@ -38,6 +38,11 @@ export function isPublicUnauthenticatedRoute(
   // REFUND.4c.4 / REFUND.4c.5: device+licenseKey POS financial reports (read-only).
   if (url === "/pos/reports/daily" && m === "GET") return true;
   if (url === "/pos/reports/summary" && m === "GET") return true;
+  // EMP.1b.2/1b.3: device+licenseKey + employee session (not platform JWT).
+  if (url === "/pos/employees/login" && m === "POST") return true;
+  if (url === "/pos/employees/directory" && m === "GET") return true;
+  if (url === "/pos/employees/session" && m === "GET") return true;
+  if (url === "/pos/employees/logout" && m === "POST") return true;
   if (url.startsWith("/country-config")) return true;
   if (nodeEnv === "development" && url.startsWith("/test-email")) return true;
   if (nodeEnv === "development" && url.startsWith("/test-reset-token")) {

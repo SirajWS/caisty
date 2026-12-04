@@ -87,6 +87,18 @@ describe("platform admin route classification", () => {
       isPublicUnauthenticatedRoute("/pos/reports/summary", "POST", "production"),
     ).toBe(false);
     expect(
+      isPublicUnauthenticatedRoute("/pos/employees/login", "POST", "production"),
+    ).toBe(true);
+    expect(
+      isPublicUnauthenticatedRoute("/pos/employees/directory", "GET", "production"),
+    ).toBe(true);
+    expect(
+      isPublicUnauthenticatedRoute("/pos/employees/session", "GET", "production"),
+    ).toBe(true);
+    expect(
+      isPublicUnauthenticatedRoute("/pos/employees/logout", "POST", "production"),
+    ).toBe(true);
+    expect(
       isPublicUnauthenticatedRoute(
         "/pos/corrections/e5854ff7-439a-4284-883f-675cc70ed620",
         "POST",

@@ -31,7 +31,11 @@ export function signAdminToken(payload: AdminJwtPayload): string {
 }
 
 export function verifyAdminToken(token: string): AdminJwtPayload {
-  const decoded = jwt.verify(token, ADMIN_JWT_SECRET);
+  const decoded = jwt.verify(token, ADMIN_JWT_SECRET) as Record<string, unknown>;
+  // Reject typed non-admin tokens (e.g. POS employee session) even if secrets match.
+  if (decoded && typeof decoded === "object" && "typ" in decoded && decoded.typ != null) {
+    throw new Error("Invalid admin token type");
+  }
   if (!isAdminJwtPayload(decoded)) {
     throw new Error("Invalid admin token payload");
   }

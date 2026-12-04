@@ -43,6 +43,7 @@ import { registerPortalProductRoutes } from "./routes/portal-products.js";
 import { registerPortalCatalogImageRoutes } from "./routes/portal-catalog-images.js";
 import { registerPortalPosCatalogGrantRoutes } from "./routes/portal-pos-catalog-grants.js";
 import { registerPortalPosRefundGrantRoutes } from "./routes/portal-pos-refund-grants.js";
+import { registerPortalEmployeeRoutes } from "./routes/portal-employees.js";
 import { registerPosRefundRoutes } from "./routes/pos-refunds.js";
 import { registerPosConfigRoutes } from "./routes/pos-config.js";
 import { registerPosCatalogRoutes } from "./routes/pos-catalog.js";
@@ -50,6 +51,7 @@ import { registerPosCatalogWriteRoutes } from "./routes/pos-catalog-write.js";
 import { registerPublicCatalogMediaRoutes } from "./routes/public-catalog-media.js";
 import { registerPosSyncRoutes } from "./routes/pos-sync.js";
 import { registerPosReportsRoutes } from "./routes/pos-reports.js";
+import { registerPosEmployeeRoutes } from "./routes/pos-employees.js";
 import { registerCountryConfigRoutes } from "./routes/country-config.js";
 import { registerAdminFiscalRoutes } from "./routes/admin/fiscal.js";
 import { registerAdminReceiptsRoutes } from "./routes/admin/receipts.js";
@@ -153,6 +155,7 @@ export async function buildServer() {
   await registerPortalCatalogImageRoutes(app); // Portal-authenticated catalog image uploads
   await registerPortalPosCatalogGrantRoutes(app); // Short-lived POS catalog-write grants
   await registerPortalPosRefundGrantRoutes(app); // Short-lived POS refund.execute grants
+  await registerPortalEmployeeRoutes(app); // EMP.1b.3 merchant-owner employee management
 
   // ---------------------------------------------------------------------------
   // Admin-Auth (neues Admin-Auth-System)
@@ -190,6 +193,7 @@ export async function buildServer() {
   await registerPosCatalogWriteRoutes(app);
   await registerPosRefundRoutes(app);
   await registerPosReportsRoutes(app);
+  await registerPosEmployeeRoutes(app);
   await registerPublicCatalogMediaRoutes(app);
   await registerPosSyncRoutes(app);
 
