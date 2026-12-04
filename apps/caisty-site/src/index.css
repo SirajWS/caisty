@@ -10753,3 +10753,75 @@ body:has(.portal-root--dark) .receipt-detail-panel {
     width: 100%;
   }
 }
+
+/* EMP.PORTAL.1b — Employees page (logical properties for RTL) */
+.portal-employee-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.portal-employee-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-employee-chip {
+  padding-block: 2px;
+  padding-inline: 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--dashboard-surface-muted, rgba(127, 127, 127, 0.12));
+}
+
+.portal-employee-chip--muted {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.portal-employee-muted {
+  font-size: 12px;
+  color: var(--dashboard-text-muted);
+}
+
+.portal-employee-hint {
+  margin-block: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dashboard-text-secondary);
+}
+
+.portal-employee-row--inactive td {
+  opacity: 0.7;
+}
+
+.portal-employee-pin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin-block-start: 8px;
+}
+
+.portal-employee-pin-grid .portal-employee-hint {
+  grid-column: 1 / -1;
+}
+
+.portal-employee-device-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-employee-device-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
