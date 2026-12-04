@@ -69,6 +69,7 @@ describe("EMP.PORTAL.1b Employees page states", () => {
     const out = render();
     expect(out).toContain(portalEn.employees.empty);
     expect(out).toContain(portalEn.employees.emptyCta);
+    expect(out).not.toContain(portalEn.employees.pinPolicyNotice);
   });
 
   it("owner-only, unassigned owner and unavailable errors hide management actions", () => {
@@ -123,6 +124,7 @@ describe("EMP.PORTAL.1b Employees page states", () => {
     expect(out).toContain("Till d1");
     expect(out).toContain(portalEn.employees.devicesNone);
     expect(out).toContain(portalEn.employees.actionReactivate);
+    expect(out).toContain(portalEn.employees.pinPolicyNotice);
     expect(out).not.toContain("shouldNeverRender");
     expect(out).not.toContain("$2b$");
   });
@@ -145,6 +147,9 @@ describe("EMP.PORTAL.1b dialogs", () => {
     expect(create.match(/type="password"/g)).toHaveLength(2);
     expect(create).toMatch(/autocomplete="new-password"/i);
     expect(create).toMatch(/inputmode="numeric"/i);
+    // EMP.PIN.1 — exactly 4 digits.
+    expect(create.match(/maxLength="4"/gi)).toHaveLength(2);
+    expect(create).toContain(t.pinHint);
     expect(create).toContain('value=""');
     for (const role of [t.roleCashier, t.roleManager, t.roleAdmin]) expect(create).toContain(role);
 

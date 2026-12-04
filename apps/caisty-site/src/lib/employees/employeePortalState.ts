@@ -13,8 +13,10 @@ import {
 } from "./portalEmployeeApi";
 
 export const DISPLAY_NAME_MAX = 80;
-export const PIN_MIN = 4;
-export const PIN_MAX = 8;
+/** EMP.PIN.1 — employee PINs are exactly 4 digits (matches the Cloud policy). */
+export const PIN_LENGTH = 4;
+export const PIN_MIN = PIN_LENGTH;
+export const PIN_MAX = PIN_LENGTH;
 
 export type EmployeeFormErrorKey =
   | "errorNameRequired"

@@ -142,6 +142,11 @@ export default function PortalEmployeesPage() {
         <div>
           <h1 className={portalPageTitle(isLight)}>{t.title}</h1>
           <p className={portalPageSubtitle(isLight)}>{t.subtitle}</p>
+          {data.employees.some((e) => e.credential?.hasPin) ? (
+            <p className="portal-employee-hint" data-testid="employees-pin-policy">
+              {t.pinPolicyNotice}
+            </p>
+          ) : null}
         </div>
         <div className="portal-channels-actions">
           <button

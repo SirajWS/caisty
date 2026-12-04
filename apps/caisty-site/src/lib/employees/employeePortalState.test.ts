@@ -68,10 +68,10 @@ describe("EMP.PORTAL.1b form validation", () => {
     expect(validateEmployeeForm({ ...base, mode: "edit", pin: "", pinConfirm: "" })).toBeNull();
   });
 
-  it("PIN rules match the Cloud policy (4–8 digits)", () => {
+  it("EMP.PIN.1: PIN rules match the Cloud policy (exactly 4 digits)", () => {
     expect(validatePin("1234", "1234")).toBeNull();
-    expect(validatePin("12345678", "12345678")).toBeNull();
-    for (const bad of ["123", "123456789", "12a4", " 1234", ""]) {
+    expect(validatePin("0000", "0000")).toBeNull();
+    for (const bad of ["123", "12345", "12345678", "123456789", "12a4", " 1234", ""]) {
       expect(validatePin(bad, bad), bad).toBe("errorPinFormat");
     }
   });
