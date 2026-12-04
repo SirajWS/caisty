@@ -16,7 +16,7 @@ import {
   countSeatOccupyingDevicesForLicense,
   type DeviceSeatInput,
 } from "../../deviceSeatPolicy.js";
-import { hashEmployeePin } from "../employeeCredentials.js";
+import { hashEmployeePin, verifyEmployeePin } from "../employeeCredentials.js";
 import {
   authorizeEmployeeSession,
   type EmployeeAuthMiddlewareDeps,
@@ -210,9 +210,14 @@ function authDepsFromSessions(
 }
 
 describe("EMP.1b.2 PIN policy", () => {
-  it("accepts 4–8 digit PINs and rejects oversized / non-numeric", () => {
+  it("EMP.PIN.1: accepts exactly 4 digits and rejects oversized / non-numeric", () => {
     expect(validateEmployeePinInput("1234").ok).toBe(true);
-    expect(validateEmployeePinInput("12345678").ok).toBe(true);
+    expect(validateEmployeePinInput("0000").ok).toBe(true);
+    expect(validateEmployeePinInput("123")).toEqual({ ok: false, reason: "too_short" });
+    expect(validateEmployeePinInput("12345")).toEqual({ ok: false, reason: "too_long" });
+    expect(validateEmployeePinInput("12345678")).toEqual({ ok: false, reason: "too_long" });
+    expect(validateEmployeePinInput("12a4")).toEqual({ ok: false, reason: "non_numeric" });
+    expect(validateEmployeePinInput(" 1234")).toEqual({ ok: false, reason: "non_numeric" });
     expect(validateEmployeePinInput("12").ok).toBe(false);
     expect(validateEmployeePinInput("12ab").ok).toBe(false);
     expect(validateEmployeePinInput("1".repeat(40)).ok).toBe(false);
@@ -262,6 +267,28 @@ describe("EMP.1b.2 loginEmployeeWithPin", () => {
     if (result.ok) return;
     expect(result.code).toBe("AUTH_FAILED");
     expect(JSON.stringify(result)).not.toMatch(/9999|4242/);
+  });
+
+  it("EMP.PIN.1: a legacy longer PIN is refused generically and the stored credential is left untouched", async () => {
+    const pinHash = await makePinHash("482917");
+    const { deps, sessions } = createMemoryLoginDeps({ pinHash });
+    for (const pin of ["482917", "4829"]) {
+      const result = await loginEmployeeWithPin(
+        {
+          device: { orgId: ORG, deviceId: DEVICE, licenseId: "lic-1" },
+          employeeId: EMP,
+          pin,
+        },
+        deps,
+      );
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.code).toBe("AUTH_FAILED");
+      expect(JSON.stringify(result)).not.toMatch(/482917|4829/);
+    }
+    expect(sessions.size).toBe(0);
+    // Not truncated or rewritten: only an owner PIN reset replaces it.
+    expect(await verifyEmployeePin("482917", pinHash)).toBe(true);
   });
 
   it("3. rejects unknown employee", async () => {
