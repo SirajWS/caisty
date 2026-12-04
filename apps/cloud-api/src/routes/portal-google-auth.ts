@@ -7,6 +7,7 @@ import { orgs } from "../db/schema/orgs.js";
 import { customerAuthProviders } from "../db/schema/customerAuthProviders.js";
 import { signPortalToken } from "../lib/portalJwt.js";
 import { ENV } from "../config/env.js";
+import { recordInitialOrganizationOwner } from "../lib/employees/organizationOwnership.js";
 
 // Helper: Slug aus Name generieren
 function makeSlug(name: string): string {
@@ -330,6 +331,13 @@ export async function registerPortalGoogleAuthRoutes(app: FastifyInstance) {
           email: customers.email,
           portalStatus: customers.portalStatus,
         });
+
+      // EMP.OWNER.1: the customer that created the org is its owner.
+      await recordInitialOrganizationOwner({
+        orgId: customer.orgId,
+        customerId: customer.id,
+        log: app.log,
+      });
 
       // Provider-Verknüpfung anlegen
       await db.insert(customerAuthProviders).values({

@@ -1,9 +1,10 @@
 /**
  * EMP.1b.3 — Verified merchant-owner authorization for employee management.
  *
- * Portal has no separate owner/staff role. The durable merchant-owner is the
- * active portal customer whose DB `customers.orgId` matches the JWT org.
- * JWT claims alone are insufficient — customer row is reloaded every check.
+ * EMP.OWNER.1: the merchant-owner is the active portal customer whose DB
+ * `customers.orgId` matches the JWT org AND who is the org's recorded owner
+ * (`organization_owners`). Other customers of the same org are not owners.
+ * JWT claims alone are insufficient — rows are reloaded on every check.
  */
 
 import { eq } from "drizzle-orm";
@@ -11,24 +12,34 @@ import { eq } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { customers } from "../../db/schema/customers.js";
 import { verifyPortalToken, type PortalJwtPayload } from "../portalJwt.js";
+import {
+  dbOrganizationOwnerStore,
+  resolveOrganizationOwnership,
+  type OrganizationOwnerStore,
+} from "./organizationOwnership.js";
 
 export type MerchantOwnerActor = {
   actorType: "merchant_owner";
   customerId: string;
   orgId: string;
   email: string | null;
+  /** EMP.OWNER.1: always "organization_owner" for an authorized actor. */
+  ownership: "organization_owner";
 };
 
 export type MerchantOwnerAuthFailure = {
   ok: false;
-  statusCode: 401 | 403;
+  statusCode: 401 | 403 | 503;
   code:
     | "TOKEN_MISSING"
     | "TOKEN_INVALID"
     | "CUSTOMER_NOT_FOUND"
     | "ORG_MISMATCH"
     | "PORTAL_INACTIVE"
-    | "ORG_MISSING";
+    | "ORG_MISSING"
+    | "NOT_ORG_OWNER"
+    | "OWNER_UNASSIGNED"
+    | "OWNERSHIP_UNAVAILABLE";
   message: string;
 };
 
@@ -39,10 +50,46 @@ export function extractBearerToken(authorization: unknown): string | null {
   return token || null;
 }
 
-export async function requireMerchantOwner(input: {
-  authorization?: unknown;
-  token?: string | null;
-}): Promise<{ ok: true; actor: MerchantOwnerActor } | MerchantOwnerAuthFailure> {
+type OwnerCustomerRecord = {
+  id: string;
+  orgId: string | null;
+  portalStatus: string | null;
+  email: string | null;
+};
+
+export type MerchantOwnerAuthDeps = {
+  verifyToken: (raw: string) => PortalJwtPayload;
+  loadCustomer: (customerId: string) => Promise<OwnerCustomerRecord | null>;
+  ownerStore: OrganizationOwnerStore;
+};
+
+async function loadCustomerFromDb(customerId: string): Promise<OwnerCustomerRecord | null> {
+  const [customer] = await db
+    .select({
+      id: customers.id,
+      orgId: customers.orgId,
+      portalStatus: customers.portalStatus,
+      email: customers.email,
+    })
+    .from(customers)
+    .where(eq(customers.id, customerId))
+    .limit(1);
+  return customer ?? null;
+}
+
+const defaultDeps: MerchantOwnerAuthDeps = {
+  verifyToken: verifyPortalToken,
+  loadCustomer: loadCustomerFromDb,
+  ownerStore: dbOrganizationOwnerStore,
+};
+
+export async function requireMerchantOwner(
+  input: {
+    authorization?: unknown;
+    token?: string | null;
+  },
+  deps: MerchantOwnerAuthDeps = defaultDeps,
+): Promise<{ ok: true; actor: MerchantOwnerActor } | MerchantOwnerAuthFailure> {
   const raw =
     typeof input.token === "string" && input.token.trim()
       ? input.token.trim()
@@ -58,7 +105,7 @@ export async function requireMerchantOwner(input: {
 
   let payload: PortalJwtPayload;
   try {
-    payload = verifyPortalToken(raw);
+    payload = deps.verifyToken(raw);
   } catch {
     return {
       ok: false,
@@ -68,16 +115,9 @@ export async function requireMerchantOwner(input: {
     };
   }
 
-  const [customer] = await db
-    .select({
-      id: customers.id,
-      orgId: customers.orgId,
-      portalStatus: customers.portalStatus,
-      email: customers.email,
-    })
-    .from(customers)
-    .where(eq(customers.id, payload.customerId))
-    .limit(1);
+  const customer = payload?.customerId
+    ? await deps.loadCustomer(String(payload.customerId))
+    : null;
 
   if (!customer) {
     return {
@@ -119,6 +159,33 @@ export async function requireMerchantOwner(input: {
     };
   }
 
+  // EMP.OWNER.1: org membership is not ownership. Fail closed on store errors.
+  let ownership;
+  try {
+    ownership = await resolveOrganizationOwnership(
+      { customerId: customer.id, orgId },
+      deps.ownerStore,
+    );
+  } catch {
+    return {
+      ok: false,
+      statusCode: 503,
+      code: "OWNERSHIP_UNAVAILABLE",
+      message: "Merchant ownership cannot be verified right now.",
+    };
+  }
+  if (!ownership.owner) {
+    return {
+      ok: false,
+      statusCode: 403,
+      code: ownership.code,
+      message:
+        ownership.code === "NOT_ORG_OWNER"
+          ? "Only the organization owner can perform this action."
+          : "This organization has no verified owner yet.",
+    };
+  }
+
   return {
     ok: true,
     actor: {
@@ -126,6 +193,7 @@ export async function requireMerchantOwner(input: {
       customerId: customer.id,
       orgId,
       email: customer.email ?? null,
+      ownership: "organization_owner",
     },
   };
 }
@@ -146,12 +214,19 @@ export function cashierSessionAllowsEmployeeManagement(): false {
   return false;
 }
 
+/** EMP.OWNER.1: being a customer of the org does not make one its owner. */
+export function orgMembershipImpliesOwnership(): false {
+  return false;
+}
+
 /** Sensitive ops that require merchant-owner even if employees.manage is held. */
 export const MERCHANT_OWNER_REQUIRED_OPERATIONS = [
   "employee.create_admin",
   "employee.assign_admin_role",
   "employee.reset_admin_pin",
   "employee.bootstrap_first_admin",
+  // EMP.OWNER.1 — reserved for EMP.DEVICE.1 (device ↔ employee assignment).
+  "device.assign_employees",
 ] as const;
 
 export type MerchantOwnerRequiredOperation =

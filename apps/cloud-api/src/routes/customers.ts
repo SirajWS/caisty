@@ -5,6 +5,7 @@ import { sql, eq } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { customers } from "../db/schema/customers.js";
 import { toPublicCustomer } from "../lib/publicCustomer.js";
+import { recordInitialOrganizationOwner } from "../lib/employees/organizationOwnership.js";
 
 type ListQuery = {
   limit?: number;
@@ -116,6 +117,16 @@ export async function registerCustomersRoutes(app: FastifyInstance) {
             status: "active",
           })
           .returning();
+
+        // EMP.OWNER.1: only a customer created together with a NEW org owns it.
+        // Customers added to an existing org are members, never owners.
+        if (isAdmin) {
+          await recordInitialOrganizationOwner({
+            orgId: created?.orgId,
+            customerId: created?.id,
+            log: request.log,
+          });
+        }
 
         reply.code(201);
         return {

@@ -16,6 +16,7 @@ import {
   isCustomerEmailVerified,
 } from "../lib/emailVerification.js";
 import { ENV } from "../config/env.js";
+import { recordInitialOrganizationOwner } from "../lib/employees/organizationOwnership.js";
 
 function makeSlug(name: string): string {
   const base = name
@@ -141,6 +142,13 @@ export async function registerPortalAuthRoutes(app: FastifyInstance) {
         email: customers.email,
         portalStatus: customers.portalStatus,
       });
+
+    // EMP.OWNER.1: the customer that created the org is its owner.
+    await recordInitialOrganizationOwner({
+      orgId: customer.orgId,
+      customerId: customer.id,
+      log: request.log,
+    });
 
     // Provider-Verknüpfung für Passwort-Login anlegen
     await db.insert(customerAuthProviders).values({
