@@ -152,10 +152,11 @@ async function updatePendingDevice(
   input: BindDeviceInput,
   now: Date,
 ): Promise<typeof devices.$inferSelect> {
+  // EMP.DEVICE.2: Cloud is authoritative for the name of an existing device;
+  // a re-bind never overwrites a name chosen in the portal or POS admin.
   const [updated] = await db
     .update(devices)
     .set({
-      name: input.deviceName,
       type: input.deviceType ?? existing.type,
       lastSeenAt: now,
       ...pendingLifecycleReset(),
@@ -171,10 +172,10 @@ async function touchActiveDevice(
   input: BindDeviceInput,
   now: Date,
 ): Promise<typeof devices.$inferSelect> {
+  // EMP.DEVICE.2: keep the Cloud name (see updatePendingDevice).
   const [updated] = await db
     .update(devices)
     .set({
-      name: input.deviceName,
       type: input.deviceType ?? existing.type,
       lastHeartbeatAt: now,
       lastSeenAt: now,

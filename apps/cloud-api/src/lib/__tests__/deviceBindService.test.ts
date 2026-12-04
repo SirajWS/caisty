@@ -152,12 +152,7 @@ describe("bindDeviceRequest", () => {
       fingerprint: "fp-1",
     };
     mockLicenseThenFingerprint([license], [existingPending]);
-    chainUpdate([
-      {
-        ...existingPending,
-        name: "Till 1",
-      },
-    ]);
+    const pendingUpdate = chainUpdate([existingPending]);
 
     const result = await bindDeviceRequest({
       licenseKey: "KEY-1",
@@ -169,7 +164,10 @@ describe("bindDeviceRequest", () => {
     if (result.kind === "pending") {
       expect(result.created).toBe(false);
       expect(result.device.id).toBe("dev-pending-1");
+      // EMP.DEVICE.2: Cloud keeps the existing name on re-bind.
+      expect(result.device.name).toBe("Old name");
     }
+    expect(pendingUpdate.set.mock.calls[0][0]).not.toHaveProperty("name");
     expect(mocks.mockInsert).not.toHaveBeenCalled();
   });
 
@@ -192,11 +190,11 @@ describe("bindDeviceRequest", () => {
     mocks.mockSelect.mockReturnValueOnce(
       chainSelect([{ currency: "TND", currencyLockedAt: new Date() }]),
     );
-    chainUpdate([activeDevice]);
+    const activeUpdate = chainUpdate([activeDevice]);
 
     const result = await bindDeviceRequest({
       licenseKey: "KEY-1",
-      deviceName: "Till 1",
+      deviceName: "Local POS name",
       fingerprint: "fp-1",
     });
 
@@ -204,7 +202,10 @@ describe("bindDeviceRequest", () => {
     if (result.kind === "active") {
       expect(result.device.status).toBe(DEVICE_STATUS.ACTIVE);
       expect(result.device.licenseId).toBe("lic-1");
+      // EMP.DEVICE.2: a POS re-bind never overwrites the Cloud name.
+      expect(result.device.name).toBe("Till 1");
     }
+    expect(activeUpdate.set.mock.calls[0][0]).not.toHaveProperty("name");
     expect(mocks.mockInsert).not.toHaveBeenCalled();
   });
 

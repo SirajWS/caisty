@@ -223,6 +223,8 @@ async function insertDeviceLifecycleEvent(input: {
 export type PortalDeviceManagementDevice = {
   id: string;
   name: string;
+  /** EMP.DEVICE.2: Cloud station identifier (e.g. K19), null until assigned. */
+  stationCode: string | null;
   type: string;
   lifecycleStatus: string;
   connectivityStatus: "online" | "offline" | "never_seen";
@@ -346,6 +348,7 @@ export async function getPortalDeviceManagement(
     return {
       id: row.id,
       name: row.name,
+      stationCode: row.stationCode ?? null,
       type: row.type,
       lifecycleStatus: row.status,
       connectivityStatus: connectivityStatus(

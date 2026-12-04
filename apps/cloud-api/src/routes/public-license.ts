@@ -948,6 +948,12 @@ export async function registerPublicLicenseRoutes(app: FastifyInstance) {
 
           lastHeartbeatAt: updated.lastHeartbeatAt,
 
+          // EMP.DEVICE.2: Cloud-authoritative display name + station code.
+
+          name: updated.name,
+
+          stationCode: updated.stationCode ?? null,
+
         },
 
       };

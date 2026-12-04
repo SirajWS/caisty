@@ -43,6 +43,8 @@ export function isPublicUnauthenticatedRoute(
   if (url === "/pos/employees/directory" && m === "GET") return true;
   if (url === "/pos/employees/session" && m === "GET") return true;
   if (url === "/pos/employees/logout" && m === "POST") return true;
+  // EMP.DEVICE.2: device+licenseKey + employee session with cloud.manage.
+  if (url === "/pos/device/name" && m === "PUT") return true;
   if (url.startsWith("/country-config")) return true;
   if (nodeEnv === "development" && url.startsWith("/test-email")) return true;
   if (nodeEnv === "development" && url.startsWith("/test-reset-token")) {
