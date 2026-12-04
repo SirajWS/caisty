@@ -12,6 +12,7 @@ const EVENT_A = "e5854ff7-439a-4284-883f-675cc70ed620";
 const EVENT_OTHER = "73fc82bd-e5de-4dc8-b2e8-7b97a1eb88b1";
 
 const mocks = vi.hoisted(() => ({
+  authorizeEmployeeSession: vi.fn(),
   authenticatePosDevice: vi.fn(),
   listCorrectionDocumentsForReceipt: vi.fn(),
   getCorrectionDocumentByEventId: vi.fn(),
@@ -52,6 +53,15 @@ vi.mock("../../lib/receiptIdentity.js", async (importOriginal) => {
     loadReceiptByIdentity: mocks.loadReceiptByIdentity,
   };
 });
+
+vi.mock("../../lib/employees/employeeAuthMiddleware.js", () => ({
+  authorizeEmployeeSession: mocks.authorizeEmployeeSession,
+}));
+
+vi.mock("../../lib/employees/employeeSessionStore.js", () => ({
+  assertDeviceAlreadyAuthenticated: vi.fn(),
+  createEmployeeAuthMiddlewareDeps: () => ({}),
+}));
 
 vi.mock("../../lib/receiptSnapshot.js", () => ({
   loadReceiptSnapshotByIdentity: mocks.loadReceiptSnapshotByIdentity,

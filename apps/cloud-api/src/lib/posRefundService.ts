@@ -599,6 +599,29 @@ export async function getPosRefundable(input: {
   };
 }
 
+/** EMP.1e — employee performing a POS refund (from the verified Cloud employee session). */
+export type RefundEmployeeActor = {
+  employeeId: string;
+  /** Snapshot of the employee name at refund time (shown on correction documents). */
+  displayName?: string | null;
+  permissions: readonly string[];
+};
+
+/**
+ * EMP.1e — a refund of the whole receipt in one request needs `refunds.full`;
+ * any smaller refund (a line, a quantity, the rest after earlier refunds)
+ * needs `refunds.partial`.
+ */
+export function requiredRefundPermission(input: {
+  refundedSoFarCents: number;
+  amountCents: number;
+  grossCents: number;
+}): "refunds.full" | "refunds.partial" {
+  return input.refundedSoFarCents <= 0 && input.amountCents >= input.grossCents
+    ? "refunds.full"
+    : "refunds.partial";
+}
+
 export async function executePosLineRefund(input: {
   orgId: string;
   deviceId: string;
@@ -609,7 +632,11 @@ export async function executePosLineRefund(input: {
   refundPaymentMethod: string;
   lines: Array<{ lineIndex?: unknown; qty?: unknown; quantity?: unknown }>;
   grant: RefundGrantPayload;
+  employee: RefundEmployeeActor;
 }): Promise<RefundServiceResult> {
+  if (!input.employee?.employeeId) {
+    return invalid("EMPLOYEE_SESSION_REQUIRED", "An employee session is required for refunds.", 401);
+  }
   const eventId = input.idempotencyKey.trim();
   if (!isCatalogUuid(eventId)) {
     return invalid("invalid_idempotency_key", "idempotencyKey must be a UUID.");
@@ -752,6 +779,20 @@ export async function executePosLineRefund(input: {
 
       const refundedSoFar = computeRefundedAmountCents(mappedRefundEvents(events));
       const eventType = pickRefundEventType(prepared.amountCents, remainingTotalMinor);
+      const neededPermission = requiredRefundPermission({
+        refundedSoFarCents: refundedSoFar,
+        amountCents: prepared.amountCents,
+        grossCents: receipt.grossCents,
+      });
+      if (!input.employee.permissions.includes(neededPermission)) {
+        return invalid(
+          "PERMISSION_DENIED",
+          neededPermission === "refunds.full"
+            ? "This employee may not refund a whole receipt."
+            : "This employee may not perform partial refunds.",
+          403,
+        );
+      }
       const nextStatus = pickReceiptStatusAfterRefund(
         refundedSoFar + prepared.amountCents,
         receipt.grossCents,
@@ -774,6 +815,9 @@ export async function executePosLineRefund(input: {
         originalSaleDeviceId: receipt.deviceId,
         refundDeviceId: input.deviceId,
         actorCustomerId: input.grant.customerId,
+        actorEmployeeId: input.employee.employeeId,
+        actorEmployeeName: input.employee.displayName?.trim() || null,
+        refundPermission: neededPermission,
         localOrderId: receipt.localOrderId,
         originalSoldAt: receipt.soldAt.toISOString(),
         refundedAt: occurredAt.toISOString(),

@@ -34,6 +34,11 @@ import { traceProviderOrderStage } from "../lib/providerOrderTrace.js";
 import { mergePaymentMethodForSync, mergePaymentStatusForSync } from "./orderPaymentMerge.js";
 import { mergeOrderStatusForSync } from "./orderStatusMerge.js";
 import {
+  authorizeOrderCancellation,
+  dbOrderCancelDeps,
+  type OrderCancelDeps,
+} from "./orderCancelAuthorization.js";
+import {
   confirmManualPosOrderPayment,
   isManualPosSettlementPayment,
 } from "./manualPosPaymentSettlement.js";
@@ -155,6 +160,9 @@ function isSyncEventUniqueViolation(err: unknown): boolean {
 
 export class PosSyncService {
   constructor(private readonly idempotency = new IdempotencyService()) {}
+
+  /** EMP.1e — overridable in tests. */
+  orderCancelDeps: OrderCancelDeps = dbOrderCancelDeps;
 
   async processBatch(
     request: PosSyncBatchRequest,
@@ -1128,6 +1136,47 @@ export class PosSyncService {
       existingSnapshot?.paymentStatus,
     );
 
+    // EMP.1e — a POS cancellation (transition to cancelled) needs an employee
+    // session of this device holding orders.cancel_unpaid, and the order must
+    // be unpaid. Re-syncing an already cancelled order is unaffected.
+    const isCancelled = (s: string | null | undefined) =>
+      ["cancelled", "canceled"].includes(String(s ?? "").trim().toLowerCase());
+    let cancelAuth: { employeeId: string; sessionId: string; cancelledAt: string } | null = null;
+    if (isCancelled(mergedStatus) && !isCancelled(existingSnapshot?.status)) {
+      if (
+        String(existingSnapshot?.paymentStatus ?? "").toLowerCase() === "paid" ||
+        String(providerFields.paymentStatus ?? "").toLowerCase() === "paid"
+      ) {
+        return {
+          status: "failed" as const,
+          code: "CANCEL_PAID_ORDER",
+          error: "Paid orders cannot be cancelled; use a refund.",
+        };
+      }
+      const decision = await authorizeOrderCancellation(
+        { auth, localOrderId: payload.localOrderId, attestation: payload.cancellation },
+        this.orderCancelDeps,
+      );
+      if (!decision.ok) {
+        return { status: "failed" as const, code: decision.code, error: decision.error };
+      }
+      cancelAuth = {
+        employeeId: decision.employeeId,
+        sessionId: decision.sessionId,
+        cancelledAt: decision.cancelledAt,
+      };
+    }
+    const recordCancellation = async () => {
+      if (!cancelAuth) return;
+      await this.orderCancelDeps.recordCancellation({
+        orgId: auth.orgId,
+        licenseId: auth.licenseId,
+        deviceId: auth.deviceId,
+        localOrderId: payload.localOrderId,
+        ...cancelAuth,
+      });
+    };
+
     if (payload.lines?.length) {
       for (const line of payload.lines) {
         if (
@@ -1165,11 +1214,12 @@ export class PosSyncService {
             eq(posOrders.localOrderId, payload.localOrderId),
           ),
         );
+      await recordCancellation();
       return { status: "accepted" as const };
     }
 
     try {
-      return await db.transaction(async (tx) => {
+      const inserted = await db.transaction(async (tx) => {
         const [order] = await tx
           .insert(posOrders)
           .values({
@@ -1204,6 +1254,8 @@ export class PosSyncService {
 
         return { status: "accepted" as const };
       });
+      await recordCancellation();
+      return inserted;
     } catch (err: unknown) {
       if (isUniqueViolation(err)) {
         return this.conflictOrDuplicateOrder(payload, auth, businessCurrency);

@@ -12,6 +12,7 @@ import {
 } from "../../../../packages/business-currency/src/index.ts";
 
 import { db } from "../db/client.js";
+import { devices } from "../db/schema/devices.js";
 import {
   posOrderLines,
   posOrders,
@@ -628,11 +629,22 @@ export async function hydrateReceiptSnapshots(
     orders.map((row) => [`${row.deviceId}:${row.localOrderId}`, row.id]),
   );
 
+  // EMP.1e — station code of the selling device, from Cloud devices.
+  const stationRows =
+    deviceIds.length > 0
+      ? await db
+          .select({ id: devices.id, stationCode: devices.stationCode })
+          .from(devices)
+          .where(and(eq(devices.orgId, orgId), inArray(devices.id, deviceIds)))
+      : [];
+  const stationByDevice = new Map(stationRows.map((row) => [row.id, row.stationCode ?? null]));
+
   return receipts.map((receipt) => {
     const orderId = receipt.localOrderId
       ? orderIdByDeviceLocal.get(`${receipt.deviceId}:${receipt.localOrderId}`)
       : undefined;
-    return composeReceiptSnapshot({
+    const stationCode = stationByDevice.get(receipt.deviceId) ?? null;
+    const snapshot = composeReceiptSnapshot({
       receipt,
       payments: paymentsForReceipt(receipt, payments),
       orderLines: orderId ? lines.filter((line) => line.orderId === orderId) : [],
@@ -640,6 +652,7 @@ export async function hydrateReceiptSnapshots(
       localPaymentId: localPaymentIdByReceipt.get(receipt.id) ?? null,
       storedOriginalLines: storedOriginalLines.filter((line) => line.receiptId === receipt.id),
     });
+    return stationCode ? { ...snapshot, stationCode } : snapshot;
   });
 }
 

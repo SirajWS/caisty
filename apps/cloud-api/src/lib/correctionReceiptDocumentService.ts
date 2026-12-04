@@ -4,10 +4,11 @@
  * events, payments, original lines, or provider payouts.
  */
 
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 
 import { db } from "../db/client.js";
 import { devices } from "../db/schema/devices.js";
+import { employees } from "../db/schema/employees.js";
 import {
   posReceiptEvents,
   posReceipts,
@@ -158,6 +159,45 @@ async function loadStoredOriginalPaymentMethod(receipt: {
   return normalizePaymentMethodBucket(rows[0].method);
 }
 
+/**
+ * EMP.1e — names and station codes shown on correction documents, read from
+ * existing Cloud records (employees, devices) for this organization only.
+ */
+export async function loadCorrectionDisplayContext(
+  orgId: string,
+  receiptDeviceId: string,
+  events: Array<{ deviceId: string | null; payload: unknown }>,
+) {
+  const employeeIds = new Set<string>();
+  const deviceIds = new Set<string>([receiptDeviceId]);
+  for (const event of events) {
+    const payload = (event.payload && typeof event.payload === "object" ? event.payload : {}) as Record<string, unknown>;
+    if (typeof payload.actorEmployeeId === "string" && payload.actorEmployeeId) {
+      employeeIds.add(payload.actorEmployeeId);
+    }
+    for (const id of [event.deviceId, payload.refundDeviceId, payload.originalSaleDeviceId]) {
+      if (typeof id === "string" && id) deviceIds.add(id);
+    }
+  }
+  const employeeNames = new Map<string, string>();
+  if (employeeIds.size > 0) {
+    const rows = await db
+      .select({ id: employees.id, displayName: employees.displayName })
+      .from(employees)
+      .where(and(eq(employees.orgId, orgId), inArray(employees.id, [...employeeIds])));
+    for (const row of rows) employeeNames.set(row.id, row.displayName);
+  }
+  const stationCodes = new Map<string, string>();
+  const deviceRows = await db
+    .select({ id: devices.id, stationCode: devices.stationCode })
+    .from(devices)
+    .where(and(eq(devices.orgId, orgId), inArray(devices.id, [...deviceIds])));
+  for (const row of deviceRows) {
+    if (row.stationCode) stationCodes.set(row.id, row.stationCode);
+  }
+  return { employeeNames, stationCodes };
+}
+
 async function loadReceiptEvents(orgId: string, receiptId: string) {
   return db
     .select({
@@ -194,6 +234,7 @@ export async function listCorrectionDocumentsForReceipt(input: {
   const documents = buildCorrectionReceiptDocuments({
     receipt: receipt.receipt,
     events,
+    ...(await loadCorrectionDisplayContext(receipt.receipt.orgId, receipt.receipt.deviceId, events)),
   });
   return {
     ok: true,
@@ -252,6 +293,7 @@ export async function getCorrectionDocumentByEventId(input: {
   const documents = buildCorrectionReceiptDocuments({
     receipt: receipt.receipt,
     events,
+    ...(await loadCorrectionDisplayContext(receipt.receipt.orgId, receipt.receipt.deviceId, events)),
   });
   const document = documents.find((row) => row.correctionDocumentId === eventId);
   if (!document) {

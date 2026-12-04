@@ -102,8 +102,14 @@ export type CorrectionReceiptDocument = {
   refundReasonLabel: string | null;
   refundReasonText: string | null;
   actorId: string | null;
+  /** EMP.1e — employee who performed the refund (null for older refunds). */
+  employeeId: string | null;
+  employeeName: string | null;
   refundDeviceId: string | null;
   originalSaleDeviceId: string | null;
+  /** Cloud station codes of the refund and original sale devices (from devices). */
+  refundStationCode: string | null;
+  originalStationCode: string | null;
   providerPayoutStatus: string | null;
   refundClassification: "partial" | "final" | "unknown";
   currency: string;
@@ -416,6 +422,9 @@ function addMissing(fields: string[], name: string, value: unknown) {
 export function buildCorrectionReceiptDocuments(input: {
   receipt: CorrectionOriginalReceipt;
   events: CorrectionEventRecord[];
+  /** EMP.1e — display context resolved from Cloud records (never stored into events). */
+  employeeNames?: ReadonlyMap<string, string>;
+  stationCodes?: ReadonlyMap<string, string>;
 }): CorrectionReceiptDocument[] {
   const confirmed = input.events
     .filter((event) => isConfirmedMonetaryRefundEvent(event.eventType, event.payload))
@@ -608,8 +617,18 @@ export function buildCorrectionReceiptDocuments(input: {
       refundReasonLabel,
       refundReasonText,
       actorId: optionalString(event.actor),
+      employeeId: optionalString(payload.actorEmployeeId),
+      employeeName:
+        optionalString(payload.actorEmployeeName) ??
+        (optionalString(payload.actorEmployeeId)
+          ? input.employeeNames?.get(String(payload.actorEmployeeId)) ?? null
+          : null),
       refundDeviceId,
       originalSaleDeviceId,
+      refundStationCode: refundDeviceId ? input.stationCodes?.get(refundDeviceId) ?? null : null,
+      originalStationCode: originalSaleDeviceId
+        ? input.stationCodes?.get(originalSaleDeviceId) ?? null
+        : null,
       providerPayoutStatus: optionalString(payload.payoutStatus),
       refundClassification,
       currency: input.receipt.currency,

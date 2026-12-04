@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   executePosLineRefund: vi.fn(),
   loadReceiptByIdentity: vi.fn(),
   loadReceiptSnapshotByIdentity: vi.fn(),
+  authorizeEmployeeSession: vi.fn(),
 }));
 
 vi.mock("../../lib/posDeviceAuth.js", async (importOriginal) => {
@@ -47,6 +48,15 @@ vi.mock("../../lib/receiptIdentity.js", async (importOriginal) => {
   };
 });
 
+vi.mock("../../lib/employees/employeeAuthMiddleware.js", () => ({
+  authorizeEmployeeSession: mocks.authorizeEmployeeSession,
+}));
+
+vi.mock("../../lib/employees/employeeSessionStore.js", () => ({
+  assertDeviceAlreadyAuthenticated: vi.fn(),
+  createEmployeeAuthMiddlewareDeps: () => ({}),
+}));
+
 vi.mock("../../lib/receiptSnapshot.js", () => ({
   loadReceiptSnapshotByIdentity: mocks.loadReceiptSnapshotByIdentity,
 }));
@@ -64,6 +74,13 @@ function authOk(overrides = {}) {
   };
 }
 
+function employeeOk(permissions: string[]) {
+  return {
+    ok: true as const,
+    context: { employeeId: "e-manager", orgId: ORG_A, deviceId: DEVICE_A, permissions },
+  };
+}
+
 describe("POS refund routes", () => {
   const app = Fastify({ logger: false });
 
@@ -76,6 +93,7 @@ describe("POS refund routes", () => {
     vi.clearAllMocks();
     mocks.authenticatePosDevice.mockResolvedValue(authOk());
     mocks.assertRefundGrantAccount.mockResolvedValue({ ok: true });
+    mocks.authorizeEmployeeSession.mockResolvedValue(employeeOk(["refunds.partial", "refunds.full"]));
     mocks.getPosRefundable.mockResolvedValue({
       ok: true,
       data: { receiptId: RECEIPT, remainingAmountCents: 1000 },
@@ -298,12 +316,67 @@ describe("POS refund routes", () => {
     expect(mocks.loadReceiptByIdentity).not.toHaveBeenCalled();
   });
 
+  function refundRequest(headers: Record<string, string> = {}) {
+    return app.inject({
+      method: "POST",
+      url: `/pos/receipts/${RECEIPT}/refunds`,
+      headers: {
+        authorization: `Bearer ${signRefundGrant({ customerId: CUSTOMER, orgId: ORG_A, deviceId: DEVICE_A }).token}`,
+        ...headers,
+      },
+      payload: {
+        deviceId: DEVICE_A,
+        licenseKey: "KEY",
+        idempotencyKey: "00000000-0000-4000-8000-000000000001",
+        reasonCode: "customer_request",
+        refundPaymentMethod: "cash",
+        lines: [{ lineIndex: 0, qty: 1 }],
+      },
+    });
+  }
+
+  it("EMP.1e: rejects a refund without a verified employee session", async () => {
+    mocks.authorizeEmployeeSession.mockResolvedValue({
+      ok: false,
+      statusCode: 401,
+      code: "SESSION_TOKEN_MISSING",
+      message: "Employee session is required.",
+    });
+    const res = await refundRequest();
+    expect(res.statusCode).toBe(401);
+    expect(mocks.executePosLineRefund).not.toHaveBeenCalled();
+  });
+
+  it("EMP.1e: rejects a cashier without refund permissions", async () => {
+    mocks.authorizeEmployeeSession.mockResolvedValue(employeeOk(["sales.create", "receipts.read"]));
+    const res = await refundRequest({ "x-employee-session": "Bearer cashier" });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe("PERMISSION_DENIED");
+    expect(mocks.executePosLineRefund).not.toHaveBeenCalled();
+  });
+
+  it("EMP.1e: passes the session of this device and the employee to the refund", async () => {
+    mocks.authorizeEmployeeSession.mockResolvedValue(employeeOk(["refunds.partial"]));
+    const res = await refundRequest({ "x-employee-session": "Bearer manager-token" });
+    expect(res.statusCode).toBe(200);
+    expect(mocks.authorizeEmployeeSession).toHaveBeenCalledWith(
+      { bearerToken: "manager-token", deviceOrgId: ORG_A, deviceId: DEVICE_A },
+      expect.anything(),
+    );
+    expect(mocks.executePosLineRefund).toHaveBeenCalledWith(
+      expect.objectContaining({
+        employee: { employeeId: "e-manager", permissions: ["refunds.partial"] },
+      }),
+    );
+  });
+
   it("submits an authorized line refund", async () => {
     const res = await app.inject({
       method: "POST",
       url: `/pos/receipts/${RECEIPT}/refunds`,
       headers: {
         authorization: `Bearer ${signRefundGrant({ customerId: CUSTOMER, orgId: ORG_A, deviceId: DEVICE_A }).token}`,
+        "x-employee-session": "Bearer manager-token",
       },
       payload: {
         deviceId: DEVICE_A,

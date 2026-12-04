@@ -6,6 +6,11 @@ import {
   verifyRefundGrant,
 } from "../lib/refundGrant.js";
 import { assertRefundGrantAccount } from "../lib/posRefundGrantService.js";
+import { authorizeEmployeeSession } from "../lib/employees/employeeAuthMiddleware.js";
+import {
+  assertDeviceAlreadyAuthenticated,
+  createEmployeeAuthMiddlewareDeps,
+} from "../lib/employees/employeeSessionStore.js";
 import {
   authenticatePosDevice,
   formatPosDeviceAuthFailure,
@@ -67,7 +72,18 @@ async function requirePosDevice(
   return { ok: true as const, auth: auth.context };
 }
 
+/** EMP.1e — the employee session travels next to the owner refund grant (which uses Authorization). */
+export const EMPLOYEE_SESSION_HEADER = "x-employee-session";
+
+function extractEmployeeSessionToken(headers: Record<string, unknown>): string | null {
+  const raw = headers[EMPLOYEE_SESSION_HEADER];
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (!value) return null;
+  return value.toLowerCase().startsWith("bearer ") ? value.slice(7).trim() || null : value;
+}
+
 export async function registerPosRefundRoutes(app: FastifyInstance) {
+  const employeeAuthDeps = createEmployeeAuthMiddlewareDeps(assertDeviceAlreadyAuthenticated);
   /**
    * REFUND.4d — organization-scoped historical receipt search.
    * Registered before /pos/receipts/:receiptId/* so "history" is not treated as an id.
@@ -317,6 +333,30 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
       };
     }
 
+    // EMP.1e — the refund is performed by a verified employee of this device.
+    const session = await authorizeEmployeeSession(
+      {
+        bearerToken: extractEmployeeSessionToken(request.headers),
+        deviceOrgId: auth.auth.orgId,
+        deviceId: auth.auth.deviceId,
+      },
+      employeeAuthDeps,
+    );
+    if (!session.ok) {
+      reply.code(session.statusCode);
+      return { ok: false, code: session.code, error: session.code, message: session.message };
+    }
+    const permissions = session.context.permissions;
+    if (!permissions.includes("refunds.partial") && !permissions.includes("refunds.full")) {
+      reply.code(403);
+      return {
+        ok: false,
+        code: "PERMISSION_DENIED",
+        error: "PERMISSION_DENIED",
+        message: "This employee may not perform refunds.",
+      };
+    }
+
     try {
       const result = await executePosLineRefund({
         orgId: auth.auth.orgId,
@@ -328,6 +368,11 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
         refundPaymentMethod: String(body.refundPaymentMethod || ""),
         lines: Array.isArray(body.lines) ? body.lines : [],
         grant: grant.payload,
+        employee: {
+          employeeId: session.context.employeeId,
+          displayName: session.context.displayName,
+          permissions,
+        },
       });
       if (!result.ok) {
         reply.code(result.statusCode);

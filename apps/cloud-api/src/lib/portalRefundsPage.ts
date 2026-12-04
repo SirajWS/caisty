@@ -20,6 +20,7 @@ import {
   buildCorrectionReceiptDocuments,
   type CorrectionEventRecord,
 } from "./correctionReceiptDocument.js";
+import { loadCorrectionDisplayContext } from "./correctionReceiptDocumentService.js";
 import {
   FINANCIAL_REPORTING_TIMEZONE,
   isConfirmedMonetaryRefund,
@@ -76,7 +77,11 @@ export type PortalRefundsEventRow = {
   originDeviceName: string | null;
   executionDeviceId: string | null;
   executionDeviceName: string | null;
+  /** Original audit identity (unchanged). */
   actor: string | null;
+  /** EMP.1e — employee who executed the refund (display only). */
+  employeeId: string | null;
+  employeeName: string | null;
   currency: string;
   status: string;
   financialApplicable: boolean;
@@ -334,6 +339,14 @@ export async function fetchPortalRefundsPage(input: {
       )
       .orderBy(desc(posReceiptEvents.occurredAt), desc(posReceiptEvents.eventId));
 
+    const displayContext = refundRows.length
+      ? await loadCorrectionDisplayContext(
+          input.orgId,
+          refundRows[0]!.receiptDeviceId,
+          refundRows,
+        )
+      : undefined;
+
     // Group by receipt to project cumulative/remaining via correction documents.
     const byReceipt = new Map<string, typeof refundRows>();
     for (const row of refundRows) {
@@ -365,6 +378,7 @@ export async function fetchPortalRefundsPage(input: {
           financialCalculationVersion: head.financialCalculationVersion,
         },
         events: correctionEvents,
+        ...displayContext,
       });
       const docByEvent = new Map(
         documents.map((doc) => [doc.correctionDocumentId, doc]),
@@ -455,6 +469,12 @@ export async function fetchPortalRefundsPage(input: {
             ? deviceNameById.get(execId) || null
             : null,
           actor: optionalString(row.actor) || doc?.actorId || null,
+          employeeId:
+            doc?.employeeId ?? optionalString(payload.actorEmployeeId) ?? null,
+          employeeName:
+            doc?.employeeName ??
+            optionalString(payload.actorEmployeeName) ??
+            null,
           currency: head.receiptCurrency || finance.currency,
           status:
             classification === "full"
@@ -531,6 +551,8 @@ export async function fetchPortalRefundsPage(input: {
         executionDeviceId: row.deviceId,
         executionDeviceName: row.deviceName || row.stationCode || null,
         actor: null,
+        employeeId: null,
+        employeeName: null,
         currency: row.currency || finance.currency,
         status: "unpaid_cancellation",
         financialApplicable: false,

@@ -37,6 +37,12 @@ export type PosSyncOrderPayload = {
   deliveryAddress?: string;
   customerNote?: string;
   paymentStatus?: string;
+  /** EMP.1e — proof that an authorized employee session cancelled the order. */
+  cancellation?: {
+    sessionId: string;
+    cancelledAt: string;
+    proof: string;
+  };
 };
 
 export type PosSyncReceiptOriginalLinePayload = {
@@ -293,6 +299,8 @@ export type PosPullReceiptSnapshot = {
   localOrderId: string | null;
   localPaymentId: string | null;
   sourceDeviceId: string;
+  /** EMP.1e — Cloud station code of the selling device (from devices). */
+  stationCode?: string | null;
   receiptNumber: string | null;
   netCents: number;
   taxCents: number;

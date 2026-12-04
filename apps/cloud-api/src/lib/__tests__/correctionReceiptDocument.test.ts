@@ -517,3 +517,38 @@ describe("correction pagination contract", () => {
     expect(parseCorrectionPagination({ offset: -1 }).ok).toBe(false);
   });
 });
+
+describe("EMP.1e correction document employee and station", () => {
+  it("shows the refunding employee and Cloud station codes without changing the actor", () => {
+    const base = v2First();
+    const withEmployee = {
+      ...base,
+      payload: { ...(base.payload as Record<string, unknown>), actorEmployeeId: "emp-1", actorEmployeeName: "Khalil" },
+    };
+    const [doc] = buildCorrectionReceiptDocuments({
+      receipt: v2Receipt,
+      events: [withEmployee],
+      stationCodes: new Map([[DEVICE, "K20"]]),
+    });
+    expect(doc.employeeId).toBe("emp-1");
+    expect(doc.employeeName).toBe("Khalil");
+    expect(doc.actorId).toBe("portal:cust");
+    expect(doc.refundStationCode).toBe("K20");
+    expect(doc.originalStationCode).toBe("K20");
+  });
+
+  it("resolves a name for refunds that stored only the employee id; older refunds stay without employee", () => {
+    const base = v2First();
+    const idOnly = { ...base, payload: { ...(base.payload as Record<string, unknown>), actorEmployeeId: "emp-2" } };
+    const [doc] = buildCorrectionReceiptDocuments({
+      receipt: v2Receipt,
+      events: [idOnly],
+      employeeNames: new Map([["emp-2", "Siraj"]]),
+    });
+    expect(doc.employeeName).toBe("Siraj");
+    const [legacy] = buildCorrectionReceiptDocuments({ receipt: v2Receipt, events: [v2First()] });
+    expect(legacy.employeeId).toBeNull();
+    expect(legacy.employeeName).toBeNull();
+    expect(legacy.refundStationCode).toBeNull();
+  });
+});

@@ -414,6 +414,7 @@ describe.skipIf(!LIVE)("TAX.1h live PostgreSQL POS-to-Cloud integration", () => 
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty: 1 }],
       grant,
+      employee: { employeeId: "emp-pg", permissions: ["refunds.partial", "refunds.full"] },
     });
     expect(first.ok).toBe(true);
     if (first.ok) {
@@ -432,6 +433,7 @@ describe.skipIf(!LIVE)("TAX.1h live PostgreSQL POS-to-Cloud integration", () => 
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty: 1 }],
       grant,
+      employee: { employeeId: "emp-pg", permissions: ["refunds.partial", "refunds.full"] },
     });
     expect(second.ok).toBe(true);
     if (second.ok) {

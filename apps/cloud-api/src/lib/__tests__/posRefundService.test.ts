@@ -16,7 +16,9 @@ vi.mock("../../db/client.js", () => ({
   },
 }));
 
-import { executeAdminAmountRefund, executePosLineRefund, getPosRefundable } from "../posRefundService.js";
+import { executeAdminAmountRefund, executePosLineRefund, getPosRefundable, requiredRefundPermission } from "../posRefundService.js";
+
+const MANAGER = { employeeId: "e-manager", permissions: ["refunds.partial", "refunds.full"] };
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const DEVICE = "33333333-3333-3333-3333-333333333333";
@@ -183,6 +185,7 @@ describe("posRefundService", () => {
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty: 1 }],
       grant,
+      employee: MANAGER,
     });
     expect(first.ok).toBe(true);
     if (!first.ok) return;
@@ -210,6 +213,7 @@ describe("posRefundService", () => {
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty: 1 }],
       grant,
+      employee: MANAGER,
     });
     expect(replay.ok).toBe(true);
     if (!replay.ok) return;
@@ -236,9 +240,65 @@ describe("posRefundService", () => {
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty: 1 }],
       grant,
+      employee: MANAGER,
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe("idempotency_conflict");
+  });
+
+  function refundAs(employee: { employeeId: string; permissions: string[] }, qty: number) {
+    return executePosLineRefund({
+      orgId: ORG,
+      deviceId: DEVICE,
+      receiptId: RECEIPT,
+      idempotencyKey: KEY2,
+      reasonCode: "customer_request",
+      refundPaymentMethod: "cash",
+      lines: [{ lineIndex: 0, qty }],
+      grant,
+      employee,
+    });
+  }
+
+  it("EMP.1e: whole-receipt refunds need refunds.full, smaller ones refunds.partial", () => {
+    expect(requiredRefundPermission({ refundedSoFarCents: 0, amountCents: 1000, grossCents: 1000 })).toBe("refunds.full");
+    expect(requiredRefundPermission({ refundedSoFarCents: 0, amountCents: 500, grossCents: 1000 })).toBe("refunds.partial");
+    expect(requiredRefundPermission({ refundedSoFarCents: 500, amountCents: 500, grossCents: 1000 })).toBe("refunds.partial");
+  });
+
+  it("EMP.1e: an employee with only refunds.partial cannot refund the whole receipt", async () => {
+    const { events } = setupStore();
+    const result = await refundAs({ employeeId: "e1", permissions: ["refunds.partial"] }, 2);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("PERMISSION_DENIED");
+      expect(result.statusCode).toBe(403);
+    }
+    expect(events).toHaveLength(0);
+  });
+
+  it("EMP.1e: an employee with only refunds.full cannot refund part of a receipt", async () => {
+    const { events } = setupStore();
+    const result = await refundAs({ employeeId: "e1", permissions: ["refunds.full"] }, 1);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe("PERMISSION_DENIED");
+    expect(events).toHaveLength(0);
+  });
+
+  it("EMP.1e: records the refunding employee and the permission used", async () => {
+    const { events } = setupStore();
+    const result = await refundAs({ employeeId: "e-manager", permissions: ["refunds.full"] }, 2);
+    expect(result.ok).toBe(true);
+    const payload = (events[0] as { payload: Record<string, unknown> }).payload;
+    expect(payload.actorEmployeeId).toBe("e-manager");
+    expect(payload.refundPermission).toBe("refunds.full");
+  });
+
+  it("EMP.1e: refuses without an employee", async () => {
+    setupStore();
+    const result = await refundAs({ employeeId: "", permissions: ["refunds.full"] }, 1);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe("EMPLOYEE_SESSION_REQUIRED");
   });
 
   it("rejects mixed tenders", async () => {
@@ -257,6 +317,7 @@ describe("posRefundService", () => {
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty: 1 }],
       grant,
+      employee: MANAGER,
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe("mixed_tender_unsupported");
@@ -274,6 +335,7 @@ describe("posRefundService", () => {
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty: 1 }],
       grant: { ...grant, orgId: "99999999-9999-9999-9999-999999999999" },
+      employee: MANAGER,
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe("receipt_not_found");
@@ -290,6 +352,7 @@ describe("posRefundService", () => {
       refundPaymentMethod: "card",
       lines: [{ lineIndex: 0, qty: 1 }],
       grant: { ...grant, deviceId: DEVICE_B },
+      employee: MANAGER,
     });
     expect(result.ok).toBe(true);
   });
@@ -370,6 +433,7 @@ describe("posRefundService", () => {
       refundPaymentMethod: "card",
       lines: [{ lineIndex: 0, qty: 1 }],
       grant,
+      employee: MANAGER,
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;

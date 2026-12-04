@@ -18,6 +18,7 @@ import type {
   PosSyncShiftPayload,
   PosSyncChannelPayload,
 } from "./types.js";
+import { parseOrderCancelAttestation } from "./orderCancelAuthorization.js";
 import {
   isPosSyncReceiptEventType,
   isSupportedReceiptEventSchemaVersion,
@@ -309,6 +310,9 @@ function validateEventPayload(
         : undefined;
     };
 
+    // EMP.1e — malformed attestations are dropped; Cloud then refuses the cancellation.
+    const cancellation = parseOrderCancelAttestation(payloadObj.cancellation);
+
     let lines: PosSyncOrderLinePayload[] | undefined;
     if (payloadObj.lines !== undefined) {
       if (!Array.isArray(payloadObj.lines)) {
@@ -344,6 +348,7 @@ function validateEventPayload(
         deliveryAddress: optionalText("deliveryAddress"),
         customerNote: optionalText("customerNote"),
         paymentStatus: optionalText("paymentStatus"),
+        ...(cancellation ? { cancellation } : {}),
       },
     };
   }
