@@ -182,7 +182,7 @@ export async function registerAdminAuthRoutes(app: FastifyInstance) {
       const adminBaseUrl = env.ADMIN_BASE_URL || "http://localhost:5175";
       const resetLink = `${adminBaseUrl}/reset-password?token=${encodeURIComponent(token)}`;
       
-      app.log.info({ email, resetLink, tokenHash: tokenHash.substring(0, 8) + "..." }, "Admin password reset link generated");
+      app.log.info({ email, tokenHash: tokenHash.substring(0, 8) + "..." }, "Admin password reset link generated"); // OPS.LOG.1: never log the link (it carries the token)
 
       // E-Mail senden
       try {
@@ -194,7 +194,7 @@ export async function registerAdminAuthRoutes(app: FastifyInstance) {
         // E-Mail-Fehler sollte den Request nicht abbrechen, aber wir loggen es
         // In Development: Link trotzdem zurückgeben
         if (env.NODE_ENV === "development") {
-          app.log.warn({ resetLink }, "Email sending failed, but returning link in development");
+          app.log.warn("Email sending failed, but returning link in development"); // OPS.LOG.1: link not logged
         }
       }
 

@@ -12,9 +12,9 @@ import { findDeviceById } from "../lib/deviceLifecycleService.js";
 import { assignStationCodeIfNeeded } from "../lib/stationCode.js";
 import { DEVICE_STATUS } from "../lib/deviceAccessPolicy.js";
 import {
-  authenticatePosDevice,
   formatPosDeviceAuthFailure,
 } from "../lib/posDeviceAuth.js";
+import { authenticatePosDeviceRequest } from "../lib/posDeviceCredentials.js";
 
 type PosConfigQuery = {
   deviceId?: string;
@@ -25,9 +25,8 @@ export async function registerPosConfigRoutes(app: FastifyInstance) {
   app.get<{ Querystring: PosConfigQuery }>(
     "/pos/config",
     async (request, reply) => {
-      const { deviceId, licenseKey } = request.query;
-
-      const auth = await authenticatePosDevice({ deviceId, licenseKey });
+      // OPS.LOG.1: headers first; legacy query credentials still accepted.
+      const auth = await authenticatePosDeviceRequest(request);
 
       if (!auth.ok) {
         reply.code(auth.statusCode);
@@ -37,7 +36,7 @@ export async function registerPosConfigRoutes(app: FastifyInstance) {
       const [license] = await db
         .select()
         .from(licenses)
-        .where(eq(licenses.key, licenseKey!.trim()))
+        .where(eq(licenses.id, auth.context.licenseId))
         .limit(1);
 
       if (!license) {

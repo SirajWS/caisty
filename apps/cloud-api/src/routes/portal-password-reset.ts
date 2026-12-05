@@ -116,7 +116,7 @@ export async function registerPortalPasswordResetRoutes(app: FastifyInstance) {
           "Password reset: email NOT sent (user still sees generic success message)",
         );
         if (ENV.NODE_ENV === "development") {
-          app.log.warn({ resetLink }, "Email sending failed, but returning link in development");
+          app.log.warn("Email sending failed, but returning link in development"); // OPS.LOG.1: link not logged
         }
       }
 

@@ -369,7 +369,8 @@ export async function registerPortalGoogleAuthRoutes(app: FastifyInstance) {
 
       app.log.error({ 
         err: errorDetails,
-        query: request.query,
+        // OPS.LOG.1: parameter names only — the OAuth code is a credential.
+        queryKeys: Object.keys((request.query ?? {}) as Record<string, unknown>),
       }, "Google OAuth callback error");
 
       // Spezifische Fehlermeldungen für häufige Probleme

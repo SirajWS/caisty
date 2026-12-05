@@ -27,6 +27,7 @@ import {
   createEmployeeLoginDeps,
   revokeEmployeeSession,
 } from "../lib/employees/employeeSessionStore.js";
+import { authenticatePosDeviceRequest } from "../lib/posDeviceCredentials.js";
 import { decodeEmployeeSessionToken } from "../lib/employees/employeeSessionToken.js";
 import {
   authenticatePosDevice,
@@ -204,11 +205,8 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
    * Does not grant authentication or permissions.
    */
   app.get("/pos/employees/directory", async (request, reply) => {
-    const q = request.query as DeviceAuthBody;
-    const auth = await authenticatePosDevice({
-      deviceId: q.deviceId,
-      licenseKey: q.licenseKey,
-    });
+    // OPS.LOG.1: headers first; legacy query credentials still accepted.
+    const auth = await authenticatePosDeviceRequest(request);
     if (!auth.ok) {
       reply.code(auth.statusCode);
       return formatPosDeviceAuthFailure(auth);
@@ -241,11 +239,8 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
   });
 
   app.get("/pos/employees/session", async (request, reply) => {
-    const q = request.query as DeviceAuthBody;
-    const auth = await authenticatePosDevice({
-      deviceId: q.deviceId,
-      licenseKey: q.licenseKey,
-    });
+    // OPS.LOG.1: headers first; legacy query credentials still accepted.
+    const auth = await authenticatePosDeviceRequest(request);
     if (!auth.ok) {
       reply.code(auth.statusCode);
       return formatPosDeviceAuthFailure(auth);

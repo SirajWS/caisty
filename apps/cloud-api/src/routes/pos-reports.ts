@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 
 import { FINANCIAL_REPORTING_TIMEZONE } from "../lib/financialReporting.js";
 import {
@@ -23,9 +23,9 @@ import {
   type PortalReportsWindow,
 } from "../lib/portalReportsPeriod.js";
 import {
-  authenticatePosDevice,
   formatPosDeviceAuthFailure,
 } from "../lib/posDeviceAuth.js";
+import { authenticatePosDeviceRequest } from "../lib/posDeviceCredentials.js";
 
 type PosDeviceReportQuery = {
   date?: string;
@@ -35,20 +35,6 @@ type PosDeviceReportQuery = {
   deviceId?: string;
   licenseKey?: string;
 };
-
-function resolveDeviceAuthQuery(request: FastifyRequest<{ Querystring: PosDeviceReportQuery }>) {
-  const headerDeviceId = request.headers["x-device-id"];
-  const headerLicenseKey = request.headers["x-license-key"];
-  const deviceId =
-    (typeof request.query.deviceId === "string" && request.query.deviceId.trim()) ||
-    (typeof headerDeviceId === "string" ? headerDeviceId.trim() : "") ||
-    undefined;
-  const licenseKey =
-    (typeof request.query.licenseKey === "string" && request.query.licenseKey.trim()) ||
-    (typeof headerLicenseKey === "string" ? headerLicenseKey.trim() : "") ||
-    undefined;
-  return { deviceId, licenseKey };
-}
 
 function buildPosSalesReportSeries(
   window: PortalReportsWindow,
@@ -130,10 +116,10 @@ export async function registerPosReportsRoutes(app: FastifyInstance) {
   app.get<{ Querystring: PosDeviceReportQuery }>(
     "/pos/reports/daily",
     async (request, reply) => {
-      const { deviceId, licenseKey } = resolveDeviceAuthQuery(request);
       const { date: dateRaw } = request.query;
 
-      const auth = await authenticatePosDevice({ deviceId, licenseKey });
+      // OPS.LOG.1: headers first; conflicting header/query credentials are rejected.
+      const auth = await authenticatePosDeviceRequest(request);
       if (!auth.ok) {
         reply.code(auth.statusCode);
         return formatPosDeviceAuthFailure(auth);
@@ -205,9 +191,8 @@ export async function registerPosReportsRoutes(app: FastifyInstance) {
   app.get<{ Querystring: PosDeviceReportQuery }>(
     "/pos/reports/summary",
     async (request, reply) => {
-      const { deviceId, licenseKey } = resolveDeviceAuthQuery(request);
-
-      const auth = await authenticatePosDevice({ deviceId, licenseKey });
+      // OPS.LOG.1: headers first; conflicting header/query credentials are rejected.
+      const auth = await authenticatePosDeviceRequest(request);
       if (!auth.ok) {
         reply.code(auth.statusCode);
         return formatPosDeviceAuthFailure(auth);

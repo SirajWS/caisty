@@ -22,6 +22,7 @@ export type PosDeviceAuthContext = {
 
 export type PosDeviceAuthError =
   | "invalid_request"
+  | "conflicting_credentials"
   | "invalid_license"
   | "device_not_found";
 
@@ -203,6 +204,14 @@ export function formatPosDeviceAuthFailure(
       ok: false as const,
       reason: "invalid_request",
       message: "deviceId and licenseKey are required.",
+    };
+  }
+
+  if (result.error === "conflicting_credentials") {
+    return {
+      ok: false as const,
+      reason: "conflicting_credentials",
+      message: "Device credentials in headers and query parameters do not match.",
     };
   }
 

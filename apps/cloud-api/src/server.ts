@@ -74,10 +74,12 @@ import { registerDebugDbRoutes } from "./routes/debug-db.js";
 
 import { registerCloudApiAuthHook } from "./lib/registerCloudApiAuthHook.js";
 import { countryConfigService } from "./countryConfig/CountryConfigService.js";
+import { buildSecureLoggerOptions } from "./lib/logSanitizer.js";
 
 export async function buildServer() {
   const app = Fastify({
-    logger: true,
+    // OPS.LOG.1: credentials are redacted from URLs, messages and objects.
+    logger: buildSecureLoggerOptions(),
   });
 
   // Preserve exact raw JSON bytes for Stripe webhook HMAC (supports charset=utf-8).

@@ -2,9 +2,9 @@ import type { FastifyInstance } from "fastify";
 
 import { getPosCatalogForOrg } from "../lib/catalogProductService.js";
 import {
-  authenticatePosDevice,
   formatPosDeviceAuthFailure,
 } from "../lib/posDeviceAuth.js";
+import { authenticatePosDeviceRequest } from "../lib/posDeviceCredentials.js";
 
 type PosCatalogQuery = {
   deviceId?: string;
@@ -20,9 +20,8 @@ export async function registerPosCatalogRoutes(app: FastifyInstance) {
   app.get<{ Querystring: PosCatalogQuery }>(
     "/pos/catalog",
     async (request, reply) => {
-      const { deviceId, licenseKey } = request.query;
-
-      const auth = await authenticatePosDevice({ deviceId, licenseKey });
+      // OPS.LOG.1: headers first; legacy query credentials still accepted.
+      const auth = await authenticatePosDeviceRequest(request);
       if (!auth.ok) {
         reply.code(auth.statusCode);
         return formatPosDeviceAuthFailure(auth);

@@ -15,6 +15,7 @@ import {
   authenticatePosDevice,
   formatPosDeviceAuthFailure,
 } from "../lib/posDeviceAuth.js";
+import { authenticatePosDeviceRequest } from "../lib/posDeviceCredentials.js";
 import {
   getCorrectionDocumentByEventId,
   listCorrectionDocumentsForReceipt,
@@ -39,24 +40,6 @@ type DeviceBody = {
   licenseKey?: string;
 };
 
-function resolveDeviceAuthFromRequest(request: {
-  query?: unknown;
-  headers: Record<string, unknown>;
-}) {
-  const query = (request.query || {}) as DeviceBody;
-  const headerDeviceId = request.headers["x-device-id"];
-  const headerLicenseKey = request.headers["x-license-key"];
-  const deviceId =
-    (typeof query.deviceId === "string" && query.deviceId.trim()) ||
-    (typeof headerDeviceId === "string" ? headerDeviceId.trim() : "") ||
-    undefined;
-  const licenseKey =
-    (typeof query.licenseKey === "string" && query.licenseKey.trim()) ||
-    (typeof headerLicenseKey === "string" ? headerLicenseKey.trim() : "") ||
-    undefined;
-  return { deviceId, licenseKey };
-}
-
 async function requirePosDevice(
   input: { deviceId?: string; licenseKey?: string },
   reply: { code: (n: number) => unknown },
@@ -65,6 +48,19 @@ async function requirePosDevice(
     deviceId: input.deviceId,
     licenseKey: input.licenseKey,
   });
+  if (!auth.ok) {
+    reply.code(auth.statusCode);
+    return { ok: false as const, failure: formatPosDeviceAuthFailure(auth) };
+  }
+  return { ok: true as const, auth: auth.context };
+}
+
+/** OPS.LOG.1 — query/header routes: headers first, conflicts rejected. */
+async function requirePosDeviceFromRequest(
+  request: Parameters<typeof authenticatePosDeviceRequest>[0],
+  reply: { code: (n: number) => unknown },
+) {
+  const auth = await authenticatePosDeviceRequest(request);
   if (!auth.ok) {
     reply.code(auth.statusCode);
     return { ok: false as const, failure: formatPosDeviceAuthFailure(auth) };
@@ -89,8 +85,7 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
    * Registered before /pos/receipts/:receiptId/* so "history" is not treated as an id.
    */
   app.get("/pos/receipts/history", async (request, reply) => {
-    const authInput = resolveDeviceAuthFromRequest(request);
-    const auth = await requirePosDevice(authInput, reply);
+    const auth = await requirePosDeviceFromRequest(request, reply);
     if (!auth.ok) return auth.failure;
 
     const query = (request.query || {}) as DeviceBody & {
@@ -186,7 +181,7 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
   app.get("/pos/receipts/:receiptId/snapshot", async (request, reply) => {
     const query = (request.query || {}) as DeviceBody;
     const params = request.params as { receiptId: string };
-    const auth = await requirePosDevice(query, reply);
+    const auth = await requirePosDeviceFromRequest(request, reply);
     if (!auth.ok) return auth.failure;
 
     try {
@@ -213,7 +208,7 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
       offset?: unknown;
     };
     const params = request.params as { receiptId: string };
-    const auth = await requirePosDevice(query, reply);
+    const auth = await requirePosDeviceFromRequest(request, reply);
     if (!auth.ok) return auth.failure;
 
     try {
@@ -239,7 +234,7 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
   app.get("/pos/corrections/:eventId", async (request, reply) => {
     const query = (request.query || {}) as DeviceBody;
     const params = request.params as { eventId: string };
-    const auth = await requirePosDevice(query, reply);
+    const auth = await requirePosDeviceFromRequest(request, reply);
     if (!auth.ok) return auth.failure;
 
     try {
@@ -263,7 +258,7 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
   app.get("/pos/receipts/:receiptId/refundable", async (request, reply) => {
     const query = (request.query || {}) as DeviceBody;
     const params = request.params as { receiptId: string };
-    const auth = await requirePosDevice(query, reply);
+    const auth = await requirePosDeviceFromRequest(request, reply);
     if (!auth.ok) return auth.failure;
 
     try {

@@ -44,21 +44,15 @@ import {
   createEmployeeAuthMiddlewareDeps,
 } from "../lib/employees/employeeSessionStore.js";
 import {
-  authenticatePosDevice,
   formatPosDeviceAuthFailure,
 } from "../lib/posDeviceAuth.js";
+import { authenticatePosDeviceRequest } from "../lib/posDeviceCredentials.js";
 
 type EmployeeAdminActor = Extract<ManagementActor, { actorType: "employee_admin" }>;
 type Params = { employeeId: string };
 
 const MANAGE = "employees.manage";
 const PERMISSIONS = "permissions.manage";
-
-function header(request: FastifyRequest, name: string): string | undefined {
-  const value = request.headers[name];
-  const raw = Array.isArray(value) ? value[0] : value;
-  return typeof raw === "string" && raw.trim() ? raw.trim() : undefined;
-}
 
 function bearer(request: FastifyRequest): string | null {
   const value = String(request.headers.authorization || "");
@@ -81,11 +75,8 @@ export async function registerPosEmployeeManagementRoutes(app: FastifyInstance) 
     reply: FastifyReply,
     permission: typeof MANAGE | typeof PERMISSIONS,
   ): Promise<{ actor: EmployeeAdminActor } | { failure: Record<string, unknown> }> {
-    const q = (request.query || {}) as { deviceId?: string; licenseKey?: string };
-    const auth = await authenticatePosDevice({
-      deviceId: header(request, "x-device-id") ?? q.deviceId,
-      licenseKey: header(request, "x-license-key") ?? q.licenseKey,
-    });
+    // OPS.LOG.1: headers first; conflicting header/query credentials are rejected.
+    const auth = await authenticatePosDeviceRequest(request);
     if (!auth.ok) {
       reply.code(auth.statusCode);
       return { failure: formatPosDeviceAuthFailure(auth) };

@@ -1,7 +1,17 @@
+# OPS.LOG.1: bounded Docker logs for every Caisty container (10 MB x 5 files).
+# Database audit records (employee_auth_events etc.) live in PostgreSQL and are
+# not affected by log rotation.
+x-caisty-logging: &caisty-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:16-alpine
     container_name: caisty-postgres
+    logging: *caisty-logging
     # SECURITY.SECRETS.1: POSTGRES_PASSWORD lives outside the repository (see .env.docker.example).
     env_file:
       - path: ${CAISTY_SECRETS_DIR:-../caisty-secrets}/postgres.env
@@ -27,6 +37,7 @@ services:
   cloud-api:
     image: node:22-alpine
     container_name: caisty-cloud-api
+    logging: *caisty-logging
     # SECURITY.SECRETS.1: DATABASE_URL (restricted role caisty_app) and JWT_SECRET live outside the
     # repository; never put superuser or migrator credentials in this file.
     env_file:
