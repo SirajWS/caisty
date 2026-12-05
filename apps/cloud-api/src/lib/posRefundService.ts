@@ -608,18 +608,18 @@ export type RefundEmployeeActor = {
 };
 
 /**
- * EMP.1e — a refund of the whole receipt in one request needs `refunds.full`;
- * any smaller refund (a line, a quantity, the rest after earlier refunds)
- * needs `refunds.partial`.
+ * REFUND.POLICY.1 — a refund that exhausts the remaining refundable balance
+ * (the whole receipt at once, or the rest after earlier partial refunds) needs
+ * `refunds.full`; a refund that leaves a positive refundable balance needs
+ * `refunds.partial`. Evaluated against the remaining balance read under the
+ * receipt row lock, so successive or concurrent partial refunds cannot fully
+ * refund a receipt without `refunds.full`.
  */
 export function requiredRefundPermission(input: {
-  refundedSoFarCents: number;
   amountCents: number;
-  grossCents: number;
+  remainingTotalMinor: number;
 }): "refunds.full" | "refunds.partial" {
-  return input.refundedSoFarCents <= 0 && input.amountCents >= input.grossCents
-    ? "refunds.full"
-    : "refunds.partial";
+  return input.amountCents >= input.remainingTotalMinor ? "refunds.full" : "refunds.partial";
 }
 
 export async function executePosLineRefund(input: {
@@ -779,16 +779,18 @@ export async function executePosLineRefund(input: {
 
       const refundedSoFar = computeRefundedAmountCents(mappedRefundEvents(events));
       const eventType = pickRefundEventType(prepared.amountCents, remainingTotalMinor);
+      // REFUND.POLICY.1 — checked inside the transaction, after the receipt
+      // row lock and against the current remaining balance; a rejection
+      // returns before any refund event or receipt status is written.
       const neededPermission = requiredRefundPermission({
-        refundedSoFarCents: refundedSoFar,
         amountCents: prepared.amountCents,
-        grossCents: receipt.grossCents,
+        remainingTotalMinor,
       });
       if (!input.employee.permissions.includes(neededPermission)) {
         return invalid(
           "PERMISSION_DENIED",
           neededPermission === "refunds.full"
-            ? "This employee may not refund a whole receipt."
+            ? "This employee may not fully refund this receipt (the refund would exhaust the remaining balance)."
             : "This employee may not perform partial refunds.",
           403,
         );

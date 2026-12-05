@@ -299,7 +299,12 @@ describe.skipIf(!LIVE)("TAX.1d.2 live PostgreSQL", () => {
   function posRefund(
     receiptId: string,
     lines: Array<{ lineIndex: number; qty: number }>,
-    extra: { deviceId?: string; grant?: typeof grantA1; idempotencyKey?: string } = {},
+    extra: {
+      deviceId?: string;
+      grant?: typeof grantA1;
+      idempotencyKey?: string;
+      permissions?: string[];
+    } = {},
   ) {
     return executePosLineRefund({
       orgId: extra.grant?.orgId ?? ORG_A,
@@ -310,9 +315,72 @@ describe.skipIf(!LIVE)("TAX.1d.2 live PostgreSQL", () => {
       refundPaymentMethod: "card",
       lines,
       grant: extra.grant ?? grantA1,
-      employee: { employeeId: "emp-pg", permissions: ["refunds.partial", "refunds.full"] },
+      employee: {
+        employeeId: "emp-pg",
+        permissions: extra.permissions ?? ["refunds.partial", "refunds.full"],
+      },
     });
   }
+
+  async function refundState(receiptId: string) {
+    const events = await sql<{ amount: number; perm: string; type: string }[]>`
+      SELECT (payload->>'amountCents')::int AS amount, payload->>'refundPermission' AS perm, event_type AS type
+      FROM pos_receipt_events WHERE receipt_id = ${receiptId}::uuid AND event_type IN ('refund','partial_refund')
+      ORDER BY occurred_at
+    `;
+    const [receipt] = await sql<{ status: string }[]>`SELECT status FROM pos_receipts WHERE id = ${receiptId}::uuid`;
+    return { events, status: receipt.status };
+  }
+
+  it("REFUND.POLICY.1: a partial-only employee cannot refund the remaining balance", async () => {
+    const sale = await ingestV2({ ...authA, localSuffix: "policy-seq", financialCalculationVersion: 2 });
+    const partialOnly = ["refunds.partial"];
+    const first = await posRefund(sale.receiptId!, [{ lineIndex: 0, qty: 1 }], { permissions: partialOnly });
+    expect(first.ok).toBe(true);
+    const second = await posRefund(sale.receiptId!, [{ lineIndex: 0, qty: 1 }], { permissions: partialOnly });
+    expect(second.ok).toBe(false);
+    if (!second.ok) {
+      expect(second.code).toBe("PERMISSION_DENIED");
+      expect(second.statusCode).toBe(403);
+    }
+    const afterDenied = await refundState(sale.receiptId!);
+    expect(afterDenied.events).toEqual([{ amount: 7000, perm: "refunds.partial", type: "partial_refund" }]);
+    expect(afterDenied.status).toBe("partial_refund");
+
+    const rest = await posRefund(sale.receiptId!, [{ lineIndex: 0, qty: 1 }], { permissions: ["refunds.full"] });
+    expect(rest.ok).toBe(true);
+    const done = await refundState(sale.receiptId!);
+    expect(done.events.map((e) => [e.amount, e.perm, e.type])).toEqual([
+      [7000, "refunds.partial", "partial_refund"],
+      [7000, "refunds.full", "refund"],
+    ]);
+    expect(done.status).toBe("refunded");
+  });
+
+  it("REFUND.POLICY.1: concurrent partial refunds by a partial-only employee never exhaust the receipt", async () => {
+    const sale = await ingestV2({ ...authA, localSuffix: "policy-conc", financialCalculationVersion: 2 });
+    const partialOnly = ["refunds.partial"];
+    const results = await Promise.all([
+      posRefund(sale.receiptId!, [{ lineIndex: 0, qty: 1 }], { permissions: partialOnly }),
+      posRefund(sale.receiptId!, [{ lineIndex: 0, qty: 1 }], { deviceId: DEV_A2, grant: grantA2, permissions: partialOnly }),
+    ]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    const denied = results.find((r) => !r.ok);
+    expect(denied && !denied.ok ? denied.code : null).toBe("PERMISSION_DENIED");
+    const state = await refundState(sale.receiptId!);
+    expect(state.events).toEqual([{ amount: 7000, perm: "refunds.partial", type: "partial_refund" }]);
+    expect(state.status).toBe("partial_refund");
+  });
+
+  it("REFUND.POLICY.1: a manual quantity covering the whole receipt needs refunds.full", async () => {
+    const sale = await ingestV2({ ...authA, localSuffix: "policy-manual", financialCalculationVersion: 2 });
+    const denied = await posRefund(sale.receiptId!, [{ lineIndex: 0, qty: 2 }], { permissions: ["refunds.partial"] });
+    expect(denied.ok).toBe(false);
+    if (!denied.ok) expect(denied.code).toBe("PERMISSION_DENIED");
+    const state = await refundState(sale.receiptId!);
+    expect(state.events).toHaveLength(0);
+    expect(state.status).toBe("active");
+  });
 
   beforeAll(async () => {
     if (!databaseUrl) {

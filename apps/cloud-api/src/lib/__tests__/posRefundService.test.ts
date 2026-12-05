@@ -260,10 +260,71 @@ describe("posRefundService", () => {
     });
   }
 
-  it("EMP.1e: whole-receipt refunds need refunds.full, smaller ones refunds.partial", () => {
-    expect(requiredRefundPermission({ refundedSoFarCents: 0, amountCents: 1000, grossCents: 1000 })).toBe("refunds.full");
-    expect(requiredRefundPermission({ refundedSoFarCents: 0, amountCents: 500, grossCents: 1000 })).toBe("refunds.partial");
-    expect(requiredRefundPermission({ refundedSoFarCents: 500, amountCents: 500, grossCents: 1000 })).toBe("refunds.partial");
+  it("REFUND.POLICY.1: exhausting the remaining balance needs refunds.full; leaving a balance needs refunds.partial", () => {
+    expect(requiredRefundPermission({ amountCents: 1000, remainingTotalMinor: 1000 })).toBe("refunds.full");
+    expect(requiredRefundPermission({ amountCents: 500, remainingTotalMinor: 1000 })).toBe("refunds.partial");
+    // The rest after an earlier partial refund now needs refunds.full.
+    expect(requiredRefundPermission({ amountCents: 500, remainingTotalMinor: 500 })).toBe("refunds.full");
+    expect(requiredRefundPermission({ amountCents: 400, remainingTotalMinor: 500 })).toBe("refunds.partial");
+    expect(requiredRefundPermission({ amountCents: 1, remainingTotalMinor: 1 })).toBe("refunds.full");
+  });
+
+  function refundWith(employee: { employeeId: string; permissions: string[] }, qty: number, key: string) {
+    return executePosLineRefund({
+      orgId: ORG,
+      deviceId: DEVICE,
+      receiptId: RECEIPT,
+      idempotencyKey: key,
+      reasonCode: "customer_request",
+      refundPaymentMethod: "cash",
+      lines: [{ lineIndex: 0, qty }],
+      grant,
+      employee,
+    });
+  }
+
+  it("REFUND.POLICY.1: partial-only employee cannot fully refund through successive partial refunds", async () => {
+    const { events } = setupStore();
+    const partialOnly = { employeeId: "e-khalil", permissions: ["refunds.partial"] };
+    const first = await refundWith(partialOnly, 1, KEY);
+    expect(first.ok).toBe(true);
+    expect(events).toHaveLength(1);
+    expect((events[0] as { eventType: string }).eventType).toBe("partial_refund");
+    expect((events[0] as { payload: Record<string, unknown> }).payload.refundPermission).toBe("refunds.partial");
+
+    const second = await refundWith(partialOnly, 1, KEY2);
+    expect(second.ok).toBe(false);
+    if (!second.ok) {
+      expect(second.code).toBe("PERMISSION_DENIED");
+      expect(second.statusCode).toBe(403);
+      expect(second.message).toMatch(/exhaust the remaining balance/);
+    }
+    // Rejected: no refund event, the first (historical) event is untouched.
+    expect(events).toHaveLength(1);
+    expect((events[0] as { payload: Record<string, unknown> }).payload.amountCents).toBe(500);
+  });
+
+  it("REFUND.POLICY.1: the remaining balance can be refunded with refunds.full (also with refunds.full only)", async () => {
+    const { events } = setupStore();
+    expect((await refundWith({ employeeId: "e-a", permissions: ["refunds.partial"] }, 1, KEY)).ok).toBe(true);
+    const rest = await refundWith({ employeeId: "e-b", permissions: ["refunds.full"] }, 1, KEY2);
+    expect(rest.ok).toBe(true);
+    expect(events).toHaveLength(2);
+    const last = events[1] as { eventType: string; payload: Record<string, unknown> };
+    expect(last.eventType).toBe("refund");
+    expect(last.payload.refundPermission).toBe("refunds.full");
+    expect(last.payload.exhaustsRemaining).toBe(true);
+    expect(last.payload.actorEmployeeId).toBe("e-b");
+  });
+
+  it("REFUND.POLICY.1: a manager with both permissions keeps refunding normally", async () => {
+    const { events } = setupStore();
+    expect((await refundWith(MANAGER, 1, KEY)).ok).toBe(true);
+    expect((await refundWith(MANAGER, 1, KEY2)).ok).toBe(true);
+    expect(events.map((e) => (e as { payload: Record<string, unknown> }).payload.refundPermission)).toEqual([
+      "refunds.partial",
+      "refunds.full",
+    ]);
   });
 
   it("EMP.1e: an employee with only refunds.partial cannot refund the whole receipt", async () => {
