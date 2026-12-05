@@ -12,8 +12,36 @@ export interface AdminJwtPayload {
 
 const EXPIRES_IN = "7d";
 
-// Separate JWT Secret für Admin (kann auch derselbe sein, aber besser getrennt)
-const ADMIN_JWT_SECRET = process.env.ADMIN_JWT_SECRET || env.JWT_SECRET;
+/**
+ * SECURITY.SECRETS.1b — platform-admin tokens are signed with their own secret so
+ * a Portal/legacy token secret cannot mint admin tokens (and vice versa).
+ * The fallback to JWT_SECRET remains only for local development and tests; a
+ * configured ADMIN_JWT_SECRET equal to JWT_SECRET, or a missing one in production,
+ * stops the API at startup.
+ */
+export function resolveAdminJwtSecret(
+  adminSecret: string | undefined,
+  jwtSecret: string,
+  nodeEnv: string | undefined,
+): string {
+  const configured = adminSecret?.trim();
+  if (configured) {
+    if (configured === jwtSecret) {
+      throw new Error("ADMIN_JWT_SECRET must differ from JWT_SECRET");
+    }
+    return configured;
+  }
+  if (nodeEnv === "production") {
+    throw new Error("ADMIN_JWT_SECRET is required in production");
+  }
+  return jwtSecret;
+}
+
+const ADMIN_JWT_SECRET = resolveAdminJwtSecret(
+  process.env.ADMIN_JWT_SECRET,
+  env.JWT_SECRET,
+  process.env.NODE_ENV,
+);
 
 export function isAdminJwtPayload(value: unknown): value is AdminJwtPayload {
   if (!value || typeof value !== "object") return false;
