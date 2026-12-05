@@ -95,6 +95,7 @@ export async function registerPosEmployeeManagementRoutes(app: FastifyInstance) 
         bearerToken: bearer(request),
         deviceOrgId: auth.context.orgId,
         deviceId: auth.context.deviceId,
+        requestId: request.id, // AUDIT.LOGIN.1
       },
       authDeps,
     );

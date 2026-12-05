@@ -136,3 +136,28 @@ export function decodeEmployeeSessionToken(token: unknown):
     };
   }
 }
+
+/**
+ * AUDIT.LOGIN.1 — verifies the signature, audience, issuer and type of an
+ * employee session token that has already expired, so its session can be
+ * audited once. Never grants access; returns null for anything else.
+ */
+export function decodeExpiredEmployeeSessionToken(
+  token: unknown,
+  now: number = Date.now(),
+): EmployeeSessionJwtPayload | null {
+  if (typeof token !== "string" || !token.trim()) return null;
+  try {
+    const decoded = jwt.verify(token.trim(), env.JWT_SECRET, {
+      audience: EMPLOYEE_SESSION_AUD,
+      issuer: EMPLOYEE_SESSION_ISS,
+      ignoreExpiration: true,
+    }) as EmployeeSessionJwtPayload & { exp?: number };
+    if (decoded?.typ !== EMPLOYEE_SESSION_TYP) return null;
+    if (!decoded.sid || !decoded.orgId || !decoded.employeeId || !decoded.deviceId) return null;
+    if (typeof decoded.exp !== "number" || decoded.exp * 1000 > now) return null;
+    return decoded;
+  } catch {
+    return null;
+  }
+}

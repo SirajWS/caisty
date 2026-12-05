@@ -28,6 +28,72 @@ import {
 import type { EmployeeAuthMiddlewareDeps } from "./employeeAuthMiddleware.js";
 import type { EmployeeLoginDeps } from "./employeeLogin.js";
 import { isEmployeeAssignedToDevice } from "./employeeDeviceAssignments.js";
+import {
+  recordEmployeeAuthEvent,
+  sessionDedupeKey,
+} from "./employeeAuthEvents.js";
+import {
+  decodeExpiredEmployeeSessionToken,
+  hashEmployeeSessionBearer,
+} from "./employeeSessionToken.js";
+
+/**
+ * AUDIT.LOGIN.1 — one SESSION_REVOKED / SESSION_EXPIRED event per session,
+ * however often the rejected token is presented again (dedupe key).
+ */
+export async function recordRejectedEmployeeSession(event: {
+  kind: "revoked" | "expired";
+  session: {
+    id: string;
+    orgId: string;
+    employeeId: string;
+    deviceId: string;
+    revocationReason?: string | null;
+  };
+  requestId?: string | null;
+}): Promise<void> {
+  const eventType = event.kind === "revoked" ? "SESSION_REVOKED" : "SESSION_EXPIRED";
+  await recordEmployeeAuthEvent({
+    orgId: event.session.orgId,
+    eventType,
+    employeeId: event.session.employeeId,
+    deviceId: event.session.deviceId,
+    sessionId: event.session.id,
+    reasonCode: event.kind === "revoked" ? "session_revoked" : "session_expired",
+    revocationReason: event.kind === "revoked" ? event.session.revocationReason ?? null : null,
+    requestId: event.requestId ?? null,
+    dedupeKey: sessionDedupeKey(eventType, event.session.id),
+  });
+}
+
+/**
+ * AUDIT.LOGIN.1 — expired JWT: verify signature (ignoring expiry), device and
+ * organization binding and the stored token hash before auditing the session.
+ */
+export async function recordExpiredEmployeeToken(event: {
+  token: string;
+  deviceOrgId: string;
+  deviceId: string;
+  requestId?: string | null;
+}): Promise<void> {
+  const payload = decodeExpiredEmployeeSessionToken(event.token);
+  if (!payload) return;
+  if (payload.orgId !== event.deviceOrgId || payload.deviceId !== event.deviceId) return;
+  const [row] = await db
+    .select()
+    .from(employeeSessions)
+    .where(eq(employeeSessions.id, payload.sid))
+    .limit(1);
+  if (!row) return;
+  if (row.tokenHash !== hashEmployeeSessionBearer(event.token.trim())) return;
+  if (row.orgId !== event.deviceOrgId || row.deviceId !== event.deviceId) return;
+  // A session revoked before it expired is reported as revoked.
+  await recordRejectedEmployeeSession({
+    kind: row.revokedAt ? "revoked" : "expired",
+    session: row,
+    requestId: event.requestId ?? null,
+  });
+}
 
 async function combinedCheck(input: {
   orgId: string;
@@ -128,7 +194,7 @@ export function createEmployeeLoginDeps(): EmployeeLoginDeps {
       return { id: row!.id };
     },
     async revokeActiveSessionsOnDevice(input) {
-      await db
+      return db
         .update(employeeSessions)
         .set({
           revokedAt: new Date(),
@@ -140,7 +206,8 @@ export function createEmployeeLoginDeps(): EmployeeLoginDeps {
             eq(employeeSessions.deviceId, input.deviceId),
             isNull(employeeSessions.revokedAt),
           ),
-        );
+        )
+        .returning({ id: employeeSessions.id, employeeId: employeeSessions.employeeId });
     },
     async issueSessionAtomic(input) {
       return db.transaction(async (tx) => {
@@ -149,7 +216,8 @@ export function createEmployeeLoginDeps(): EmployeeLoginDeps {
         await tx.execute(
           sql`SELECT pg_advisory_xact_lock(hashtextextended(${input.deviceId}::text, 0))`,
         );
-        await tx
+        // AUDIT.LOGIN.1 — return the replaced sessions so they can be audited.
+        const revoked = await tx
           .update(employeeSessions)
           .set({
             revokedAt: new Date(),
@@ -161,7 +229,8 @@ export function createEmployeeLoginDeps(): EmployeeLoginDeps {
               eq(employeeSessions.deviceId, input.deviceId),
               isNull(employeeSessions.revokedAt),
             ),
-          );
+          )
+          .returning({ id: employeeSessions.id, employeeId: employeeSessions.employeeId });
         const [row] = await tx
           .insert(employeeSessions)
           .values({
@@ -174,7 +243,7 @@ export function createEmployeeLoginDeps(): EmployeeLoginDeps {
             expiresAt: input.expiresAt,
           })
           .returning({ id: employeeSessions.id });
-        return { id: row!.id };
+        return { id: row!.id, revoked };
       });
     },
   };
@@ -224,6 +293,8 @@ export function createEmployeeAuthMiddlewareDeps(assertDevice: EmployeeAuthMiddl
     },
     assertDeviceStillAuthorized: assertDevice,
     isEmployeeAssignedToDevice: (input) => isEmployeeAssignedToDevice(input),
+    onSessionRejected: recordRejectedEmployeeSession,
+    onExpiredToken: recordExpiredEmployeeToken,
   };
 }
 

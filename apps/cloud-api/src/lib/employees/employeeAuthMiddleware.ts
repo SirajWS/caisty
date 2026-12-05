@@ -37,8 +37,36 @@ export type EmployeeAuthMiddlewareDeps = {
     issuedAt: Date;
     expiresAt: Date;
     revokedAt: Date | null;
+    revocationReason?: string | null;
     tokenHash: string;
   } | null>;
+  /**
+   * AUDIT.LOGIN.1 — called once per rejected request for a revoked or expired
+   * session whose token signature and stored hash were verified. The
+   * implementation records at most one event per session. Errors are ignored.
+   */
+  onSessionRejected?: (event: {
+    kind: "revoked" | "expired";
+    session: {
+      id: string;
+      orgId: string;
+      employeeId: string;
+      deviceId: string;
+      revocationReason?: string | null;
+    };
+    requestId?: string | null;
+  }) => void | Promise<void>;
+  /**
+   * AUDIT.LOGIN.1 — an expired JWT carries no verified session id; the
+   * implementation re-verifies the signature (ignoring expiry) and the stored
+   * token hash before reporting it through onSessionRejected.
+   */
+  onExpiredToken?: (event: {
+    token: string;
+    deviceOrgId: string;
+    deviceId: string;
+    requestId?: string | null;
+  }) => void | Promise<void>;
   findEmployeeById: (employeeId: string) => Promise<{
     id: string;
     orgId: string;
@@ -109,11 +137,25 @@ export async function authorizeEmployeeSession(
     deviceOrgId: string;
     deviceId: string;
     requiredPermission?: EmployeePermission;
+    /** AUDIT.LOGIN.1 — server request id for audit correlation. */
+    requestId?: string | null;
   },
   deps: EmployeeAuthMiddlewareDeps,
 ): Promise<{ ok: true; context: EmployeeAuthContext } | EmployeeAuthFailure> {
   const decoded = decodeEmployeeSessionToken(input.bearerToken);
   if (!decoded.ok) {
+    if (decoded.code === "TOKEN_EXPIRED" && deps.onExpiredToken && typeof input.bearerToken === "string") {
+      try {
+        await deps.onExpiredToken({
+          token: input.bearerToken,
+          deviceOrgId: input.deviceOrgId,
+          deviceId: input.deviceId,
+          requestId: input.requestId ?? null,
+        });
+      } catch {
+        // Auditing never changes the authorization outcome.
+      }
+    }
     return {
       ok: false,
       statusCode: 401,
@@ -165,6 +207,17 @@ export async function authorizeEmployeeSession(
     tokenHash,
   });
   if (!state.ok) {
+    if ((state.reason === "revoked" || state.reason === "expired") && deps.onSessionRejected) {
+      try {
+        await deps.onSessionRejected({
+          kind: state.reason,
+          session,
+          requestId: input.requestId ?? null,
+        });
+      } catch {
+        // Auditing never changes the authorization outcome.
+      }
+    }
     return {
       ok: false,
       statusCode: 401,

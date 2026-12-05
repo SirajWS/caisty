@@ -339,6 +339,7 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
         bearerToken: extractEmployeeSessionToken(request.headers),
         deviceOrgId: auth.auth.orgId,
         deviceId: auth.auth.deviceId,
+        requestId: request.id, // AUDIT.LOGIN.1
       },
       employeeAuthDeps,
     );

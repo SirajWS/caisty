@@ -278,3 +278,49 @@ export type EmployeeManagementEvent = InferSelectModel<
 export type NewEmployeeManagementEvent = InferInsertModel<
   typeof employeeManagementEvents
 >;
+
+/**
+ * AUDIT.LOGIN.1 — Append-only employee authentication audit (migration 048).
+ * employee_id / device_id / session_id are server-verified plain UUIDs (no FK)
+ * so the trail survives later row changes; org deletion cascades.
+ * Never holds PINs, PIN hashes, tokens, authorization headers or request bodies.
+ */
+export const employeeAuthEvents = pgTable(
+  "employee_auth_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => orgs.id, { onDelete: "cascade" }),
+    employeeId: uuid("employee_id"),
+    deviceId: uuid("device_id"),
+    sessionId: uuid("session_id"),
+    eventType: varchar("event_type", { length: 32 }).notNull(),
+    reasonCode: varchar("reason_code", { length: 64 }),
+    revocationReason: varchar("revocation_reason", { length: 64 }),
+    requestId: varchar("request_id", { length: 128 }),
+    dedupeKey: varchar("dedupe_key", { length: 200 }),
+    metadata: jsonb("metadata")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => ({
+    uqDedupe: uniqueIndex("uq_employee_auth_events_dedupe")
+      .on(t.dedupeKey)
+      .where(sql`${t.dedupeKey} IS NOT NULL`),
+    idxOrgCreated: index("idx_employee_auth_events_org_created").on(
+      t.orgId,
+      t.createdAt,
+    ),
+    idxOrgEmployeeCreated: index("idx_employee_auth_events_org_employee_created")
+      .on(t.orgId, t.employeeId, t.createdAt)
+      .where(sql`${t.employeeId} IS NOT NULL`),
+  }),
+);
+
+export type EmployeeAuthEvent = InferSelectModel<typeof employeeAuthEvents>;
+export type NewEmployeeAuthEvent = InferInsertModel<typeof employeeAuthEvents>;

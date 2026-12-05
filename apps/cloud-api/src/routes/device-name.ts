@@ -98,6 +98,7 @@ export async function registerDeviceNameRoutes(app: FastifyInstance) {
         bearerToken: extractBearer(request.headers.authorization),
         deviceOrgId: auth.context.orgId,
         deviceId: auth.context.deviceId,
+        requestId: request.id, // AUDIT.LOGIN.1
         requiredPermission: "cloud.manage",
       },
       authDeps,

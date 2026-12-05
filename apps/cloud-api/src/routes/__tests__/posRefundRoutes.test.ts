@@ -360,7 +360,8 @@ describe("POS refund routes", () => {
     const res = await refundRequest({ "x-employee-session": "Bearer manager-token" });
     expect(res.statusCode).toBe(200);
     expect(mocks.authorizeEmployeeSession).toHaveBeenCalledWith(
-      { bearerToken: "manager-token", deviceOrgId: ORG_A, deviceId: DEVICE_A },
+      // AUDIT.LOGIN.1 — the server request id is passed for audit correlation.
+      { bearerToken: "manager-token", deviceOrgId: ORG_A, deviceId: DEVICE_A, requestId: expect.any(String) },
       expect.anything(),
     );
     expect(mocks.executePosLineRefund).toHaveBeenCalledWith(

@@ -64,6 +64,8 @@ export function isPublicUnauthenticatedRoute(
   if (url === "/pos/employees/directory" && m === "GET") return true;
   if (url === "/pos/employees/session" && m === "GET") return true;
   if (url === "/pos/employees/logout" && m === "POST") return true;
+  // AUDIT.LOGIN.1: unlock = device auth + valid current employee session + PIN.
+  if (url === "/pos/employees/unlock" && m === "POST") return true;
   // EMP.1f: device+licenseKey + employee session with employees.manage.
   if (isPosEmployeeManagementRoute(url, m)) return true;
   // EMP.DEVICE.2: device+licenseKey + employee session with cloud.manage.

@@ -9,7 +9,17 @@ import {
   authorizeEmployeeSession,
 } from "../lib/employees/employeeAuthMiddleware.js";
 import { checkEmployeeDirectoryRateLimit } from "../lib/employees/employeeDirectoryRateLimit.js";
-import { loginEmployeeWithPin } from "../lib/employees/employeeLogin.js";
+import {
+  loginEmployeeWithPin,
+  type EmployeeLoginDeps,
+  type EmployeeLoginFailure,
+  type EmployeeLoginSuccess,
+} from "../lib/employees/employeeLogin.js";
+import {
+  loginAuthEventToInput,
+  recordEmployeeAuthEvent,
+  sessionDedupeKey,
+} from "../lib/employees/employeeAuthEvents.js";
 import { listEmployeeDirectory } from "../lib/employees/employeeManagementService.js";
 import {
   assertDeviceAlreadyAuthenticated,
@@ -43,7 +53,37 @@ function extractBearer(authorization: unknown): string | null {
 function redactAuthBody(body: Record<string, unknown>) {
   const copy = { ...body };
   if ("pin" in copy) copy.pin = "[redacted]";
+  if ("licenseKey" in copy) copy.licenseKey = "[redacted]";
   return copy;
+}
+
+type Reply = { code: (statusCode: number) => unknown; header: (name: string, value: string) => unknown };
+
+function sendLoginResult(reply: Reply, result: EmployeeLoginSuccess | EmployeeLoginFailure) {
+  if (!result.ok) {
+    reply.code(result.statusCode);
+    if (result.code === "RATE_LIMITED" && "retryAfterMs" in result && result.retryAfterMs) {
+      reply.header("Retry-After", String(Math.ceil(result.retryAfterMs / 1000)));
+    }
+    return {
+      ok: false,
+      code: result.code,
+      message: result.message,
+    };
+  }
+  return {
+    ok: true,
+    token: result.token,
+    expiresAt: result.expiresAt,
+    expiresInSeconds: result.expiresInSeconds,
+    sessionId: result.sessionId,
+    employee: result.employee,
+    role: result.role,
+    permissions: result.permissions,
+    deviceId: result.deviceId,
+    // orgId omitted from unrestricted exposure — return only binding identity needed by POS
+    orgBound: true,
+  };
 }
 
 export async function registerPosEmployeeRoutes(app: FastifyInstance) {
@@ -51,6 +91,20 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
   const authDeps = createEmployeeAuthMiddlewareDeps(
     assertDeviceAlreadyAuthenticated,
   );
+  // AUDIT.LOGIN.1 — per-request audit hook (server request id for correlation).
+  const auditedLoginDeps = (
+    requestId: string,
+    extraMetadata?: Record<string, unknown>,
+  ): EmployeeLoginDeps => ({
+    ...loginDeps,
+    onAuthEvent: async (event) => {
+      const input = loginAuthEventToInput(event, requestId);
+      if (event.kind === "success" && extraMetadata) {
+        input.metadata = { ...input.metadata, ...extraMetadata };
+      }
+      await recordEmployeeAuthEvent(input);
+    },
+  });
 
   app.post<{ Body: LoginBody }>("/pos/employees/login", async (request, reply) => {
     const body = (request.body || {}) as LoginBody;
@@ -78,35 +132,71 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
         },
         employeeId: String(body.employeeId || ""),
         pin: body.pin,
+        mode: "login",
       },
-      loginDeps,
+      auditedLoginDeps(request.id),
     );
 
-    if (!result.ok) {
-      reply.code(result.statusCode);
-      if (result.code === "RATE_LIMITED" && result.retryAfterMs) {
-        reply.header("Retry-After", String(Math.ceil(result.retryAfterMs / 1000)));
-      }
+    return sendLoginResult(reply, result);
+  });
+
+  /**
+   * AUDIT.LOGIN.1 — unlock the optional POS inactivity lock.
+   * The caller must present its current, still valid session for this device;
+   * the employee comes from that verified session (never from the body), so an
+   * unlock cannot be claimed by a client flag and cannot revive an expired or
+   * revoked session. The PIN is verified exactly like a login (same throttling);
+   * success issues a new session and revokes the locked one (reason "unlock").
+   */
+  app.post<{ Body: DeviceAuthBody & { pin?: string } }>("/pos/employees/unlock", async (request, reply) => {
+    const body = (request.body || {}) as DeviceAuthBody & { pin?: string };
+    request.log.info(
+      { body: redactAuthBody(body as Record<string, unknown>) },
+      "POST /pos/employees/unlock",
+    );
+
+    const auth = await authenticatePosDevice({
+      deviceId: body.deviceId,
+      licenseKey: body.licenseKey,
+    });
+    if (!auth.ok) {
+      reply.code(auth.statusCode);
+      return formatPosDeviceAuthFailure(auth);
+    }
+
+    const sessionAuth = await authorizeEmployeeSession(
+      {
+        bearerToken: extractBearer(request.headers.authorization),
+        deviceOrgId: auth.context.orgId,
+        deviceId: auth.context.deviceId,
+        requestId: request.id,
+      },
+      authDeps,
+    );
+    if (!sessionAuth.ok) {
+      reply.code(sessionAuth.statusCode);
       return {
         ok: false,
-        code: result.code,
-        message: result.message,
+        code: sessionAuth.code,
+        message: sessionAuth.message,
       };
     }
 
-    return {
-      ok: true,
-      token: result.token,
-      expiresAt: result.expiresAt,
-      expiresInSeconds: result.expiresInSeconds,
-      sessionId: result.sessionId,
-      employee: result.employee,
-      role: result.role,
-      permissions: result.permissions,
-      deviceId: result.deviceId,
-      // orgId omitted from unrestricted exposure — return only binding identity needed by POS
-      orgBound: true,
-    };
+    const result = await loginEmployeeWithPin(
+      {
+        device: {
+          orgId: auth.context.orgId,
+          deviceId: auth.context.deviceId,
+          licenseId: auth.context.licenseId,
+        },
+        employeeId: sessionAuth.context.employeeId,
+        pin: body.pin,
+        mode: "unlock",
+      },
+      auditedLoginDeps(request.id, { replacedSessionId: sessionAuth.context.sessionId }),
+    );
+
+    return sendLoginResult(reply, result);
   });
 
   /**
@@ -167,6 +257,7 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
         bearerToken: bearer,
         deviceOrgId: auth.context.orgId,
         deviceId: auth.context.deviceId,
+        requestId: request.id,
       },
       authDeps,
     );
@@ -205,6 +296,19 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
     const bearer = extractBearer(request.headers.authorization);
     const decoded = decodeEmployeeSessionToken(bearer);
     if (!decoded.ok) {
+      // AUDIT.LOGIN.1 — an expired session presented at logout is audited once.
+      if (decoded.code === "TOKEN_EXPIRED" && bearer && authDeps.onExpiredToken) {
+        try {
+          await authDeps.onExpiredToken({
+            token: bearer,
+            deviceOrgId: auth.context.orgId,
+            deviceId: auth.context.deviceId,
+            requestId: request.id,
+          });
+        } catch {
+          // Auditing never changes the logout outcome.
+        }
+      }
       reply.code(401);
       return {
         ok: false,
@@ -219,6 +323,7 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
         bearerToken: bearer,
         deviceOrgId: auth.context.orgId,
         deviceId: auth.context.deviceId,
+        requestId: request.id,
       },
       authDeps,
     );
@@ -244,6 +349,21 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
       deviceId: auth.context.deviceId,
       reason: "logout",
     });
+
+    // AUDIT.LOGIN.1 — only a logout that actually ended the session is recorded.
+    if (revoked) {
+      await recordEmployeeAuthEvent({
+        orgId: auth.context.orgId,
+        eventType: "LOGOUT",
+        employeeId: sessionAuth.context.employeeId,
+        deviceId: auth.context.deviceId,
+        sessionId: sessionAuth.context.sessionId,
+        reasonCode: "logout",
+        revocationReason: "logout",
+        requestId: request.id,
+        dedupeKey: sessionDedupeKey("LOGOUT", sessionAuth.context.sessionId),
+      });
+    }
 
     return { ok: true, revoked };
   });

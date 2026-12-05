@@ -51,6 +51,13 @@ vi.mock("../../lib/employees/employeeSessionToken.js", () => ({
   decodeEmployeeSessionToken: mocks.decodeEmployeeSessionToken,
 }));
 
+// AUDIT.LOGIN.1 — keep this route test free of database writes.
+vi.mock("../../lib/employees/employeeAuthEvents.js", () => ({
+  loginAuthEventToInput: vi.fn(() => ({})),
+  recordEmployeeAuthEvent: vi.fn(async () => true),
+  sessionDedupeKey: vi.fn(() => "k"),
+}));
+
 import { registerPosEmployeeRoutes } from "../pos-employees.js";
 
 async function buildApp() {
