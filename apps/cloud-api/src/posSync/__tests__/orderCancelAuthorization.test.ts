@@ -155,13 +155,17 @@ describe("EMP.1e order sync enforcement", () => {
     ) => Promise<{ status: string; code?: string }>;
   };
 
-  function existingOrder(row: Record<string, unknown> | null) {
+  function existingOrder(row: Record<string, unknown> | null, changedRows = 1) {
     mocks.mockSelect.mockReturnValue({
       from: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
       limit: vi.fn().mockResolvedValue(row ? [row] : []),
     });
-    const update = { set: vi.fn().mockReturnThis(), where: vi.fn().mockResolvedValue(undefined) };
+    // `where` is awaitable (plain update) and has `returning` (conditional cancel).
+    const whereResult = Object.assign(Promise.resolve(undefined), {
+      returning: vi.fn().mockResolvedValue(Array.from({ length: changedRows }, () => ({ id: "o1" }))),
+    });
+    const update = { set: vi.fn().mockReturnThis(), where: vi.fn().mockReturnValue(whereResult) };
     mocks.mockUpdate.mockReturnValue(update);
     return update;
   }
@@ -211,6 +215,7 @@ describe("EMP.1e order sync enforcement", () => {
         orgId: ORG,
         licenseId: LICENSE,
         deviceId: DEVICE,
+        orderDeviceId: DEVICE,
         localOrderId: ORDER,
         employeeId: EMPLOYEE,
         sessionId: SESSION,
@@ -250,5 +255,122 @@ describe("EMP.1e order sync enforcement", () => {
     const result = await service.upsertOrder(payload({ status: "accepted" }), auth, "batch-1", "EUR");
     expect(result.status).toBe("accepted");
     expect(d.findSession).not.toHaveBeenCalled();
+  });
+});
+
+describe("EMP.1e.FIX.1 known order events and atomic cancellation (unit)", () => {
+  const service = new PosSyncService() as PosSyncService & {
+    upsertOrder: (
+      payload: Record<string, unknown>,
+      authCtx: typeof auth,
+      batchId: string,
+      businessCurrency: string | null,
+      options?: { knownEvent?: boolean },
+    ) => Promise<{ status: string; code?: string }>;
+  };
+  function existing(row: Record<string, unknown>, changedRows = 1) {
+    mocks.mockSelect.mockReturnValue({
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([row]),
+    });
+    const whereResult = Object.assign(Promise.resolve(undefined), {
+      returning: vi.fn().mockResolvedValue(Array.from({ length: changedRows }, () => ({ id: "o1" }))),
+    });
+    const update = { set: vi.fn().mockReturnThis(), where: vi.fn().mockReturnValue(whereResult) };
+    mocks.mockUpdate.mockReturnValue(update);
+    return update;
+  }
+  const payload = (extra: Record<string, unknown> = {}) => ({
+    localOrderId: ORDER,
+    status: "accepted",
+    paymentStatus: "pending",
+    totalCents: 1200,
+    currency: "EUR",
+    soldAt: "2026-12-04T11:00:00.000Z",
+    ...extra,
+  });
+  const known = { knownEvent: true };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("applies a later status carried by a known event", async () => {
+    const update = existing({ status: "new", paymentStatus: "pending", totalCents: 1200, currency: "EUR" });
+    const r = await service.upsertOrder(payload(), auth, "b", "EUR", known);
+    expect(r.status).toBe("accepted");
+    expect(update.set).toHaveBeenCalledWith(expect.objectContaining({ status: "accepted" }));
+  });
+
+  it("reports duplicate and writes nothing for a stale or unchanged known event", async () => {
+    const update = existing({ status: "ready", paymentStatus: "pending", totalCents: 1200, currency: "EUR" });
+    expect((await service.upsertOrder(payload(), auth, "b", "EUR", known)).status).toBe("duplicate");
+    expect((await service.upsertOrder(payload({ status: "ready" }), auth, "b", "EUR", known)).status).toBe("duplicate");
+    expect(update.set).not.toHaveBeenCalled();
+  });
+
+  it("never reopens a cancelled order from a stale known event", async () => {
+    const update = existing({ status: "cancelled", paymentStatus: "pending", totalCents: 1200, currency: "EUR" });
+    const r = await service.upsertOrder(payload({ status: "new" }), auth, "b", "EUR", known);
+    expect(r.status).toBe("duplicate");
+    expect(update.set).not.toHaveBeenCalled();
+  });
+
+  it("keeps amount and currency conflicts on known events", async () => {
+    existing({ status: "new", paymentStatus: "pending", totalCents: 1200, currency: "EUR" });
+    expect(await service.upsertOrder(payload({ totalCents: 1300 }), auth, "b", "EUR", known)).toMatchObject({
+      status: "failed",
+    });
+    expect(await service.upsertOrder(payload({ currency: "TND" }), auth, "b", "EUR", known)).toMatchObject({
+      status: "failed",
+    });
+  });
+
+  it("refuses to cancel a completed or delivered order", async () => {
+    const update = existing({ status: "delivered", paymentStatus: "pending", totalCents: 1200, currency: "EUR" });
+    service.orderCancelDeps = deps();
+    const r = await service.upsertOrder(
+      payload({ status: "cancelled", cancellation: parseOrderCancelAttestation(attestation()) }),
+      auth,
+      "b",
+      "EUR",
+      known,
+    );
+    expect(r).toMatchObject({ status: "failed", code: "CANCEL_COMPLETED_ORDER" });
+    expect(update.set).not.toHaveBeenCalled();
+  });
+
+  it("records the audit in the same transaction and skips it when the conditional update changed nothing", async () => {
+    existing({ status: "accepted", paymentStatus: "pending", totalCents: 1200, currency: "EUR" }, 0);
+    const d = deps();
+    service.orderCancelDeps = d;
+    const r = await service.upsertOrder(
+      payload({ status: "cancelled", cancellation: parseOrderCancelAttestation(attestation()) }),
+      auth,
+      "b",
+      "EUR",
+      known,
+    );
+    expect(r.status).toBe("duplicate");
+    expect(d.recorded).toHaveLength(0);
+
+    existing({ status: "accepted", paymentStatus: "pending", totalCents: 1200, currency: "EUR" }, 1);
+    const d2 = deps();
+    service.orderCancelDeps = d2;
+    const r2 = await service.upsertOrder(
+      payload({ status: "cancelled", cancellation: parseOrderCancelAttestation(attestation()) }),
+      auth,
+      "b",
+      "EUR",
+      known,
+    );
+    expect(r2.status).toBe("accepted");
+    expect(d2.recorded).toHaveLength(1);
+    // the audit insert received the transaction executor
+    expect((d2.recordCancellation as ReturnType<typeof vi.fn>).mock.calls[0][1]).toBeDefined();
   });
 });

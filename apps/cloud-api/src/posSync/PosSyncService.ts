@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   asPosQuantity,
   FINANCIAL_CALCULATION_VERSION,
@@ -32,7 +32,7 @@ import { parseIsoDate } from "./validateSyncBatch.js";
 import { normalizeProviderSyncOrderPayment } from "../lib/normalizeProviderOrderPayment.js";
 import { traceProviderOrderStage } from "../lib/providerOrderTrace.js";
 import { mergePaymentMethodForSync, mergePaymentStatusForSync } from "./orderPaymentMerge.js";
-import { mergeOrderStatusForSync } from "./orderStatusMerge.js";
+import { getOrderStatusRank, mergeOrderStatusForSync } from "./orderStatusMerge.js";
 import {
   authorizeOrderCancellation,
   dbOrderCancelDeps,
@@ -81,6 +81,40 @@ function isUniqueViolation(err: unknown): boolean {
     "code" in err &&
     (err as { code?: string }).code === "23505"
   );
+}
+
+/** EMP.1e.FIX.2 — order row snapshot used for sync updates. */
+const orderSnapshotColumns = {
+  id: posOrders.id,
+  deviceId: posOrders.deviceId,
+  status: posOrders.status,
+  paymentStatus: posOrders.paymentStatus,
+  totalCents: posOrders.totalCents,
+  currency: posOrders.currency,
+};
+
+type OrderSnapshot = {
+  id: string;
+  deviceId: string;
+  status: string;
+  paymentStatus: string | null;
+  totalCents: number;
+  currency: string;
+};
+
+/** Provider/online orders carry a platform slug; POS checkout orders do not. */
+function isProviderOrderPayload(payload: PosSyncOrderPayload): boolean {
+  const platform = String(payload.platform ?? "").trim().toLowerCase();
+  return Boolean(platform && platform !== "unknown");
+}
+
+/** Drop null/empty values so an update never erases stored order details. */
+function withoutEmptyFields<T extends Record<string, unknown>>(fields: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(fields).filter(
+      ([, value]) => value != null && !(typeof value === "string" && value.trim() === ""),
+    ),
+  ) as Partial<T>;
 }
 
 function snapshotLineKey(line: {
@@ -497,6 +531,21 @@ export class PosSyncService {
     );
 
     if (existingEvent && existingEvent.status !== "failed") {
+      // EMP.1e.FIX.1 — POS order events reuse one deterministic event id per
+      // order, so a known order event can carry a later status (accepted,
+      // ready, delivered, cancelled). Apply that status change through the
+      // regular order path (amount/currency conflict checks, monotonic status
+      // merge, cancellation authorization); report "duplicate" when nothing
+      // changes. All other financial events stay duplicate-only.
+      if (event.type === "order" && !event.ingestError) {
+        return this.upsertOrder(
+          event.payload as PosSyncOrderPayload,
+          auth,
+          batchId,
+          businessCurrency,
+          { knownEvent: true },
+        );
+      }
       return this.duplicateFinancialEvent(
         event,
         auth,
@@ -555,6 +604,11 @@ export class PosSyncService {
             receiptIdentity: await this.receiptIdentityAck(event, auth, entityOutcome),
           };
     } catch (err: unknown) {
+      // EMP.1e.FIX.1 — the same event processed concurrently: the other
+      // request recorded it first.
+      if (isSyncEventUniqueViolation(err)) {
+        return { status: "duplicate" as const };
+      }
       const message = err instanceof Error ? err.message : "Unknown error";
       await db.insert(posSyncEvents).values({
         syncEventId: event.eventId,
@@ -1046,19 +1100,9 @@ export class PosSyncService {
   private async findExistingOrderSnapshot(
     auth: PosDeviceAuthContext,
     localOrderId: string,
-  ): Promise<{
-    status: string;
-    paymentStatus: string | null;
-    totalCents: number;
-    currency: string;
-  } | null> {
+  ): Promise<OrderSnapshot | null> {
     const [row] = await db
-      .select({
-        status: posOrders.status,
-        paymentStatus: posOrders.paymentStatus,
-        totalCents: posOrders.totalCents,
-        currency: posOrders.currency,
-      })
+      .select(orderSnapshotColumns)
       .from(posOrders)
       .where(
         and(
@@ -1069,6 +1113,39 @@ export class PosSyncService {
       )
       .limit(1);
     return row ?? null;
+  }
+
+  /**
+   * EMP.1e.FIX.2 — online (provider) orders are shared by all registers of the
+   * organization: a register that pulled an order from another register
+   * updates the owner's row instead of creating its own copy. Resolved by
+   * organization + local order id among provider orders only.
+   */
+  private async resolveOrderTarget(
+    auth: PosDeviceAuthContext,
+    payload: PosSyncOrderPayload,
+  ): Promise<
+    | { kind: "found"; snapshot: OrderSnapshot }
+    | { kind: "none" }
+    | { kind: "ambiguous" }
+  > {
+    const own = await this.findExistingOrderSnapshot(auth, payload.localOrderId);
+    if (own) return { kind: "found", snapshot: own };
+    if (!isProviderOrderPayload(payload)) return { kind: "none" };
+    const shared = await db
+      .select(orderSnapshotColumns)
+      .from(posOrders)
+      .where(
+        and(
+          eq(posOrders.orgId, auth.orgId),
+          eq(posOrders.localOrderId, payload.localOrderId),
+          sql`nullif(trim(coalesce(${posOrders.platform}, '')), '') is not null`,
+        ),
+      )
+      .limit(2);
+    if (shared.length === 0) return { kind: "none" };
+    if (shared.length > 1) return { kind: "ambiguous" };
+    return { kind: "found", snapshot: shared[0] };
   }
 
   private async conflictOrDuplicateOrder(
@@ -1100,6 +1177,7 @@ export class PosSyncService {
     auth: PosDeviceAuthContext,
     batchId: string,
     businessCurrency: string | null,
+    options: { knownEvent?: boolean } = {},
   ) {
     const soldAt = parseIsoDate(payload.soldAt, "soldAt");
     if (!soldAt) {
@@ -1123,10 +1201,23 @@ export class PosSyncService {
       };
     }
 
-    const existingSnapshot = await this.findExistingOrderSnapshot(
-      auth,
-      payload.localOrderId,
-    );
+    const target = await this.resolveOrderTarget(auth, payload);
+    if (target.kind === "ambiguous") {
+      return {
+        status: "failed" as const,
+        code: "ORDER_AMBIGUOUS",
+        error: "Several registers hold this online order; the update was not applied.",
+      };
+    }
+    const existingSnapshot = target.kind === "found" ? target.snapshot : null;
+    if (options.knownEvent && !existingSnapshot) {
+      // Known event id but no order to update: never report it as applied.
+      return {
+        status: "failed" as const,
+        code: "ORDER_NOT_FOUND",
+        error: "The order for this event was not found; the update was not applied.",
+      };
+    }
     const mergedStatus = mergeOrderStatusForSync(
       existingSnapshot?.status,
       payload.status ?? "closed",
@@ -1153,6 +1244,15 @@ export class PosSyncService {
           error: "Paid orders cannot be cancelled; use a refund.",
         };
       }
+      // EMP.1e.FIX.1 — only open orders (new/accepted/ready) can be cancelled;
+      // a completed or delivered order is never reopened as cancelled.
+      if (existingSnapshot && getOrderStatusRank(existingSnapshot.status) >= getOrderStatusRank("closed")) {
+        return {
+          status: "failed" as const,
+          code: "CANCEL_COMPLETED_ORDER",
+          error: "Completed orders cannot be cancelled.",
+        };
+      }
       const decision = await authorizeOrderCancellation(
         { auth, localOrderId: payload.localOrderId, attestation: payload.cancellation },
         this.orderCancelDeps,
@@ -1166,15 +1266,19 @@ export class PosSyncService {
         cancelledAt: decision.cancelledAt,
       };
     }
-    const recordCancellation = async () => {
+    const recordCancellation = async (executor: Pick<typeof db, "insert">) => {
       if (!cancelAuth) return;
-      await this.orderCancelDeps.recordCancellation({
-        orgId: auth.orgId,
-        licenseId: auth.licenseId,
-        deviceId: auth.deviceId,
-        localOrderId: payload.localOrderId,
-        ...cancelAuth,
-      });
+      await this.orderCancelDeps.recordCancellation(
+        {
+          orgId: auth.orgId,
+          licenseId: auth.licenseId,
+          deviceId: auth.deviceId,
+          orderDeviceId: existingSnapshot?.deviceId ?? auth.deviceId,
+          localOrderId: payload.localOrderId,
+          ...cancelAuth,
+        },
+        executor,
+      );
     };
 
     if (payload.lines?.length) {
@@ -1199,22 +1303,65 @@ export class PosSyncService {
       ) {
         return this.financialConflict("Order");
       }
-      await db
-        .update(posOrders)
-        .set({
-          status: mergedStatus,
-          syncBatchId: batchId,
-          updatedAt: new Date(),
-          ...providerFields,
-        })
-        .where(
-          and(
-            eq(posOrders.orgId, auth.orgId),
-            eq(posOrders.deviceId, auth.deviceId),
-            eq(posOrders.localOrderId, payload.localOrderId),
-          ),
-        );
-      await recordCancellation();
+      const norm = (s: string | null | undefined) => String(s ?? "").trim().toLowerCase();
+      if (
+        options.knownEvent &&
+        norm(mergedStatus) === norm(existingSnapshot.status) &&
+        norm(providerFields.paymentStatus) === norm(existingSnapshot.paymentStatus)
+      ) {
+        // Known event, stale or unchanged status: nothing to apply.
+        return { status: "duplicate" as const };
+      }
+      // EMP.1e.FIX.2 — update the resolved row (own or shared owner row; the
+      // owner device is preserved). Fields the payload omits keep their value.
+      const orderWhere = and(
+        eq(posOrders.orgId, auth.orgId),
+        eq(posOrders.id, existingSnapshot.id),
+      );
+      const orderUpdate = {
+        status: mergedStatus,
+        syncBatchId: batchId,
+        updatedAt: new Date(),
+        ...withoutEmptyFields(providerFields),
+      };
+      if (cancelAuth) {
+        // EMP.1e.FIX.1 — cancellation and its audit event commit together.
+        // The conditional update makes concurrent or repeated cancellations
+        // record exactly one audit event: the row lock serializes them and
+        // only the request that actually changes the status records it.
+        return db.transaction(async (tx) => {
+          const changed = await tx
+            .update(posOrders)
+            .set(orderUpdate)
+            .where(
+              and(
+                orderWhere,
+                sql`lower(coalesce(${posOrders.status}, '')) not in ('cancelled', 'canceled')`,
+                sql`lower(coalesce(${posOrders.paymentStatus}, '')) is distinct from 'paid'`,
+              ),
+            )
+            .returning({ id: posOrders.id });
+          if (changed.length === 0) {
+            // Another request won: already cancelled (duplicate) or paid meanwhile.
+            const [current] = await tx
+              .select({ paymentStatus: posOrders.paymentStatus, status: posOrders.status })
+              .from(posOrders)
+              .where(orderWhere)
+              .limit(1);
+            if (current && !isCancelled(current.status) && norm(current.paymentStatus) === "paid") {
+              return {
+                status: "failed" as const,
+                code: "CANCEL_PAID_ORDER",
+                error: "Paid orders cannot be cancelled; use a refund.",
+              };
+            }
+            return { status: "duplicate" as const };
+          }
+          await recordCancellation(tx);
+          return { status: "accepted" as const };
+        });
+      }
+      await db.update(posOrders).set(orderUpdate).where(orderWhere);
       return { status: "accepted" as const };
     }
 
@@ -1252,9 +1399,9 @@ export class PosSyncService {
           );
         }
 
+        await recordCancellation(tx);
         return { status: "accepted" as const };
       });
-      await recordCancellation();
       return inserted;
     } catch (err: unknown) {
       if (isUniqueViolation(err)) {

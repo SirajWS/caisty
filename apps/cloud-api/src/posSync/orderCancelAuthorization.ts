@@ -42,6 +42,9 @@ export type OrderCancelAttestation = {
   proof: string;
 };
 
+/** EMP.1e.FIX.1 — executor for the audit insert (the order update's transaction). */
+export type OrderCancelDbExecutor = Pick<typeof db, "insert">;
+
 export type OrderCancelDeps = {
   findSession: (sessionId: string) => Promise<{
     id: string;
@@ -64,11 +67,13 @@ export type OrderCancelDeps = {
     orgId: string;
     licenseId: string;
     deviceId: string;
+    /** EMP.1e.FIX.2 — register that owns the order (may differ from the acting device). */
+    orderDeviceId?: string;
     localOrderId: string;
     employeeId: string;
     sessionId: string;
     cancelledAt: string;
-  }) => Promise<void>;
+  }, executor?: OrderCancelDbExecutor) => Promise<void>;
 };
 
 export type OrderCancelAuthorization =
@@ -226,13 +231,14 @@ export const dbOrderCancelDeps: OrderCancelDeps = {
       .from(employeePermissionOverrides)
       .where(eq(employeePermissionOverrides.employeeId, employeeId));
   },
-  async recordCancellation(input) {
-    await db.insert(licenseEvents).values({
+  async recordCancellation(input, executor) {
+    await (executor ?? db).insert(licenseEvents).values({
       orgId: input.orgId,
       licenseId: input.licenseId,
       type: "order_cancelled",
       metadata: {
         deviceId: input.deviceId,
+        orderDeviceId: input.orderDeviceId ?? input.deviceId,
         localOrderId: input.localOrderId,
         actorType: "employee",
         actorId: input.employeeId,
