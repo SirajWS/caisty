@@ -159,6 +159,45 @@ describe.skipIf(!LIVE)("EMP.1f live POS employee management", () => {
     expect(managerCreate.statusCode).toBe(403);
   });
 
+  it("serves the read-only Cloud role defaults only to an ADMIN with permissions.manage (EMP.1f.CLEANUP.1)", async () => {
+    const noDevice = await app.inject({
+      method: "GET",
+      url: "/pos/employees/roles",
+      headers: { authorization: `Bearer ${tokens[SIRAJ]}` },
+    });
+    expect(noDevice.statusCode).toBe(400);
+    const noSession = await app.inject({ method: "GET", url: "/pos/employees/roles", headers: deviceHeaders });
+    expect(noSession.statusCode).toBe(401);
+    const manager = await app.inject({
+      method: "GET",
+      url: "/pos/employees/roles",
+      headers: { ...deviceHeaders, authorization: `Bearer ${tokens[KHALIL]}` },
+    });
+    expect(manager.statusCode).toBe(403);
+    const res = await app.inject({
+      method: "GET",
+      url: "/pos/employees/roles",
+      headers: { ...deviceHeaders, authorization: `Bearer ${tokens[SIRAJ]}` },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.roles).toEqual(["CASHIER", "MANAGER", "ADMIN"]);
+    const allowed = (role: string) =>
+      body.defaults[role].filter((p: { allowed: boolean }) => p.allowed).map((p: { permission: string }) => p.permission);
+    expect(allowed("CASHIER")).not.toContain("refunds.full");
+    expect(allowed("MANAGER")).toContain("refunds.full");
+    expect(allowed("ADMIN")).toContain("employees.manage");
+    // No employee data, no overrides.
+    expect(JSON.stringify(body)).not.toMatch(/displayName|employeeId|override/i);
+    const write = await app.inject({
+      method: "PUT",
+      url: "/pos/employees/roles",
+      headers: { ...deviceHeaders, authorization: `Bearer ${tokens[SIRAJ]}` },
+      payload: {},
+    });
+    expect(write.statusCode).toBe(401);
+  });
+
   it("lists the organization's employees for an ADMIN, marking the acting employee", async () => {
     const res = await pos("GET", "");
     expect(res.statusCode).toBe(200);

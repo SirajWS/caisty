@@ -20,6 +20,8 @@ export function isPosEmployeeManagementRoute(url: string, method: string): boole
   if (POS_EMPLOYEE_MANAGE_ITEM.test(url)) return m === "GET" || m === "PATCH";
   if (POS_EMPLOYEE_MANAGE_ACTION.test(url)) return m === "POST";
   if (POS_EMPLOYEE_MANAGE_PERMISSIONS.test(url)) return m === "PUT";
+  // EMP.1f.CLEANUP.1: read-only role defaults, same device + session gate.
+  if (url === "/pos/employees/roles") return m === "GET";
   return false;
 }
 

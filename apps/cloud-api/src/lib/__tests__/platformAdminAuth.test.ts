@@ -108,6 +108,7 @@ describe("platform admin route classification", () => {
       ["/pos/employees/manage/emp-1/reactivate", "POST"],
       ["/pos/employees/manage/emp-1/reset-pin", "POST"],
       ["/pos/employees/manage/emp-1/permissions", "PUT"],
+      ["/pos/employees/roles", "GET"],
     ]) {
       expect(isPublicUnauthenticatedRoute(url, method, "production"), `${method} ${url}`).toBe(true);
     }
@@ -118,6 +119,9 @@ describe("platform admin route classification", () => {
       ["/pos/employees/manage/emp-1/permissions", "POST"],
       ["/pos/employees/manage/emp-1/reset-pin/x", "POST"],
       ["/pos/employees/manage-x", "GET"],
+      ["/pos/employees/roles", "POST"],
+      ["/pos/employees/roles", "PUT"],
+      ["/pos/employees/roles/ADMIN", "GET"],
       ["/pos/employees", "GET"],
       ["/employees", "GET"],
     ]) {

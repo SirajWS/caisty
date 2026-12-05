@@ -37,6 +37,7 @@ import {
   evaluatePosRequestedRole,
   type PosEmployeeManagementOperation,
 } from "../lib/employees/employeePosManagementPolicy.js";
+import { describeRoleDefaults } from "../lib/employees/employeeRoleOverview.js";
 import { isEmployeeRole } from "../lib/employees/employeeRoles.js";
 import {
   assertDeviceAlreadyAuthenticated,
@@ -164,6 +165,14 @@ export async function registerPosEmployeeManagementRoutes(app: FastifyInstance) 
     reply.code(result.statusCode);
     return { ok: false, code: result.code, message: result.message };
   }
+
+  // EMP.1f.CLEANUP.1 — read-only role defaults for the POS Roles & Permissions
+  // overview. Same gate as the permission editor; returns no employee data.
+  app.get("/pos/employees/roles", async (request, reply) => {
+    const gate = await requireEmployeeAdmin(request, reply, PERMISSIONS);
+    if ("failure" in gate) return gate.failure;
+    return { ok: true, ...describeRoleDefaults() };
+  });
 
   app.get("/pos/employees/manage", async (request, reply) => {
     const gate = await requireEmployeeAdmin(request, reply, MANAGE);
