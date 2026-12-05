@@ -11,6 +11,8 @@ import {
   type EmployeeDeviceAssignment,
   type EmployeeRole,
   type PortalEmployee,
+  type PortalEmployeePermission,
+  type PortalPermissionOverride,
 } from "./portalEmployeeApi";
 
 export const DISPLAY_NAME_MAX = 80;
@@ -67,6 +69,8 @@ export type EmployeeErrorKey =
   | "errorNotFound"
   | "errorEmployeeInactive"
   | "errorDeviceNotAssignable"
+  | "errorPermissionsInvalid"
+  | "errorPermissionNotAllowed"
   | "errorGeneric";
 
 export function employeeErrorKey(err: unknown): EmployeeErrorKey {
@@ -107,6 +111,13 @@ export function employeeErrorKey(err: unknown): EmployeeErrorKey {
       return "errorEmployeeInactive";
     case "DEVICE_NOT_ASSIGNABLE":
       return "errorDeviceNotAssignable";
+    case "DUPLICATE_PERMISSION":
+    case "UNKNOWN_PERMISSION":
+    case "INVALID_EFFECT":
+      return "errorPermissionsInvalid";
+    case "NOT_OVERRIDABLE":
+    case "PRIVILEGE_ESCALATION":
+      return "errorPermissionNotAllowed";
   }
   if (err.httpStatus === 403) return "errorOwnerOnly";
   if (err.httpStatus >= 500) return "errorUnavailable";
@@ -186,4 +197,45 @@ export function diffDeviceSelection(current: string[], desired: string[]) {
     assign: [...want].filter((id) => !cur.has(id)),
     unassign: [...cur].filter((id) => !want.has(id)),
   };
+}
+
+/** EMP.PORTAL.2 — three explicit states for an adjustable permission. */
+export type PermissionChoice = "default" | "allow" | "deny";
+
+/** Current choice per adjustable permission, from the Cloud description. */
+export function permissionChoicesFrom(
+  permissions: PortalEmployeePermission[],
+): Record<string, PermissionChoice> {
+  const out: Record<string, PermissionChoice> = {};
+  for (const p of permissions) {
+    if (p.overridable) out[p.permission] = p.override ?? "default";
+  }
+  return out;
+}
+
+/** Overrides to send: only explicit Allow/Deny, sorted, one per permission. */
+export function overridesFromChoices(
+  choices: Record<string, PermissionChoice>,
+): PortalPermissionOverride[] {
+  return Object.keys(choices)
+    .sort()
+    .filter((permission) => choices[permission] === "allow" || choices[permission] === "deny")
+    .map((permission) => ({ permission, effect: choices[permission] as "allow" | "deny" }));
+}
+
+/**
+ * Effective state shown in the editor. Adjustable permissions preview the
+ * pending choice; fixed ones keep the authoritative Cloud value. Inactive
+ * employees have no effective permissions.
+ */
+export function effectivePermission(
+  p: PortalEmployeePermission,
+  choice: PermissionChoice | undefined,
+  employeeActive: boolean,
+): boolean {
+  if (!employeeActive) return false;
+  if (!p.overridable || !choice) return p.effective;
+  if (choice === "allow") return true;
+  if (choice === "deny") return false;
+  return p.roleDefault;
 }

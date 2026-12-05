@@ -150,6 +150,39 @@ export async function resetPortalEmployeePin(employeeId: string, pin: string): P
   await employeeFetch("POST", `/portal/employees/${enc(employeeId)}/reset-pin`, { pin });
 }
 
+/** EMP.PORTAL.2 — one permission as described by the Cloud registry. */
+export type PortalEmployeePermission = {
+  permission: string;
+  roleDefault: boolean;
+  override: "allow" | "deny" | null;
+  effective: boolean;
+  overridable: boolean;
+};
+
+export type PortalPermissionOverride = { permission: string; effect: "allow" | "deny" };
+
+function permissionList(body: { permissions?: unknown }): PortalEmployeePermission[] {
+  return Array.isArray(body.permissions) ? (body.permissions as PortalEmployeePermission[]) : [];
+}
+
+export async function getPortalEmployeePermissions(employeeId: string): Promise<PortalEmployeePermission[]> {
+  const body = await employeeFetch<{ permissions?: unknown }>("GET", `/portal/employees/${enc(employeeId)}`);
+  return permissionList(body);
+}
+
+/** Replaces the employee's overrides; an empty list resets to role defaults. */
+export async function setPortalEmployeePermissions(
+  employeeId: string,
+  overrides: PortalPermissionOverride[],
+): Promise<PortalEmployeePermission[]> {
+  const body = await employeeFetch<{ permissions?: unknown }>(
+    "PUT",
+    `/portal/employees/${enc(employeeId)}/permissions`,
+    { overrides },
+  );
+  return permissionList(body);
+}
+
 export async function listEmployeeDevices(employeeId: string): Promise<EmployeeDeviceAssignment[]> {
   const body = await employeeFetch<{ assignments?: EmployeeDeviceAssignment[] }>(
     "GET",

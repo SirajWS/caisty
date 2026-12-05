@@ -105,9 +105,10 @@ describe("EMP.PORTAL.1b error mapping", () => {
       "errorNameConflict", "errorNameInvalid", "errorPinFormat", "errorRoleInvalid", "errorLastAdmin",
       "errorNotFound", "errorEmployeeInactive", "errorDeviceNotAssignable", "errorGeneric",
       "errorNameRequired", "errorNameTooLong", "errorPinMismatch",
+      "errorPermissionsInvalid", "errorPermissionNotAllowed",
     ];
     for (const t of [portalEn, portalDe, portalFr, portalAr]) {
-      for (const k of keys) expect((t.employees as Record<string, string>)[k], k).toBeTruthy();
+      for (const k of keys) expect((t.employees as unknown as Record<string, unknown>)[k], k).toBeTruthy();
     }
   });
 });

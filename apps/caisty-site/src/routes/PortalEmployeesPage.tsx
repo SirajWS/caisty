@@ -14,6 +14,7 @@ import { DeviceConfirmDialog } from "../components/devices/DeviceConfirmDialog";
 import {
   EmployeeDevicesDialog,
   EmployeeFormDialog,
+  EmployeePermissionsDialog,
   EmployeePinDialog,
   roleLabel,
 } from "../components/employees/EmployeeDialogs";
@@ -27,11 +28,14 @@ import {
 import {
   assignEmployeeDevice,
   createPortalEmployee,
+  getPortalEmployeePermissions,
   resetPortalEmployeePin,
+  setPortalEmployeePermissions,
   setPortalEmployeeActive,
   unassignEmployeeDevice,
   updatePortalEmployee,
   type EmployeeRole,
+  type PortalEmployeePermission,
 } from "../lib/employees/portalEmployeeApi";
 import { usePortalEmployees } from "../lib/employees/usePortalEmployees";
 import { useLanguage } from "../lib/LanguageContext";
@@ -44,6 +48,7 @@ type Modal =
   | { kind: "edit"; row: EmployeeRowView }
   | { kind: "pin"; row: EmployeeRowView }
   | { kind: "devices"; row: EmployeeRowView }
+  | { kind: "permissions"; row: EmployeeRowView }
   | { kind: "deactivate"; row: EmployeeRowView }
   | { kind: "reactivate"; row: EmployeeRowView }
   | { kind: "confirmUnassign"; row: EmployeeRowView; desired: string[] }
@@ -60,6 +65,32 @@ export default function PortalEmployeesPage() {
   const [busy, setBusy] = React.useState(false);
   const [modalError, setModalError] = React.useState<string | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
+  // EMP.PORTAL.2 — permissions of the employee whose dialog is open.
+  const [perms, setPerms] = React.useState<{
+    employeeId: string;
+    list: PortalEmployeePermission[] | null;
+    error: string | null;
+  } | null>(null);
+  const permsEmployeeId = modal?.kind === "permissions" ? modal.row.id : null;
+
+  React.useEffect(() => {
+    if (!permsEmployeeId) {
+      setPerms(null);
+      return undefined;
+    }
+    let cancelled = false;
+    setPerms({ employeeId: permsEmployeeId, list: null, error: null });
+    getPortalEmployeePermissions(permsEmployeeId)
+      .then((list) => {
+        if (!cancelled) setPerms({ employeeId: permsEmployeeId, list, error: null });
+      })
+      .catch((err) => {
+        if (!cancelled) setPerms({ employeeId: permsEmployeeId, list: null, error: t[employeeErrorKey(err)] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [permsEmployeeId, t]);
 
   React.useEffect(() => {
     if (!toast) return;
@@ -295,6 +326,17 @@ export default function PortalEmployeesPage() {
                       <button
                         type="button"
                         className="portal-channel-btn-secondary"
+                        data-testid="employee-action-permissions"
+                        onClick={() => {
+                          setModalError(null);
+                          setModal({ kind: "permissions", row });
+                        }}
+                      >
+                        {t.actionPermissions}
+                      </button>
+                      <button
+                        type="button"
+                        className="portal-channel-btn-secondary"
                         onClick={() => {
                           setModalError(null);
                           setModal({ kind: row.active ? "deactivate" : "reactivate", row });
@@ -372,9 +414,32 @@ export default function PortalEmployeesPage() {
         />
       ) : null}
 
+      {modal?.kind === "permissions" ? (
+        <EmployeePermissionsDialog
+          key={perms?.employeeId === modal.row.id && perms.list ? "loaded" : "loading"}
+          t={t}
+          isLight={isLight}
+          employeeName={modal.row.displayName}
+          roleText={roleLabel(t, modal.row.role)}
+          employeeActive={modal.row.active}
+          permissions={perms?.employeeId === modal.row.id ? perms.list : null}
+          loadError={perms?.employeeId === modal.row.id ? perms.error : null}
+          busy={busy}
+          serverError={modalError}
+          onCancel={close}
+          onSave={(overrides) =>
+            void run(() => setPortalEmployeePermissions(modal.row.id, overrides), t.toastPermissionsSaved)
+          }
+          onReset={() =>
+            void run(() => setPortalEmployeePermissions(modal.row.id, []), t.toastPermissionsReset)
+          }
+        />
+      ) : null}
+
       {modal?.kind === "confirmUnassign" ? (
         <DeviceConfirmDialog
           open
+          theme={isLight ? "light" : "dark"}
           title={t.confirmUnassignTitle}
           description={t.confirmUnassignDescription.replace("{{name}}", "⁨" + modal.row.displayName + "⁩")}
           notice={t.confirmUnassignNotice}
@@ -391,6 +456,7 @@ export default function PortalEmployeesPage() {
       {modal?.kind === "deactivate" ? (
         <DeviceConfirmDialog
           open
+          theme={isLight ? "light" : "dark"}
           title={t.confirmDeactivateTitle}
           description={t.confirmDeactivateDescription.replace("{{name}}", "⁨" + modal.row.displayName + "⁩")}
           notice={t.confirmDeactivateNotice}
@@ -407,6 +473,7 @@ export default function PortalEmployeesPage() {
       {modal?.kind === "reactivate" ? (
         <DeviceConfirmDialog
           open
+          theme={isLight ? "light" : "dark"}
           title={t.confirmReactivateTitle}
           description={t.confirmReactivateDescription.replace("{{name}}", "⁨" + modal.row.displayName + "⁩")}
           cancelLabel={t.cancel}

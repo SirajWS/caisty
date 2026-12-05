@@ -215,8 +215,12 @@ describe("EMP.PORTAL.1b navigation and translations", () => {
     expect(keys.length).toBeGreaterThan(80);
     for (const t of [portalDe, portalFr, portalAr]) {
       expect(Object.keys(t.employees).sort()).toEqual([...keys].sort());
-      for (const k of keys) expect((t.employees as Record<string, string>)[k], k).toBeTruthy();
+      for (const k of keys) expect((t.employees as unknown as Record<string, unknown>)[k], k).toBeTruthy();
     }
-    for (const k of keys) expect((portalAr.employees as Record<string, string>)[k], k).toMatch(/[؀-ۿ]/);
+    for (const k of keys) {
+      const v = (portalAr.employees as Record<string, unknown>)[k];
+      if (typeof v !== "string") continue; // nested maps (permissionLabels) are checked in EMP.PORTAL.2 tests
+      expect(v, k).toMatch(/[؀-ۿ]/);
+    }
   });
 });

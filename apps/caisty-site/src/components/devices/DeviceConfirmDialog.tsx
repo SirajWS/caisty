@@ -15,6 +15,8 @@ type DeviceConfirmDialogProps = {
   busy?: boolean;
   error?: string | null;
   media?: ReactNode;
+  /** Optional theme; without it the dialog keeps its original light look. */
+  theme?: "light" | "dark";
   onCancel: () => void;
   onConfirm: () => void;
 };
@@ -30,6 +32,7 @@ export function DeviceConfirmDialog({
   busy = false,
   error = null,
   media = null,
+  theme,
   onCancel,
   onConfirm,
 }: DeviceConfirmDialogProps) {
@@ -83,7 +86,7 @@ export function DeviceConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="devices-release-dialog devices-confirm-dialog"
+        className={`devices-release-dialog devices-confirm-dialog${theme === "dark" ? " is-dark" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div

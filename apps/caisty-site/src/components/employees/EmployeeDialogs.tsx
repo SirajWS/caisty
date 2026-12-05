@@ -13,11 +13,17 @@ import type { PortalDeviceManagementDevice } from "../../lib/devices/portalDevic
 import {
   EMPLOYEE_ROLES,
   type EmployeeRole,
+  type PortalEmployeePermission,
+  type PortalPermissionOverride,
 } from "../../lib/employees/portalEmployeeApi";
 import {
   DISPLAY_NAME_MAX,
   PIN_MAX,
+  effectivePermission,
   isAssignableDevice,
+  overridesFromChoices,
+  permissionChoicesFrom,
+  type PermissionChoice,
   validateEmployeeForm,
   validatePin,
 } from "../../lib/employees/employeePortalState";
@@ -40,7 +46,9 @@ function DialogShell({
   cancelLabel,
   footer,
   children,
+  className = "",
 }: {
+  className?: string;
   title: string;
   isLight: boolean;
   busy: boolean;
@@ -71,7 +79,7 @@ function DialogShell({
         }}
       />
       <div
-        className={`portal-product-dialog portal-employee-dialog ${isLight ? "is-light" : "is-dark"}`}
+        className={`portal-product-dialog portal-employee-dialog ${isLight ? "is-light" : "is-dark"}${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -426,6 +434,173 @@ export function EmployeeDevicesDialog({
           })}
         </ul>
       )}
+    </DialogShell>
+  );
+}
+
+function permissionLabel(t: T, permission: string): string {
+  return (t.permissionLabels as Record<string, string>)[permission] ?? permission;
+}
+
+function EffectiveBadge({ t, allowed }: { t: T; allowed: boolean }) {
+  return (
+    <span
+      className={`portal-employee-perm-badge ${allowed ? "is-allowed" : "is-denied"}`}
+      data-effective={allowed ? "allowed" : "denied"}
+    >
+      {allowed ? t.permissionEffectiveAllowed : t.permissionEffectiveDenied}
+    </span>
+  );
+}
+
+/**
+ * EMP.PORTAL.2 — per-employee permission editor. Adjustable permissions have
+ * three explicit states (role default / allow / deny); role-locked ones are
+ * read-only. Cloud remains authoritative and re-validates every change.
+ */
+export function EmployeePermissionsDialog({
+  t,
+  isLight,
+  employeeName,
+  roleText,
+  employeeActive,
+  permissions,
+  loadError,
+  busy,
+  serverError,
+  onCancel,
+  onSave,
+  onReset,
+}: {
+  t: T;
+  isLight: boolean;
+  employeeName: string;
+  roleText: string;
+  employeeActive: boolean;
+  /** null while loading */
+  permissions: PortalEmployeePermission[] | null;
+  loadError: string | null;
+  busy: boolean;
+  serverError: string | null;
+  onCancel: () => void;
+  onSave: (overrides: PortalPermissionOverride[]) => void;
+  onReset: () => void;
+}) {
+  const groupId = useId();
+  // The page remounts the dialog (key) once permissions are loaded.
+  const [choices, setChoices] = useState<Record<string, PermissionChoice>>(() =>
+    permissions ? permissionChoicesFrom(permissions) : {},
+  );
+
+  const adjustable = (permissions ?? []).filter((p) => p.overridable);
+  const fixed = (permissions ?? []).filter((p) => !p.overridable);
+  const hasStoredOverrides = adjustable.some((p) => p.override !== null);
+  const ready = Boolean(permissions) && !loadError;
+  const states: { value: PermissionChoice; label: string }[] = [
+    { value: "default", label: t.permissionStateDefault },
+    { value: "allow", label: t.permissionStateAllow },
+    { value: "deny", label: t.permissionStateDeny },
+  ];
+
+  return (
+    <DialogShell
+      className="portal-employee-perm-dialog"
+      title={t.dialogPermissionsTitle}
+      isLight={isLight}
+      busy={busy}
+      error={serverError ?? loadError}
+      onCancel={onCancel}
+      cancelLabel={t.cancel}
+      footer={
+        <>
+          <button type="button" className={portalSecondaryCta(isLight)} onClick={onCancel} disabled={busy}>
+            {t.cancel}
+          </button>
+          <button
+            type="button"
+            className={portalSecondaryCta(isLight)}
+            onClick={onReset}
+            disabled={busy || !ready || !hasStoredOverrides}
+            data-testid="permissions-reset"
+          >
+            {t.permissionsReset}
+          </button>
+          <button
+            type="button"
+            className={portalPrimaryCta()}
+            onClick={() => onSave(overridesFromChoices(choices))}
+            disabled={busy || !ready}
+            data-testid="permissions-save"
+          >
+            {busy ? t.saving : t.permissionsSave}
+          </button>
+        </>
+      }
+    >
+      <p className="portal-employee-hint">
+        {t.dialogPermissionsDescription
+          .replace("{{name}}", "⁨" + employeeName + "⁩")
+          .replace("{{role}}", roleText)}
+      </p>
+      <p className="portal-employee-hint">{t.permissionsLiveHint}</p>
+      {!employeeActive ? <p className="portal-employee-hint">{t.permissionsInactiveHint}</p> : null}
+      {!permissions && !loadError ? <p className="portal-employee-hint">{t.permissionsLoading}</p> : null}
+
+      {ready ? (
+        <>
+          <div className={portalSectionLabel(isLight)}>{t.permissionsOverridableTitle}</div>
+          <ul className="portal-employee-perm-list" data-testid="permissions-adjustable">
+            {adjustable.map((p) => {
+              const choice = choices[p.permission] ?? "default";
+              const name = `${groupId}-${p.permission}`;
+              return (
+                <li key={p.permission} className="portal-employee-perm-row">
+                  <div className="portal-employee-perm-text">
+                    <span className="portal-employee-perm-name">{permissionLabel(t, p.permission)}</span>
+                    <span className="portal-employee-muted">
+                      {p.roleDefault ? t.permissionRoleDefaultAllowed : t.permissionRoleDefaultDenied}
+                    </span>
+                  </div>
+                  <div
+                    className="portal-employee-perm-states"
+                    role="radiogroup"
+                    aria-label={permissionLabel(t, p.permission)}
+                  >
+                    {states.map((s) => (
+                      <label
+                        key={s.value}
+                        className={`portal-employee-perm-state ${choice === s.value ? "is-selected" : ""}`}
+                      >
+                        <input
+                          type="radio"
+                          name={name}
+                          value={s.value}
+                          checked={choice === s.value}
+                          disabled={busy}
+                          onChange={() => setChoices((prev) => ({ ...prev, [p.permission]: s.value }))}
+                        />
+                        <span>{s.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <EffectiveBadge t={t} allowed={effectivePermission(p, choice, employeeActive)} />
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className={portalSectionLabel(isLight)}>{t.permissionsFixedTitle}</div>
+          <p className="portal-employee-hint">{t.permissionsFixedHint}</p>
+          <ul className="portal-employee-perm-list" data-testid="permissions-fixed">
+            {fixed.map((p) => (
+              <li key={p.permission} className="portal-employee-perm-row is-fixed">
+                <span className="portal-employee-perm-name">{permissionLabel(t, p.permission)}</span>
+                <EffectiveBadge t={t} allowed={effectivePermission(p, undefined, employeeActive)} />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </DialogShell>
   );
 }
