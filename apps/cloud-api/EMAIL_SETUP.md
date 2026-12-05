@@ -23,7 +23,7 @@ Füge folgende Variablen zu deiner `.env` Datei hinzu:
 SMTP_HOST=smtp.zoho.eu
 SMTP_PORT=587
 SMTP_USER=admin@caisty.com
-SMTP_PASSWORD=UiEgEkrRxUw5
+SMTP_PASSWORD=CHANGE_ME_SMTP_APP_PASSWORD
 SMTP_FROM="Caisty Support <support@caisty.com>"
 ```
 
@@ -44,7 +44,7 @@ Du kannst auch andere SMTP-Provider verwenden:
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=deine-email@gmail.com
-SMTP_PASSWORD=app-passwort
+SMTP_PASSWORD=CHANGE_ME_SMTP_APP_PASSWORD
 ```
 
 **Resend (API-basiert):**

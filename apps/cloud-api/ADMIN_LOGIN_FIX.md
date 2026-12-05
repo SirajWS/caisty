@@ -10,7 +10,7 @@ Die API braucht eine laufende **PostgreSQL**-Datenbank.
 
 - **Windows:** PostgreSQL-Dienst starten (Dienste-App oder `pg_ctl`) oder z.B. [PostgreSQL Installer](https://www.postgresql.org/download/windows/) nutzen.
 - **Docker:**  
-  `docker run -d -p 5432:5432 -e POSTGRES_USER=caisty -e POSTGRES_PASSWORD=devpassword -e POSTGRES_DB=caisty postgres:15`
+  `docker run -d -p 5432:5432 -e POSTGRES_USER=caisty -e POSTGRES_PASSWORD=CHANGE_ME_SUPERUSER_PASSWORD -e POSTGRES_DB=caisty postgres:15`
 - **Repo `docker-compose.yml`:** Postgres ist auf **127.0.0.1:5432** gemappt, damit `cloud-api` auf dem Host mit `DATABASE_URL=...localhost:5432...` dieselbe DB wie der Container nutzen kann. Danach Migration + Admin-Seed ausführen (siehe unten).
 - **Oder:** Eine bestehende Datenbank-URL (z.B. von einem Hoster) in `.env` eintragen (siehe Schritt 2).
 
@@ -21,8 +21,8 @@ Die API braucht eine laufende **PostgreSQL**-Datenbank.
 In `apps/cloud-api` muss eine Datei **`.env`** existieren mit mindestens:
 
 ```env
-DATABASE_URL=postgres://caisty:devpassword@localhost:5432/caisty
-JWT_SECRET=ein-geheimes-langes-passwort-min-32-zeichen
+DATABASE_URL=postgres://caisty_app:CHANGE_ME_APP_DB_PASSWORD@localhost:5432/caisty
+JWT_SECRET=CHANGE_ME_RANDOM_SECRET_AT_LEAST_32_CHARS
 PORT=3333
 ```
 

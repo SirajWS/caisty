@@ -2,10 +2,13 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: caisty-postgres
+    # SECURITY.SECRETS.1: POSTGRES_PASSWORD lives outside the repository (see .env.docker.example).
+    env_file:
+      - path: ${CAISTY_SECRETS_DIR:-../caisty-secrets}/postgres.env
+        required: true
     environment:
       POSTGRES_DB: caisty
       POSTGRES_USER: caisty
-      POSTGRES_PASSWORD: devpassword
     ports:
       # Damit cloud-api / Drizzle auf dem Host mit localhost:5432 verbinden kann
       - "127.0.0.1:5432:5432"
@@ -24,22 +27,26 @@ services:
   cloud-api:
     image: node:22-alpine
     container_name: caisty-cloud-api
+    # SECURITY.SECRETS.1: DATABASE_URL (restricted role caisty_app) and JWT_SECRET live outside the
+    # repository; never put superuser or migrator credentials in this file.
+    env_file:
+      - path: ${CAISTY_SECRETS_DIR:-../caisty-secrets}/cloud-api.runtime.env
+        required: true
     working_dir: /app/apps/cloud-api
     command: sh -c "npm install && npm run dev"
     environment:
       PORT: "3333"
       NODE_ENV: "development"
-      # AUDIT.DBROLE.1: restricted runtime role caisty_app; value lives in the untracked root .env
-      DATABASE_URL: ${CAISTY_APP_DATABASE_URL:?set CAISTY_APP_DATABASE_URL in the untracked root .env}
-      # Erforderlich für env.ts; nur für lokales Docker-Dev gedacht
-      JWT_SECRET: "dev-jwt-secret-change-in-production-min-32-chars!!"
     depends_on:
       postgres:
         condition: service_healthy
     ports:
       - "127.0.0.1:3333:3333"
     volumes:
-      - ./:/app
+      # SECURITY.SECRETS.1: only the API package and the one workspace package it imports;
+      # the repository root (.git, compose file, other apps' env files) is not mounted.
+      - ./apps/cloud-api:/app/apps/cloud-api
+      - ./packages/business-currency:/app/packages/business-currency:ro
       - cloud_api_node_modules:/app/apps/cloud-api/node_modules
     networks:
       - caisty-internal

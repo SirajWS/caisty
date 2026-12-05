@@ -8,7 +8,7 @@ Die folgenden Variablen wurden in `apps/cloud-api/.env` hinzugefügt:
 SMTP_HOST=smtp.zoho.eu
 SMTP_PORT=587
 SMTP_USER=admin@caisty.com
-SMTP_PASSWORD=UiEgEkrRxUw5
+SMTP_PASSWORD=CHANGE_ME_SMTP_APP_PASSWORD
 SMTP_FROM="Caisty Support <support@caisty.com>"
 ```
 

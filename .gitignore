@@ -32,3 +32,12 @@ Thumbs.db
 # Local catalog image files (PRODUCT.4)
 apps/cloud-api/data/catalog-images/
 
+# SECURITY.SECRETS.1 — credentials and backups never belong in the repository
+caisty-secrets/
+secrets/
+*.dump
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx

@@ -20,7 +20,7 @@ Wenn du auf "Mit Google anmelden" klickst und zu Google weitergeleitet wirst, ab
    psql -h localhost -U caisty -d caisty
    ```
    
-   Passwort: `devpassword` (oder was in deiner `DATABASE_URL` steht)
+   Passwort: `<Passwort aus deiner DATABASE_URL>` (oder was in deiner `DATABASE_URL` steht)
 
 3. **Führe die Migration aus:**
    ```sql

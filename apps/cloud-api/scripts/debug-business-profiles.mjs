@@ -1,6 +1,10 @@
 import postgres from 'postgres';
 
-const url = process.env.DATABASE_URL || 'postgres://caisty:devpassword@localhost:5432/caisty';
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error('DATABASE_URL is required (no built-in credentials).');
+  process.exit(1);
+}
 const sql = postgres(url);
 
 try {
