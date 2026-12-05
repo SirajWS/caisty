@@ -2186,6 +2186,16 @@ export const portalDe: PortalTranslations = {
     currency: "Währung",
     currencyLockedHint:
       "Ihre Geschäftswährung ist gesperrt, weil Ihre POS-Kasse aktiviert wurde.",
+    countryCurrencyLockedHint:
+      "Land und Währung sind gesperrt, weil eine POS-Kasse aktiviert wurde. Sprache, Adresse und weitere Unternehmensdaten bleiben bearbeitbar.",
+    errorCountryLocked:
+      "Das Land kann nach der Aktivierung einer POS-Kasse nicht mehr geändert werden.",
+    errorCurrencyLocked:
+      "Die Währung kann nach der Aktivierung einer POS-Kasse nicht mehr geändert werden.",
+    errorInvalidCurrency:
+      "Diese Währung ist für das gewählte Land nicht verfügbar.",
+    errorInvalidCountry:
+      "Bitte wählen Sie ein unterstütztes Land.",
     decimalPlaces: "Nachkommastellen",
     decimalPlacesHint: "Wird automatisch von der Währung bestimmt.",
     examplePrice: "Beispielpreis",

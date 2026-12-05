@@ -2162,6 +2162,16 @@ export const portalAr: PortalTranslations = {
     currency: "العملة",
     currencyLockedHint:
       "عملة نشاطك التجاري مقفلة لأن نقطة البيع قد تم تفعيلها.",
+    countryCurrencyLockedHint:
+      "الدولة والعملة مقفلتان لأنه تم تفعيل جهاز نقطة بيع. تبقى اللغة والعنوان وبيانات النشاط التجاري الأخرى قابلة للتعديل.",
+    errorCountryLocked:
+      "لا يمكن تغيير الدولة بعد تفعيل جهاز نقطة بيع.",
+    errorCurrencyLocked:
+      "لا يمكن تغيير العملة بعد تفعيل جهاز نقطة بيع.",
+    errorInvalidCurrency:
+      "هذه العملة غير متاحة للدولة المحددة.",
+    errorInvalidCountry:
+      "يرجى اختيار دولة مدعومة.",
     decimalPlaces: "المنازل العشرية",
     decimalPlacesHint: "تُحدَّد تلقائيًا حسب العملة.",
     examplePrice: "سعر توضيحي",

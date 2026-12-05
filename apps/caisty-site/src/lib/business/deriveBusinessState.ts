@@ -1,3 +1,4 @@
+import { currenciesForCountry } from "../../config/businessCountries";
 import { formatProviderLabel } from "../caistyTerminology";
 import { deriveFiscalVisibility } from "../useFiscalVisibility";
 import type {
@@ -60,11 +61,18 @@ function deriveSetup(data: BusinessData, t: DeriveBusinessInput["t"]): BusinessS
 
   const fiscal = deriveFiscalVisibility(business);
   const addr = business.businessAddress;
+  const country = business.country?.trim() || "";
+  const currency = business.currency?.trim().toUpperCase() || "";
+  // BUSINESS.PROFILE.FIX.1 — mirror the Cloud profile requirements: legal name
+  // is required and the currency must be allowed for the country.
+  const currencyValid =
+    Boolean(currency) && (!country || currenciesForCountry(country).includes(currency));
 
   const checks: Array<{ label: string; done: boolean }> = [
     { label: c.fieldCompanyName, done: Boolean(business.companyName?.trim()) },
-    { label: c.fieldCountry, done: Boolean(business.country?.trim()) },
-    { label: c.fieldStoreCurrency, done: Boolean(business.currency?.trim()) },
+    { label: c.fieldLegalName, done: Boolean(business.legalName?.trim()) },
+    { label: c.fieldCountry, done: Boolean(country) },
+    { label: c.fieldStoreCurrency, done: currencyValid },
     { label: c.fieldStreet, done: Boolean(addr?.street?.trim()) },
     { label: c.fieldCity, done: Boolean(addr?.city?.trim()) },
     { label: c.fieldZip, done: Boolean(addr?.zip?.trim()) },
@@ -76,6 +84,12 @@ function deriveSetup(data: BusinessData, t: DeriveBusinessInput["t"]): BusinessS
       { label: c.fieldTaxNumber, done: Boolean(business.taxId?.trim()) },
       { label: c.setupMissingFiscal, done: fiscal.isActive },
     );
+  }
+
+  // Cloud is authoritative for profile completeness (not fiscal compliance or
+  // POS financial readiness): never report 100% while it says "incomplete".
+  if (business.complianceStatus === "incomplete" && checks.every((item) => item.done)) {
+    checks.push({ label: c.setupMissingProfile, done: false });
   }
 
   const doneCount = checks.filter((item) => item.done).length;

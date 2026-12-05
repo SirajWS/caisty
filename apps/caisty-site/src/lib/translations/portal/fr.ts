@@ -2185,6 +2185,16 @@ export const portalFr: PortalTranslations = {
     currency: "Devise",
     currencyLockedHint:
       "La devise de votre entreprise est verrouillée car votre caisse POS a été activée.",
+    countryCurrencyLockedHint:
+      "Le pays et la devise sont verrouillés car une caisse POS a été activée. La langue, l’adresse et les autres informations de l’entreprise restent modifiables.",
+    errorCountryLocked:
+      "Le pays ne peut plus être modifié après l’activation d’une caisse POS.",
+    errorCurrencyLocked:
+      "La devise ne peut plus être modifiée après l’activation d’une caisse POS.",
+    errorInvalidCurrency:
+      "Cette devise n’est pas disponible pour le pays sélectionné.",
+    errorInvalidCountry:
+      "Veuillez sélectionner un pays pris en charge.",
     decimalPlaces: "Décimales",
     decimalPlacesHint: "Déterminé automatiquement par la devise.",
     examplePrice: "Prix d’exemple",

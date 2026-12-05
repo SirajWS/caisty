@@ -2165,6 +2165,16 @@ export const portalEn = {
     currency: "Currency",
     currencyLockedHint:
       "Your business currency is locked because your POS has been activated.",
+    countryCurrencyLockedHint:
+      "Country and currency are locked because a POS device has been activated. Language, address and other business details remain editable.",
+    errorCountryLocked:
+      "The country cannot be changed after a POS device has been activated.",
+    errorCurrencyLocked:
+      "The currency cannot be changed after a POS device has been activated.",
+    errorInvalidCurrency:
+      "This currency is not available for the selected country.",
+    errorInvalidCountry:
+      "Please select a supported country.",
     decimalPlaces: "Decimal places",
     decimalPlacesHint: "Automatically determined by currency.",
     examplePrice: "Example price",

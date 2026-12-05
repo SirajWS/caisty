@@ -15,6 +15,7 @@ import {
   currenciesForCountry,
 } from "../../config/businessCountries";
 import { mapPortalApiError } from "../../lib/caistyTerminology";
+import { businessSaveErrorMessage } from "../../lib/business/businessSaveErrors";
 import {
   deriveFiscalVisibility,
 } from "../../lib/useFiscalVisibility";
@@ -97,6 +98,8 @@ export function BusinessEditForm({
     return b.countries[key] ?? code;
   }
 
+  // BUSINESS.PROFILE.FIX.1 — after the first POS activation both country and
+  // currency are locked (Cloud enforces the same rule).
   const currencyLocked = Boolean(profile?.currencyLockedAt);
   const effectiveCountry = country || profile?.country || null;
   const allowedCurrencies = effectiveCountry
@@ -122,8 +125,7 @@ export function BusinessEditForm({
       await updatePortalBusiness({
         companyName: companyName.trim(),
         legalName: legalName.trim(),
-        country: country || null,
-        currency,
+        ...(currencyLocked ? {} : { country: country || null, currency }),
         defaultLanguage,
         businessAddress: {
           street: street.trim(),
@@ -137,7 +139,10 @@ export function BusinessEditForm({
       setSuccess(b.saveSuccess);
       onSaved();
     } catch (err) {
-      setError(mapPortalApiError(err, { default: b.saveError }));
+      setError(
+        businessSaveErrorMessage(err, b) ??
+          mapPortalApiError(err, { default: b.saveError }),
+      );
     } finally {
       setSaving(false);
     }
@@ -209,6 +214,8 @@ export function BusinessEditForm({
           <FormField label={b.country}>
             <select
               value={country}
+              disabled={currencyLocked}
+              aria-disabled={currencyLocked}
               onChange={(e) => {
                 const code = e.target.value;
                 setCountry(code);
@@ -224,6 +231,11 @@ export function BusinessEditForm({
                 </option>
               ))}
             </select>
+            {currencyLocked ? (
+              <p className="business-form-hint mb-0 mt-1" data-testid="business-country-locked-hint">
+                {b.countryCurrencyLockedHint}
+              </p>
+            ) : null}
           </FormField>
           <FormField label={b.currency}>
             <select

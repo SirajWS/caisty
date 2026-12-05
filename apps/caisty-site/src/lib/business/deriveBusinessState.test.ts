@@ -88,7 +88,8 @@ describe("deriveBusinessState", () => {
       t: portalEn,
     });
 
-    expect(state.setup.percent).toBe(89);
+    // 10 checks (legal name included), fiscal activation missing.
+    expect(state.setup.percent).toBe(90);
     expect(state.setup.missingItems).toContain("Fiscal activation");
     expect(state.setup.complete).toBe(false);
   });
@@ -118,5 +119,53 @@ describe("deriveBusinessState", () => {
 
     expect(state.setup.missingItems).toContain("VAT ID");
     expect(state.setup.missingItems).toContain("Tax number");
+  });
+});
+
+describe("BUSINESS.PROFILE.FIX.1 completeness follows Cloud profile requirements", () => {
+  const tn = (overrides: Record<string, unknown> = {}) =>
+    makeData({
+      business: makeProfile({
+        country: "TN",
+        currency: "TND",
+        legalName: "",
+        businessAddress: { street: "Rue 1", city: "Tunis", zip: "1000", country: "TN" },
+        fiscalRequired: false,
+        fiscalStatus: "not_required",
+        complianceStatus: "incomplete",
+        ...overrides,
+      }) as BusinessData["business"],
+    });
+  const derive = (data: BusinessData) =>
+    deriveBusinessState({ data, environmentLabel: "staging", locale: "en-US", t: portalEn }).setup;
+
+  it("does not show 100% while the legal name required by Cloud is missing", () => {
+    const setup = derive(tn());
+    expect(setup.percent).toBe(86);
+    expect(setup.missingItems).toEqual(["Legal name"]);
+    expect(setup.complete).toBe(false);
+  });
+
+  it("is complete once the legal name is set", () => {
+    const setup = derive(tn({ legalName: "Caisty SARL", complianceStatus: "ready" }));
+    expect(setup.percent).toBe(100);
+    expect(setup.complete).toBe(true);
+  });
+
+  it("counts a currency that is not allowed for the country as missing", () => {
+    const setup = derive(tn({ legalName: "Caisty SARL", country: "DE", complianceStatus: "ready" }));
+    expect(setup.missingItems).toContain("Currency");
+    expect(setup.complete).toBe(false);
+  });
+
+  it("never reports complete while Cloud says the profile is incomplete", () => {
+    const setup = derive(tn({ legalName: "Caisty SARL", complianceStatus: "incomplete" }));
+    expect(setup.complete).toBe(false);
+    expect(setup.percent).toBeLessThan(100);
+  });
+
+  it("ignores fiscal compliance status for profile completeness", () => {
+    const setup = derive(tn({ legalName: "Caisty SARL", complianceStatus: "action_required" }));
+    expect(setup.complete).toBe(true);
   });
 });

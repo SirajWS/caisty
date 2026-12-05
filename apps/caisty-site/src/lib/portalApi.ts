@@ -1981,12 +1981,15 @@ export async function updatePortalBusiness(
   const data = (await res.json()) as PortalBusinessResponse;
 
   if (!res.ok || !data.ok || !data.business) {
-    throw new Error(
+    const err = new Error(
       data.message ??
         (data.error === "migration_required"
           ? "Business profile storage is not ready. Please contact support or apply the latest database migration."
           : data.error ?? "Business profile could not be saved."),
-    );
+    ) as Error & { code?: string };
+    // BUSINESS.PROFILE.FIX.1 — keep the API code so the form can translate it.
+    err.code = data.error;
+    throw err;
   }
 
   return data.business;
