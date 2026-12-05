@@ -54,6 +54,7 @@ import { registerPublicCatalogMediaRoutes } from "./routes/public-catalog-media.
 import { registerPosSyncRoutes } from "./routes/pos-sync.js";
 import { registerPosReportsRoutes } from "./routes/pos-reports.js";
 import { registerPosEmployeeRoutes } from "./routes/pos-employees.js";
+import { registerPosEmployeeManagementRoutes } from "./routes/pos-employee-management.js";
 import { registerCountryConfigRoutes } from "./routes/country-config.js";
 import { registerAdminFiscalRoutes } from "./routes/admin/fiscal.js";
 import { registerAdminReceiptsRoutes } from "./routes/admin/receipts.js";
@@ -198,6 +199,7 @@ export async function buildServer() {
   await registerPosRefundRoutes(app);
   await registerPosReportsRoutes(app);
   await registerPosEmployeeRoutes(app);
+  await registerPosEmployeeManagementRoutes(app); // EMP.1f
   await registerPublicCatalogMediaRoutes(app);
   await registerPosSyncRoutes(app);
 

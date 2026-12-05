@@ -98,6 +98,31 @@ describe("platform admin route classification", () => {
     expect(
       isPublicUnauthenticatedRoute("/pos/employees/logout", "POST", "production"),
     ).toBe(true);
+    // EMP.1f.FIX.1: only the exact employee-management paths and methods.
+    for (const [url, method] of [
+      ["/pos/employees/manage", "GET"],
+      ["/pos/employees/manage", "POST"],
+      ["/pos/employees/manage/emp-1", "GET"],
+      ["/pos/employees/manage/emp-1", "PATCH"],
+      ["/pos/employees/manage/emp-1/deactivate", "POST"],
+      ["/pos/employees/manage/emp-1/reactivate", "POST"],
+      ["/pos/employees/manage/emp-1/reset-pin", "POST"],
+      ["/pos/employees/manage/emp-1/permissions", "PUT"],
+    ]) {
+      expect(isPublicUnauthenticatedRoute(url, method, "production"), `${method} ${url}`).toBe(true);
+    }
+    for (const [url, method] of [
+      ["/pos/employees/manage", "DELETE"],
+      ["/pos/employees/manage/emp-1", "DELETE"],
+      ["/pos/employees/manage/emp-1/devices", "POST"],
+      ["/pos/employees/manage/emp-1/permissions", "POST"],
+      ["/pos/employees/manage/emp-1/reset-pin/x", "POST"],
+      ["/pos/employees/manage-x", "GET"],
+      ["/pos/employees", "GET"],
+      ["/employees", "GET"],
+    ]) {
+      expect(isPublicUnauthenticatedRoute(url, method, "production"), `${method} ${url}`).toBe(false);
+    }
     expect(
       isPublicUnauthenticatedRoute(
         "/pos/corrections/e5854ff7-439a-4284-883f-675cc70ed620",

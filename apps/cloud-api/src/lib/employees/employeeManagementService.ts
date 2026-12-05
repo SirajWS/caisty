@@ -48,6 +48,8 @@ export type ManagementActor =
       employeeId: string;
       orgId: string;
       role: EmployeeRole;
+      /** EMP.1f — POS device the employee ADMIN acted from (audit only). */
+      deviceId?: string | null;
     };
 
 export type EmployeeManagementFailure = {
@@ -116,6 +118,7 @@ async function audit(
       actorType: actor.actorType,
       actorId:
         actor.actorType === "merchant_owner" ? actor.customerId : actor.employeeId,
+      deviceId: actor.actorType === "employee_admin" ? actor.deviceId ?? null : null,
       action,
       metadata,
     },

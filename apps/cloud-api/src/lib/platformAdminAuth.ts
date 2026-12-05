@@ -4,6 +4,25 @@ import type { AdminJwtPayload } from "./adminJwt.js";
 export { loadActiveAdminUser } from "./adminUsersLookup.js";
 import { loadActiveAdminUser } from "./adminUsersLookup.js";
 
+// EMP.1f.FIX.1: exact EMP.1f employee-management paths and methods. These
+// routes authenticate the device (deviceId + licenseKey) and the employee
+// session themselves and require employees.manage; they never accept a
+// platform/merchant JWT.
+const POS_EMPLOYEE_MANAGE_BASE = /^\/pos\/employees\/manage$/;
+const POS_EMPLOYEE_MANAGE_ITEM = /^\/pos\/employees\/manage\/[^/]+$/;
+const POS_EMPLOYEE_MANAGE_ACTION =
+  /^\/pos\/employees\/manage\/[^/]+\/(deactivate|reactivate|reset-pin)$/;
+const POS_EMPLOYEE_MANAGE_PERMISSIONS = /^\/pos\/employees\/manage\/[^/]+\/permissions$/;
+
+export function isPosEmployeeManagementRoute(url: string, method: string): boolean {
+  const m = method.toUpperCase();
+  if (POS_EMPLOYEE_MANAGE_BASE.test(url)) return m === "GET" || m === "POST";
+  if (POS_EMPLOYEE_MANAGE_ITEM.test(url)) return m === "GET" || m === "PATCH";
+  if (POS_EMPLOYEE_MANAGE_ACTION.test(url)) return m === "POST";
+  if (POS_EMPLOYEE_MANAGE_PERMISSIONS.test(url)) return m === "PUT";
+  return false;
+}
+
 export function isPublicUnauthenticatedRoute(
   url: string,
   method: string,
@@ -43,6 +62,8 @@ export function isPublicUnauthenticatedRoute(
   if (url === "/pos/employees/directory" && m === "GET") return true;
   if (url === "/pos/employees/session" && m === "GET") return true;
   if (url === "/pos/employees/logout" && m === "POST") return true;
+  // EMP.1f: device+licenseKey + employee session with employees.manage.
+  if (isPosEmployeeManagementRoute(url, m)) return true;
   // EMP.DEVICE.2: device+licenseKey + employee session with cloud.manage.
   if (url === "/pos/device/name" && m === "PUT") return true;
   if (url.startsWith("/country-config")) return true;
