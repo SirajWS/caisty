@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { eq } from "drizzle-orm";
 import {
   businessCurrencyNeedsReview,
+  businessLockViolation,
   currencyLockError,
   isBusinessCurrencyLocked,
 } from "../lib/currencyLock.js";
@@ -340,6 +341,18 @@ export async function registerPortalBusinessRoutes(app: FastifyInstance) {
         payload.orgId,
         payload.customerId,
       );
+
+      // BUSINESS.PROFILE.FIX.1 — reject locked country/currency changes
+      // before anything is written or validated against country rules.
+      const lockViolation = businessLockViolation(
+        existing,
+        { country: body.country, currency: body.currency },
+        normalizeCountryCode,
+      );
+      if (lockViolation) {
+        reply.code(409);
+        return { ok: false, ...lockViolation };
+      }
 
       const updates: Partial<typeof businessProfiles.$inferInsert> = {
         updatedAt: new Date(),

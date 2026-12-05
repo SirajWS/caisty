@@ -29,6 +29,58 @@ export function currencyLockError(message: string) {
   };
 }
 
+export type BusinessLockViolation = {
+  error: "country_locked" | "currency_locked";
+  message: string;
+};
+
+/**
+ * BUSINESS.PROFILE.FIX.1 — after the first POS activation the business country
+ * and currency are both locked. The lock is the profile's `currencyLockedAt`
+ * timestamp, which is never cleared (device deactivation or removal keeps it).
+ * Re-sending the unchanged values is allowed so other fields stay editable.
+ */
+export function businessLockViolation(
+  existing: {
+    country: string | null;
+    currency: string | null;
+    currencyLockedAt?: Date | null;
+  },
+  requested: { country?: unknown; currency?: unknown },
+  normalizeCountry: (value: string | null | undefined) => string | null,
+): BusinessLockViolation | null {
+  if (!isBusinessCurrencyLocked(existing)) return null;
+
+  if (requested.country !== undefined) {
+    // Compare normalized codes, falling back to the raw upper-case code so the
+    // lock never depends on the country catalogue being loaded.
+    const code = (value: unknown) => {
+      const raw = typeof value === "string" ? value.trim() : "";
+      return raw ? (normalizeCountry(raw) ?? raw.toUpperCase()) : null;
+    };
+    if (code(requested.country) !== code(existing.country)) {
+      return {
+        error: "country_locked",
+        message:
+          "Business country is locked because your POS has been activated.",
+      };
+    }
+  }
+
+  if (typeof requested.currency === "string") {
+    const cur = requested.currency.trim().toUpperCase().slice(0, 3);
+    if (cur !== String(existing.currency ?? "").trim().toUpperCase()) {
+      return {
+        error: "currency_locked",
+        message:
+          "Business currency is locked because your POS has been activated.",
+      };
+    }
+  }
+
+  return null;
+}
+
 export async function lockBusinessCurrencyIfNeeded(
   orgId: string,
   tx: LockTx = db,
