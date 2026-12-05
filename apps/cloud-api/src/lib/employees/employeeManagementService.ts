@@ -23,16 +23,22 @@ import {
 import { validateEmployeeDisplayName } from "./employeeDisplayNamePolicy.js";
 import { evaluateLastAdminProtection } from "./employeeLastAdminPolicy.js";
 import {
+  describeEmployeePermissions,
+  diffEmployeePermissionOverrides,
   isEmployeePermission,
   isOverridableEmployeePermission,
   resolveEmployeePermission,
+  type EmployeePermissionDescription,
   type EmployeePermissionEffect,
   type EmployeePermissionOverrideInput,
 } from "./employeePermissions.js";
 import { validateEmployeePinInput } from "./employeePinPolicy.js";
 import { toPublicEmployee, type PublicEmployee } from "./employeePublic.js";
 import { isEmployeeRole } from "./employeeRoles.js";
-import { recordEmployeeManagementEvent } from "./employeeAudit.js";
+import {
+  recordEmployeeManagementEvent,
+  type EmployeeAuditDbExecutor,
+} from "./employeeAudit.js";
 import type { MerchantOwnerActor } from "./merchantOwnerAuth.js";
 
 export type ManagementActor =
@@ -101,16 +107,20 @@ async function audit(
   action: Parameters<typeof recordEmployeeManagementEvent>[0]["action"],
   targetEmployeeId: string | null,
   metadata?: Record<string, unknown>,
+  executor?: EmployeeAuditDbExecutor,
 ) {
-  await recordEmployeeManagementEvent({
-    orgId: actor.orgId,
-    targetEmployeeId,
-    actorType: actor.actorType,
-    actorId:
-      actor.actorType === "merchant_owner" ? actor.customerId : actor.employeeId,
-    action,
-    metadata,
-  });
+  await recordEmployeeManagementEvent(
+    {
+      orgId: actor.orgId,
+      targetEmployeeId,
+      actorType: actor.actorType,
+      actorId:
+        actor.actorType === "merchant_owner" ? actor.customerId : actor.employeeId,
+      action,
+      metadata,
+    },
+    executor,
+  );
 }
 
 export type ListedEmployee = PublicEmployee & {
@@ -199,6 +209,7 @@ export async function getEmployeeForOrg(input: {
       ok: true;
       employee: ListedEmployee;
       overrides: EmployeePermissionOverrideInput[];
+      permissions: EmployeePermissionDescription[];
     }
   | EmployeeManagementFailure
 > {
@@ -226,9 +237,20 @@ export async function getEmployeeForOrg(input: {
       effect: employeePermissionOverrides.effect,
     })
     .from(employeePermissionOverrides)
-    .where(eq(employeePermissionOverrides.employeeId, row.id));
+    .where(
+      and(
+        eq(employeePermissionOverrides.employeeId, row.id),
+        eq(employeePermissionOverrides.orgId, row.orgId),
+      ),
+    );
   return {
     ok: true,
+    permissions: describeEmployeePermissions({
+      orgId: row.orgId,
+      role: row.role,
+      status: row.status,
+      overrides,
+    }),
     employee: {
       ...pub,
       credential: toCredentialPublicMeta({
@@ -624,7 +646,11 @@ export async function setEmployeePermissionOverrides(input: {
   employeeId: string;
   overrides: { permission: unknown; effect: unknown }[];
 }): Promise<
-  | { ok: true; overrides: EmployeePermissionOverrideInput[] }
+  | {
+      ok: true;
+      overrides: EmployeePermissionOverrideInput[];
+      permissions: EmployeePermissionDescription[];
+    }
   | EmployeeManagementFailure
 > {
   const [existing] = await db
@@ -640,7 +666,13 @@ export async function setEmployeePermissionOverrides(input: {
   if (!existing) return fail(404, "EMPLOYEE_NOT_FOUND", "Employee not found.");
 
   const normalized: EmployeePermissionOverrideInput[] = [];
+  const seen = new Set<string>();
   for (const o of input.overrides) {
+    // EMP.PORTAL.2 — one entry per permission (the table is unique on it).
+    if (typeof o.permission === "string" && seen.has(o.permission)) {
+      return fail(400, "DUPLICATE_PERMISSION", "Each permission may appear only once.");
+    }
+    if (typeof o.permission === "string") seen.add(o.permission);
     if (!isEmployeePermission(o.permission)) {
       return fail(400, "UNKNOWN_PERMISSION", "Unknown permission.");
     }
@@ -684,7 +716,34 @@ export async function setEmployeePermissionOverrides(input: {
     });
   }
 
+  // EMP.PORTAL.2 — replace overrides and record the exact before/after
+  // changes atomically; the employee row lock serializes concurrent edits.
   await db.transaction(async (tx) => {
+    await tx
+      .select({ id: employees.id })
+      .from(employees)
+      .where(
+        and(
+          eq(employees.id, input.employeeId),
+          eq(employees.orgId, input.actor.orgId),
+        ),
+      )
+      .for("update");
+    const before = await tx
+      .select({
+        permission: employeePermissionOverrides.permission,
+        effect: employeePermissionOverrides.effect,
+      })
+      .from(employeePermissionOverrides)
+      .where(
+        and(
+          eq(employeePermissionOverrides.employeeId, input.employeeId),
+          eq(employeePermissionOverrides.orgId, input.actor.orgId),
+        ),
+      );
+    const changes = diffEmployeePermissionOverrides(before, normalized);
+    if (!changes.length) return;
+
     await tx
       .delete(employeePermissionOverrides)
       .where(
@@ -703,15 +762,25 @@ export async function setEmployeePermissionOverrides(input: {
         })),
       );
     }
+    await audit(
+      input.actor,
+      "employee.permission_override_changed",
+      input.employeeId,
+      { overrideCount: normalized.length, changes },
+      tx,
+    );
   });
 
-  await audit(
-    input.actor,
-    "employee.permission_override_changed",
-    input.employeeId,
-    { overrideCount: normalized.length },
-  );
-  return { ok: true, overrides: normalized };
+  return {
+    ok: true,
+    overrides: normalized,
+    permissions: describeEmployeePermissions({
+      orgId: existing.orgId,
+      role: existing.role,
+      status: existing.status,
+      overrides: normalized,
+    }),
+  };
 }
 
 /**

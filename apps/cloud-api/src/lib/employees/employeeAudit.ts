@@ -78,10 +78,14 @@ export function auditRecordContainsSecrets(
   );
 }
 
+/** Lets callers write the audit row inside their own transaction. */
+export type EmployeeAuditDbExecutor = Pick<typeof db, "insert">;
+
 export async function recordEmployeeManagementEvent(
   input: EmployeeAuditInput,
+  executor: EmployeeAuditDbExecutor = db,
 ): Promise<void> {
-  await db.insert(employeeManagementEvents).values({
+  await executor.insert(employeeManagementEvents).values({
     orgId: input.orgId,
     targetEmployeeId: input.targetEmployeeId,
     actorType: input.actorType,

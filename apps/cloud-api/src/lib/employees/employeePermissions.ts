@@ -261,6 +261,80 @@ export function resolveEmployeePermission(
   return { allowed: false, reason: "denied_role_default" };
 }
 
+export type EmployeePermissionOverrideState = EmployeePermissionEffect | null;
+
+export type EmployeePermissionDescription = {
+  permission: EmployeePermission;
+  /** Granted by the employee's role without any override. */
+  roleDefault: boolean;
+  /** Explicit override stored for this employee, if any. */
+  override: EmployeePermissionOverrideState;
+  /** Result of resolveEmployeePermission (the authoritative decision). */
+  effective: boolean;
+  /** Whether the merchant may set an Allow/Deny override for it. */
+  overridable: boolean;
+};
+
+/**
+ * EMP.PORTAL.2 — per-permission view for the Business Portal editor, derived
+ * from this registry so the Portal never keeps its own copy of the rules.
+ */
+export function describeEmployeePermissions(input: {
+  orgId: string;
+  role: string;
+  status: string;
+  overrides: readonly EmployeePermissionOverrideInput[];
+}): EmployeePermissionDescription[] {
+  const defaults = isEmployeeRole(input.role)
+    ? defaultPermissionsForRole(input.role)
+    : new Set<EmployeePermission>();
+  return EMPLOYEE_PERMISSIONS.map((permission) => {
+    const stored = input.overrides.find((o) => o.permission === permission);
+    const override: EmployeePermissionOverrideState =
+      stored?.effect === "allow" || stored?.effect === "deny" ? stored.effect : null;
+    return {
+      permission,
+      roleDefault: defaults.has(permission),
+      override,
+      effective: resolveEmployeePermission({
+        orgId: input.orgId,
+        employeeOrgId: input.orgId,
+        role: input.role,
+        status: input.status,
+        permission,
+        overrides: input.overrides,
+      }).allowed,
+      overridable: isOverridableEmployeePermission(permission),
+    };
+  });
+}
+
+export type EmployeePermissionOverrideChange = {
+  permission: string;
+  from: "default" | EmployeePermissionEffect;
+  to: "default" | EmployeePermissionEffect;
+};
+
+/** Exact before/after override changes, sorted by permission (audit trail). */
+export function diffEmployeePermissionOverrides(
+  before: readonly EmployeePermissionOverrideInput[],
+  after: readonly EmployeePermissionOverrideInput[],
+): EmployeePermissionOverrideChange[] {
+  const state = (
+    list: readonly EmployeePermissionOverrideInput[],
+    p: string,
+  ): EmployeePermissionOverrideChange["from"] =>
+    list.find((o) => o.permission === p)?.effect ?? "default";
+  const names = [...new Set([...before, ...after].map((o) => o.permission))].sort();
+  return names
+    .map((permission): EmployeePermissionOverrideChange => ({
+      permission,
+      from: state(before, permission),
+      to: state(after, permission),
+    }))
+    .filter((c) => c.from !== c.to);
+}
+
 /** Device auth / commercial license never imply employee permissions. */
 export function deviceAuthImpliesEmployeePermission(): false {
   return false;

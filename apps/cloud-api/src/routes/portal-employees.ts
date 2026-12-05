@@ -134,6 +134,7 @@ export async function registerPortalEmployeeRoutes(app: FastifyInstance) {
         ok: true,
         employee: result.employee,
         overrides: result.overrides,
+        permissions: result.permissions,
       };
     },
   );
@@ -246,7 +247,11 @@ export async function registerPortalEmployeeRoutes(app: FastifyInstance) {
         reply.code(result.statusCode);
         return { ok: false, code: result.code, message: result.message };
       }
-      return { ok: true, overrides: result.overrides };
+      return {
+        ok: true,
+        overrides: result.overrides,
+        permissions: result.permissions,
+      };
     },
   );
 }
