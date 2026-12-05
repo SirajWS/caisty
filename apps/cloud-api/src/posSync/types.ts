@@ -238,6 +238,14 @@ export type PosPullOrderSnapshot = {
   status: string;
   paymentStatus: string | null;
   paymentMethod: string | null;
+  /**
+   * ORDERS.SYNC.1 — fulfillment details for registers of the same
+   * organization (no email). Null when not recorded.
+   */
+  customerName: string | null;
+  customerPhone: string | null;
+  deliveryAddress: string | null;
+  customerNote: string | null;
   paid?: boolean;
   paidAt?: string | null;
   totalCents: number;

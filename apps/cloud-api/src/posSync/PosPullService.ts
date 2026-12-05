@@ -203,6 +203,10 @@ export class PosPullService {
         status: row.status,
         paymentStatus,
         paymentMethod,
+        customerName: row.customerName ?? null,
+        customerPhone: row.customerPhone ?? null,
+        deliveryAddress: row.deliveryAddress ?? null,
+        customerNote: row.customerNote ?? null,
         ...(isPaid && paymentMethod
           ? { paid: true, paidAt }
           : {}),
