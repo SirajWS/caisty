@@ -33,6 +33,7 @@ import {
   authenticatePosDevice,
   formatPosDeviceAuthFailure,
 } from "../lib/posDeviceAuth.js";
+import { sessionNameProofFor } from "../lib/employees/employeeSessionNameProof.js";
 
 type DeviceAuthBody = {
   deviceId?: string;
@@ -79,6 +80,12 @@ function sendLoginResult(reply: Reply, result: EmployeeLoginSuccess | EmployeeLo
     expiresInSeconds: result.expiresInSeconds,
     sessionId: result.sessionId,
     employee: result.employee,
+    // EMP.SALES.1 — Cloud vouches for the session's display name (not a credential).
+    nameProof: sessionNameProofFor({
+      sessionId: result.sessionId,
+      employeeId: result.employee.id,
+      displayName: result.employee.displayName,
+    }),
     role: result.role,
     permissions: result.permissions,
     deviceId: result.deviceId,
@@ -270,6 +277,12 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
       sessionId: sessionAuth.context.sessionId,
       employeeId: sessionAuth.context.employeeId,
       displayName: sessionAuth.context.displayName,
+      // EMP.SALES.1 — refreshed with the current name on every confirmation.
+      nameProof: sessionNameProofFor({
+        sessionId: sessionAuth.context.sessionId,
+        employeeId: sessionAuth.context.employeeId,
+        displayName: sessionAuth.context.displayName,
+      }),
       role: sessionAuth.context.role,
       permissions: sessionAuth.context.permissions,
       deviceId: sessionAuth.context.deviceId,

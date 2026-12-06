@@ -203,6 +203,11 @@ describe("POST /pos/employees/login device gate", () => {
     expect(body.ok).toBe(true);
     expect(body.token).toBe("tok");
     expect(body).not.toHaveProperty("pinHash");
+    // EMP.SALES.1 — Cloud vouches for the session's name; the POS cannot forge it.
+    const { verifySessionNameProof } = await import("../../lib/employees/employeeSessionNameProof.js");
+    expect(body.nameProof).toMatch(/^[0-9a-f]{64}$/);
+    expect(verifySessionNameProof({ sessionId: "sid", employeeId: "e1", displayName: "Ada", proof: body.nameProof })).toBe(true);
+    expect(verifySessionNameProof({ sessionId: "sid", employeeId: "e1", displayName: "Mallory", proof: body.nameProof })).toBe(false);
     expect(mocks.loginEmployeeWithPin).toHaveBeenCalledOnce();
     await app.close();
   });

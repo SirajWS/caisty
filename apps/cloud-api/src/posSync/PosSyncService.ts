@@ -16,6 +16,7 @@ import { devices } from "../db/schema/devices.js";
 import {
   posOrderLines,
   posOrders,
+  posReceiptEvents,
   posReceiptOriginalLines,
   posReceipts,
   posSalePayments,
@@ -29,6 +30,13 @@ import { channelSyncService } from "./channelSyncService.js";
 import { DEFAULT_RECEIPT_STATUS } from "../lib/receiptStatus.js";
 import { parseStationReceiptNumber } from "../lib/stationCode.js";
 import { parseIsoDate } from "./validateSyncBatch.js";
+import { RECEIPT_EVENT_TYPES } from "../lib/receiptEventTypes.js";
+import {
+  SALE_ATTRIBUTION_SOURCE,
+  saleCreatedEventId,
+  verifySaleAttribution,
+  type VerifiedSaleAttribution,
+} from "./saleAttribution.js";
 import { normalizeProviderSyncOrderPayment } from "../lib/normalizeProviderOrderPayment.js";
 import { traceProviderOrderStage } from "../lib/providerOrderTrace.js";
 import { mergePaymentMethodForSync, mergePaymentStatusForSync } from "./orderPaymentMerge.js";
@@ -1572,6 +1580,20 @@ export class PosSyncService {
             updatedAt: new Date(),
           })
           .where(eq(posReceipts.id, existing.id));
+        // EMP.SALES.1 — a retry may complete a missing attribution; it can
+        // never replace the seller already recorded (deterministic event id).
+        const attribution = await this.verifiedSaleAttribution(payload, auth);
+        if (attribution) {
+          await this.recordSaleCreated(db, {
+            auth,
+            receiptId: existing.id,
+            receiptNumber: existing.receiptNumber ?? payload.receiptNumber ?? null,
+            soldAt,
+            batchId,
+            stationCode,
+            attribution,
+          });
+        }
         return {
           status: "accepted" as const,
           cloudReceiptId: existing.id,
@@ -1579,6 +1601,8 @@ export class PosSyncService {
         };
       }
     }
+
+    const attribution = await this.verifiedSaleAttribution(payload, auth);
 
     try {
       const inserted = await db.transaction(async (tx) => {
@@ -1626,6 +1650,17 @@ export class PosSyncService {
               taxRateBps: line.taxRateBps,
             })),
           );
+        }
+        if (row && attribution) {
+          await this.recordSaleCreated(tx, {
+            auth,
+            receiptId: row.id,
+            receiptNumber: payload.receiptNumber ?? null,
+            soldAt,
+            batchId,
+            stationCode,
+            attribution,
+          });
         }
         return row;
       });
@@ -1679,6 +1714,77 @@ export class PosSyncService {
       }
       throw err;
     }
+  }
+
+  /** EMP.SALES.1 — verified seller of a synced sale, or null (unknown). */
+  private async verifiedSaleAttribution(
+    payload: PosSyncReceiptPayload,
+    auth: PosDeviceAuthContext,
+  ): Promise<VerifiedSaleAttribution | null> {
+    if (!payload.soldBy) return null;
+    const result = await verifySaleAttribution({
+      auth,
+      localReceiptId: payload.localReceiptId,
+      soldAt: payload.soldAt,
+      attestation: payload.soldBy,
+    });
+    return result.status === "verified" ? result.attribution : null;
+  }
+
+  /**
+   * EMP.SALES.1 — server-authored `created` event carrying the verified seller.
+   * Idempotent: one per receipt, never overwritten, no financial fields.
+   */
+  private async recordSaleCreated(
+    executor: Pick<typeof db, "select" | "insert">,
+    input: {
+      auth: PosDeviceAuthContext;
+      receiptId: string;
+      receiptNumber: string | null;
+      soldAt: Date;
+      batchId: string;
+      stationCode: string | null;
+      attribution: VerifiedSaleAttribution;
+    },
+  ) {
+    const [existingCreated] = await executor
+      .select({ id: posReceiptEvents.id })
+      .from(posReceiptEvents)
+      .where(
+        and(
+          eq(posReceiptEvents.receiptId, input.receiptId),
+          eq(posReceiptEvents.eventType, RECEIPT_EVENT_TYPES.CREATED),
+        ),
+      )
+      .limit(1);
+    if (existingCreated) return;
+    await executor
+      .insert(posReceiptEvents)
+      .values({
+        orgId: input.auth.orgId,
+        customerId: input.auth.customerId,
+        deviceId: input.auth.deviceId,
+        receiptId: input.receiptId,
+        receiptNumber: input.receiptNumber,
+        eventId: saleCreatedEventId(input.receiptId),
+        eventType: RECEIPT_EVENT_TYPES.CREATED,
+        occurredAt: input.soldAt,
+        actor: input.attribution.displayName,
+        payload: {
+          attribution: {
+            source: SALE_ATTRIBUTION_SOURCE,
+            employeeId: input.attribution.employeeId,
+            displayName: input.attribution.displayName,
+            nameSource: input.attribution.nameSource,
+            sessionId: input.attribution.sessionId,
+            deviceId: input.auth.deviceId,
+            stationCode: input.stationCode,
+          },
+        },
+        schemaVersion: 1,
+        syncBatchId: input.batchId,
+      })
+      .onConflictDoNothing({ target: posReceiptEvents.eventId });
   }
 
   private async conflictOrDuplicatePayment(
@@ -1844,6 +1950,16 @@ export class PosSyncService {
         status: "failed" as const,
         code: "invalid_payload",
         error: "occurredAt is invalid",
+      };
+    }
+
+    // EMP.SALES.1 — the seller is recorded only by Cloud from a verified
+    // employee-session attestation; a device cannot assert it as free text.
+    if (payload.eventType === RECEIPT_EVENT_TYPES.CREATED) {
+      return {
+        status: "failed" as const,
+        code: "created_event_server_only",
+        error: "Receipt created events are recorded by Cloud from the sale attestation.",
       };
     }
 

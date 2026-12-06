@@ -435,7 +435,7 @@ export async function fetchPosReceiptHistoryPage(input: {
   const localOrderIds = rows
     .map((row) => row.localOrderId)
     .filter((id): id is string => Boolean(id));
-  const eventsByReceipt = new Map<string, Array<{ eventType: string; payload: unknown }>>();
+  const eventsByReceipt = new Map<string, Array<{ eventType: string; payload: unknown; actor?: string | null }>>();
   const paymentsByLocalReceipt = new Map<
     string,
     Array<{ method: string | null; amountCents: number }>
@@ -451,6 +451,7 @@ export async function fetchPosReceiptHistoryPage(input: {
         receiptId: posReceiptEvents.receiptId,
         eventType: posReceiptEvents.eventType,
         payload: posReceiptEvents.payload,
+        actor: posReceiptEvents.actor,
       })
       .from(posReceiptEvents)
       .where(
@@ -462,7 +463,7 @@ export async function fetchPosReceiptHistoryPage(input: {
 
     for (const event of events) {
       const list = eventsByReceipt.get(event.receiptId) || [];
-      list.push({ eventType: event.eventType, payload: event.payload });
+      list.push({ eventType: event.eventType, payload: event.payload, actor: event.actor });
       eventsByReceipt.set(event.receiptId, list);
     }
 
@@ -542,7 +543,12 @@ export async function fetchPosReceiptHistoryPage(input: {
       originDeviceId: row.deviceId,
       stationCode: row.stationCode ?? null,
       deviceName: row.deviceName ?? null,
-      employeeLabel: null,
+      // EMP.SALES.1 — original seller from the Cloud-verified `created` event;
+      // null means not recorded (never inferred from the station or a refund).
+      employeeLabel:
+        events
+          .find((e) => e.eventType === RECEIPT_EVENT_TYPES.CREATED)
+          ?.actor?.trim() || null,
       paymentMethod: paymentMethod
         ? bucketPaymentMethod(paymentMethod).toUpperCase()
         : null,

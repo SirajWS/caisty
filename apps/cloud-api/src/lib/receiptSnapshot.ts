@@ -109,6 +109,8 @@ type EventRow = {
   eventType: string;
   occurredAt: Date;
   payload: unknown;
+  /** EMP.SALES.1 — set on the server-authored `created` event (verified seller). */
+  actor?: string | null;
 };
 
 function iso(value: Date | string) {
@@ -501,6 +503,11 @@ export function composeReceiptSnapshot(input: {
     correctionEvents,
     correctionEventsTruncated: correctionSource.length > MAX_RECEIPT_CORRECTION_EVENTS,
     legacyIncomplete: !originalLinesComplete || !payment.originalPaymentPresent,
+    // EMP.SALES.1 — original seller, Cloud-verified at sync (same source as
+    // POS receipt history and the Portal). null = not recorded; never the
+    // station, the current employee or a refund actor.
+    employeeLabel:
+      events.find((event) => event.eventType === RECEIPT_EVENT_TYPES.CREATED)?.actor?.trim() || null,
   };
 }
 
@@ -587,6 +594,7 @@ export async function hydrateReceiptSnapshots(
             eventType: posReceiptEvents.eventType,
             occurredAt: posReceiptEvents.occurredAt,
             payload: posReceiptEvents.payload,
+            actor: posReceiptEvents.actor,
           })
           .from(posReceiptEvents)
           .where(

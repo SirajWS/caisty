@@ -74,6 +74,17 @@ export type PosSyncReceiptPayload = {
   /** Explicit 1 or 2. Omitted means unknown; never defaulted. */
   financialCalculationVersion?: 1 | 2;
   originalLines?: PosSyncReceiptOriginalLinePayload[];
+  /**
+   * EMP.SALES.1 — attestation by the employee session signed in at checkout.
+   * Never a token or PIN; Cloud derives the employee from its session row.
+   */
+  soldBy?: {
+    sessionId: string;
+    displayName: string;
+    proof: string;
+    /** Cloud-issued proof of the session's display name. */
+    nameProof?: string;
+  };
 };
 
 export type PosSyncPaymentPayload = {
@@ -340,6 +351,8 @@ export type PosPullReceiptSnapshot = {
   correctionEvents?: PosPullReceiptCorrectionEvent[];
   correctionEventsTruncated?: boolean;
   legacyIncomplete?: boolean;
+  /** EMP.SALES.1 — Cloud-verified original seller; null = not recorded. */
+  employeeLabel?: string | null;
 };
 
 export type PosPullPaymentSnapshot = {

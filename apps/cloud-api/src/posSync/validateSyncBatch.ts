@@ -19,6 +19,7 @@ import type {
   PosSyncChannelPayload,
 } from "./types.js";
 import { parseOrderCancelAttestation } from "./orderCancelAuthorization.js";
+import { parseSaleAttestation } from "./saleAttribution.js";
 import {
   isPosSyncReceiptEventType,
   isSupportedReceiptEventSchemaVersion,
@@ -469,6 +470,12 @@ function validateEventPayload(
           ? {}
           : { financialCalculationVersion: parsedVersion.version }),
         ...(originalLines ? { originalLines } : {}),
+        // EMP.SALES.1 — only the verifiable fields; a malformed attestation is
+        // dropped (the sale stays unattributed), never a reason to lose the sale.
+        ...(() => {
+          const soldBy = parseSaleAttestation(payloadObj.soldBy);
+          return soldBy ? { soldBy } : {};
+        })(),
       },
     };
   }

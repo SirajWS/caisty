@@ -226,13 +226,16 @@ async function loadReceiptEventsByReceiptId(
   return map;
 }
 
+/**
+ * EMP.SALES.1 — the seller of an order is only the Cloud-verified employee of
+ * its receipt's `created` event. The open shift's cashier field holds a
+ * station/register name, which is not a person; unknown stays null.
+ */
 function resolveCashier(input: {
-  openShiftCashier: string | null;
   receiptEvents: ReturnType<typeof mapPortalReceiptEventRecord>[] | undefined;
 }): string | null {
   const fromEvent = input.receiptEvents?.find((e) => e.eventType === "created")?.actor;
-  if (fromEvent?.trim()) return fromEvent.trim();
-  return input.openShiftCashier?.trim() || null;
+  return fromEvent?.trim() || null;
 }
 
 function resolveRefundedAt(
@@ -419,7 +422,6 @@ export async function fetchPortalOrdersPage(input: {
 
   const receiptIds = receiptRows.map((r) => r.id);
   const eventsByReceiptId = await loadReceiptEventsByReceiptId(receiptIds);
-  const openShiftCashier = openShift?.cashier ?? null;
 
   const allOrders: PortalOrderRecord[] = dedupedOrderRows.map((row) => {
     const receipt = receiptByOrderKey.get(
@@ -445,7 +447,7 @@ export async function fetchPortalOrdersPage(input: {
       linesByOrderKey.get(orderLinesLookupKey(row.deviceId, row.localOrderId)) ??
       [];
 
-    const cashier = resolveCashier({ openShiftCashier, receiptEvents });
+    const cashier = resolveCashier({ receiptEvents });
     const provider = isProviderOrder(row.platform);
     const paymentMethod = pickPrimaryPaymentMethod(paymentMethods);
     const refundedAmountCents = computeRefundedAmountCents(receiptEvents ?? []);

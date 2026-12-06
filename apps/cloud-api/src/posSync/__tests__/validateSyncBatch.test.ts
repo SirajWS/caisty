@@ -10,6 +10,48 @@ const BATCH_ID = "11111111-1111-4111-8111-111111111111";
 const EVENT_ID = "22222222-2222-4222-8222-222222222222";
 
 describe("validateSyncBatchRequest", () => {
+  it("EMP.SALES.1: keeps a well-formed sale attestation (incl. name proof) and drops a malformed one", () => {
+    const soldBy = {
+      sessionId: "0e5a0000-0000-4000-8000-0000000000e1",
+      displayName: "  Ada 	 Seller ",
+      proof: "a".repeat(64),
+      nameProof: "B".repeat(64),
+      employeeId: "client-supplied-ignored",
+    };
+    const receipt = (extra: Record<string, unknown>, id: string) => ({
+      eventId: id,
+      type: "receipt",
+      payload: {
+        localReceiptId: `rcpt-${id.slice(0, 4)}`,
+        netCents: 588,
+        taxCents: 112,
+        grossCents: 700,
+        soldAt: "2026-12-06T10:00:00.000Z",
+        ...extra,
+      },
+    });
+    const result = validateSyncBatchRequest({
+      deviceId: DEVICE_ID,
+      licenseKey: "CSTY-TEST",
+      batch: { batchId: BATCH_ID, sequence: 1 },
+      events: [
+        receipt({ soldBy }, EVENT_ID),
+        receipt({ soldBy: { ...soldBy, proof: "nope" } }, "33333333-3333-4333-8333-333333333333"),
+      ],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const [kept, dropped] = result.request.events.map((e) => e.payload as Record<string, unknown>);
+    expect(kept.soldBy).toEqual({
+      sessionId: soldBy.sessionId,
+      displayName: "Ada Seller",
+      proof: "a".repeat(64),
+      nameProof: "b".repeat(64),
+    });
+    expect(dropped).not.toHaveProperty("soldBy");
+    expect(dropped.grossCents).toBe(700);
+  });
+
   it("accepts a minimal order batch", () => {
     const result = validateSyncBatchRequest({
       deviceId: DEVICE_ID,

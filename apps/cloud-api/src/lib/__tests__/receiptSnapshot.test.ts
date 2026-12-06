@@ -59,6 +59,34 @@ function payment(method: string, overrides: Record<string, unknown> = {}) {
 }
 
 describe("composeReceiptSnapshot", () => {
+  it("EMP.SALES.1: carries only the Cloud-verified seller of the created event", () => {
+    const base = { receipt: receipt(), payments: [payment("cash")], orderLines: [line()], localPaymentId: "pay-1" };
+    const created = {
+      eventId: EVENT_A,
+      receiptId: RECEIPT_ID,
+      eventType: "created",
+      occurredAt: new Date("2026-11-28T10:00:00.000Z"),
+      payload: { attribution: { source: "employee_session_proof" } },
+      actor: "abir",
+    };
+    const refund = {
+      eventId: EVENT_B,
+      receiptId: RECEIPT_ID,
+      eventType: "partial_refund",
+      occurredAt: new Date("2026-11-28T11:00:00.000Z"),
+      payload: { amountCents: 100 },
+      actor: "Siraj",
+    };
+    expect(composeReceiptSnapshot({ ...base, events: [created, refund] }).employeeLabel).toBe("abir");
+    // Legacy receipt: no created event → not recorded; a refund actor is never the seller.
+    expect(composeReceiptSnapshot({ ...base, events: [refund] }).employeeLabel).toBeNull();
+    expect(composeReceiptSnapshot({ ...base, events: [] }).employeeLabel).toBeNull();
+    // The seller adds no financial change.
+    const a = composeReceiptSnapshot({ ...base, events: [created] });
+    const b = composeReceiptSnapshot({ ...base, events: [] });
+    expect({ ...a, employeeLabel: null }).toEqual(b);
+  });
+
   it("preserves a CARD original payment and EUR precision", () => {
     const snapshot = composeReceiptSnapshot({
       receipt: receipt(),
