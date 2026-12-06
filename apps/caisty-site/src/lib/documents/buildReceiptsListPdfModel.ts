@@ -43,6 +43,8 @@ export type ReceiptsListDocumentLabels = {
   colDate: string;
   colTime: string;
   colCashier: string;
+  /** EMP.SALES.1 — shown when a receipt has no verified seller. */
+  cashierNotRecorded?: string;
   colDevice?: string;
   colPayment: string;
   colAmount: string;
@@ -163,6 +165,7 @@ export function buildReceiptsListPdfModel(input: {
         labels.colDate,
         labels.colTime,
         labels.colDevice || labels.colCashier,
+        labels.colCashier,
         labels.colPayment,
         labels.colOriginal || labels.colAmount,
         labels.colRefunded || "Refunded",
@@ -186,10 +189,9 @@ export function buildReceiptsListPdfModel(input: {
                 ?.trim() || dash
             : dash,
           formatDocumentTime(issued, locale, timezone, dash),
-          receipt.deviceName?.trim() ||
-            receipt.stationCode?.trim() ||
-            receipt.cashier?.trim() ||
-            dash,
+          receipt.deviceName?.trim() || receipt.stationCode?.trim() || dash,
+          // EMP.SALES.1 — original seller only; the station is not a person.
+          receipt.cashier?.trim() || labels.cashierNotRecorded || dash,
           formatPaymentMethodLabel(receipt.paymentMethod, paymentLabels),
           money(original),
           money(refunded),

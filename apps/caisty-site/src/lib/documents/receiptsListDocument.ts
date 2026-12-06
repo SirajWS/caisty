@@ -46,16 +46,17 @@ export function exportReceiptsListPdf(input: ReceiptsListDocumentInput): void {
     emptyMessage: model.table.empty,
     minReserve: 28,
     columnStyles: {
-      0: { cellWidth: 46, overflow: "linebreak" }, // receipt id
-      1: { cellWidth: 28, overflow: "linebreak" }, // date
+      0: { cellWidth: 40, overflow: "linebreak" }, // receipt id
+      1: { cellWidth: 24, overflow: "linebreak" }, // date
       2: { cellWidth: 20, overflow: "linebreak" }, // time
-      3: { cellWidth: 28, overflow: "linebreak" }, // device
-      4: { cellWidth: 22, overflow: "linebreak" }, // payment
-      5: { cellWidth: 28, halign: "right", overflow: "linebreak" }, // original
-      6: { cellWidth: 28, halign: "right", overflow: "linebreak" }, // refunded
-      7: { cellWidth: 28, halign: "right", overflow: "linebreak" }, // remaining
-      8: { cellWidth: 26, overflow: "linebreak" }, // status
-      9: { cellWidth: 22, overflow: "linebreak" }, // fiscal
+      3: { cellWidth: 24, overflow: "linebreak" }, // device
+      4: { cellWidth: 24, overflow: "linebreak" }, // cashier (EMP.SALES.1)
+      5: { cellWidth: 22, overflow: "linebreak" }, // payment
+      6: { cellWidth: 26, halign: "right", overflow: "linebreak" }, // original
+      7: { cellWidth: 26, halign: "right", overflow: "linebreak" }, // refunded
+      8: { cellWidth: 26, halign: "right", overflow: "linebreak" }, // remaining
+      9: { cellWidth: 22, overflow: "linebreak" }, // status
+      10: { cellWidth: 22, overflow: "linebreak" }, // fiscal
     },
   });
 

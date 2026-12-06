@@ -206,7 +206,8 @@ export function buildOrdersPdfModel(
           order.currency || currency,
           locale,
         ),
-        order.cashier?.trim() || dash,
+        order.cashier?.trim() ||
+          (order.isProviderOrder ? dash : labels.cashierNotRecorded || dash),
         order.deviceName?.trim() || dash,
       ]),
       emptyMessage: labels.ordersEmpty,

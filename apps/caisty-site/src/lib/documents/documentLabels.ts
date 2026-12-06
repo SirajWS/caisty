@@ -147,6 +147,7 @@ export function buildOrdersDocumentLabels(
   const o = t.orders;
 
   return {
+    cashierNotRecorded: t.receipts.cashierNotRecorded,
     brandCloud: pdf.brandCloud,
     docTitle: pdf.ordersTitle,
     generatedAt: pdf.generatedAt,
@@ -252,6 +253,7 @@ export function buildOrderDetailDocumentLabels(
     platform: o.colPlatform,
     receipt: o.colReceipt,
     cashier: o.colCashier,
+    cashierNotRecorded: t.receipts.cashierNotRecorded,
     device: o.colDevice,
     businessDate: o.colBusinessDate,
     customer: o.colCustomer,
@@ -361,6 +363,7 @@ export function buildReceiptDetailDocumentLabels(
     colAmount: r.colAmount,
     colDevice: r.colDevice,
     colCashier: r.colCashier,
+    cashierNotRecorded: r.cashierNotRecorded,
     colStatus: r.colStatus,
     colProduct: r.colProduct,
     colQuantity: r.colQuantity,
@@ -502,6 +505,7 @@ export function buildReceiptsListDocumentLabels(
     colDate: r.colDate,
     colTime: r.colTime,
     colCashier: r.colCashier,
+    cashierNotRecorded: r.cashierNotRecorded,
     colDevice: t.orders.colDevice,
     colPayment: r.colPayment,
     colAmount: r.colAmount,

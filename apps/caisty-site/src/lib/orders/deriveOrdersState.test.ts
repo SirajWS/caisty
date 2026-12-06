@@ -223,6 +223,27 @@ describe("deriveOrdersState", () => {
     expect(state.receipts[0].receiptNumber).toBe("R-001");
   });
 
+  it("EMP.SALES.1: POS orders show only the verified seller; unknown is \"Not recorded\", never the station", () => {
+    const state = deriveOrdersState(
+      deriveInput(
+        makeData({
+          sales: makeSales({
+            summary: makeSummary({ allOrdersCount: 2, liveOrdersCount: 2 }),
+            orders: [
+              makeOrder({ id: "o1", localOrderId: "ORD-1", cashier: "Abir", deviceName: "Caisse secondaire" }),
+              makeOrder({ id: "o2", localOrderId: "ORD-2", cashier: null, deviceName: "Caisse secondaire" }),
+            ],
+          }),
+        }),
+      ),
+    );
+    const byNumber = Object.fromEntries(state.orders.map((o) => [o.orderNumber, o]));
+    expect(byNumber["ORD-1"].cashier).toBe("Abir");
+    expect(byNumber["ORD-2"].cashier).toBe(portalEn.receipts.cashierNotRecorded);
+    expect(byNumber["ORD-2"].cashier).not.toBe("Caisse secondaire");
+    expect(byNumber["ORD-2"].device).toBe("Caisse secondaire");
+  });
+
   it("maps receipt line items for display", () => {
     const state = deriveOrdersState(
       deriveInput(

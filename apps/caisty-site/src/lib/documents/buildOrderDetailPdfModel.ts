@@ -28,6 +28,8 @@ export type OrderDetailDocumentLabels = {
   platform: string;
   receipt: string;
   cashier: string;
+  /** EMP.SALES.1 — shown when a POS order has no verified seller. */
+  cashierNotRecorded?: string;
   device: string;
   businessDate: string;
   customer: string;
@@ -124,7 +126,11 @@ export function buildOrderDetailPdfModel(input: {
         ? order.providerName?.trim() || order.platform?.trim() || dash
         : order.deviceName?.trim() || dash,
     ],
-    [labels.cashier, order.cashier?.trim() || dash],
+    [
+      labels.cashier,
+      order.cashier?.trim() ||
+        (order.isProviderOrder ? dash : labels.cashierNotRecorded || dash),
+    ],
     [labels.receipt, order.receiptNumber?.trim() || dash],
   ];
 

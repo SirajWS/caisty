@@ -30,6 +30,8 @@ export type ReceiptDetailDocumentLabels = {
   colAmount: string;
   colDevice: string;
   colCashier: string;
+  /** EMP.SALES.1 — shown when a receipt has no verified seller. */
+  cashierNotRecorded?: string;
   colStatus: string;
   colProduct: string;
   colQuantity: string;
@@ -175,7 +177,7 @@ export function buildReceiptDetailPdfModel(input: {
           ? formatDocumentDateTime(new Date(receipt.issuedAt), locale, timezone)
           : dash,
       ],
-      [labels.colCashier, receipt.cashier?.trim() || dash],
+      [labels.colCashier, receipt.cashier?.trim() || labels.cashierNotRecorded || dash],
       [labels.colDevice, receipt.deviceName?.trim() || dash],
       [labels.stationCode, receipt.stationCode?.trim() || dash],
       [labels.colCustomer, receipt.customer?.trim() || dash],

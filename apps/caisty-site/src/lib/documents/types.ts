@@ -153,6 +153,8 @@ export type ReportsDocumentLabels = PdfDocumentLabels & {
 };
 
 export type OrdersDocumentLabels = PdfDocumentLabels & {
+  /** EMP.SALES.1 — shown when a POS order has no verified seller. */
+  cashierNotRecorded?: string;
   docTitle: string;
   ordersSummary: string;
   revenueSummary: string;

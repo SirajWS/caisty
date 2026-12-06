@@ -859,6 +859,42 @@ describe("buildReceiptsListPdfModel", () => {
     expect(model.payments.map(([, v]) => v)).toEqual(["—", "—", "—", "—", "—"]);
   });
 
+  it("EMP.SALES.1 shows the original seller in its own column, never the station", async () => {
+    const { buildReceiptsListPdfModel } = await import("./buildReceiptsListPdfModel");
+    const { buildReceiptsListDocumentLabels } = await import("./documentLabels");
+    for (const lang of ["en", "de", "fr", "ar"] as const) {
+      const t = getPortalTranslations(lang);
+      const labels = buildReceiptsListDocumentLabels(t);
+      const base = {
+        localReceiptId: "lr", issuedAt: "2026-07-16T10:00:00.000Z", customer: null,
+        paymentMethod: "cash", status: "active" as const, fiscalStatus: "signed", amountCents: 1000,
+        currency: "EUR", items: [], printCount: 0, reprintCount: 0, lastEventType: null, lastEventAt: null,
+      };
+      const model = buildReceiptsListPdfModel({
+        meta: buildInput().meta,
+        labels,
+        page: {
+          timezone: "Europe/Berlin", period: "custom", from: "2026-07-16", to: "2026-07-16",
+          summary: {
+            receiptsCount: 2, activeCount: 2, printedCount: 0, reprintedCount: 0, refundsCount: 0, posRevenueCents: 2000,
+            paymentSummary: { cashCents: 2000, cardCents: 0, voucherCents: 0, otherCents: 0, currency: "EUR" },
+          },
+          receipts: [
+            { ...base, id: "a", receiptNumber: "R-A", deviceName: "POS-1", stationCode: "K01", cashier: "Ada Seller" },
+            { ...base, id: "b", receiptNumber: "R-B", deviceName: null, stationCode: "K02", cashier: null },
+          ],
+          pagination: { total: 2, limit: 50, offset: 0, page: 1, totalPages: 1 },
+        },
+      });
+      const cashierCol = model.table.head.indexOf(labels.colCashier);
+      expect(cashierCol, lang).toBeGreaterThan(-1);
+      expect(model.table.body[0][cashierCol]).toBe("Ada Seller");
+      expect(model.table.body[1][cashierCol]).toBe(t.receipts.cashierNotRecorded);
+      expect(model.table.body[1][cashierCol]).not.toBe("K02");
+      expect(model.table.body.every((row) => row.length === model.table.head.length)).toBe(true);
+    }
+  });
+
   it("uses posFinancial adjusted totals instead of legacy zero revenue", async () => {
     const { buildReceiptsListPdfModel } = await import(
       "./buildReceiptsListPdfModel"

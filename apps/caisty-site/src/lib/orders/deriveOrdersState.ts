@@ -348,7 +348,8 @@ function mapOrderRow(
       input.locale,
     ),
     remainingAmount: formatMoney(remaining, order.currency, input.locale),
-    cashier: order.cashier?.trim() || dash,
+    // EMP.SALES.1 — verified seller only; unknown is explicit, never the station.
+    cashier: order.cashier?.trim() || input.t.receipts.cashierNotRecorded || dash,
     device: order.deviceName?.trim() || dash,
     receiptId: order.receiptId,
     receiptNumber: order.receiptNumber?.trim() || dash,
