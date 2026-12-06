@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // Pure verification: the database is never touched (deps are injected).
 vi.mock("../../db/client.js", () => ({ db: {} }));
-vi.mock("../../config/env.js", () => ({ env: { JWT_SECRET: "synthetic-es1-jwt-secret-for-unit-tests-only" } }));
+vi.mock("../../config/env.js", () => ({ env: { JWT_SECRET: "synthetic-es1-jwt-secret-for-unit-tests-only" } })); // secret-scan: allow (synthetic unit-test value, not a credential)
 
 import {
   computeSaleAttributionProof,
