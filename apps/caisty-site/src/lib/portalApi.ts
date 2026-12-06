@@ -626,6 +626,17 @@ export type PortalReceiptLineItem = {
   quantity: number;
   unitPriceCents: number;
   lineTotalCents: number;
+  /** RECEIPT.CONSISTENCY.1a — tax rate stored with the line (receipt detail). */
+  taxRateBps?: number | null;
+};
+
+/** RECEIPT.CONSISTENCY.1a — authoritative (v2) original line amounts. */
+export type PortalAuthoritativeOriginalLine = {
+  taxRateBps: number;
+  netCents: number;
+  taxCents: number;
+  itemDiscountCents: number;
+  cartDiscountCents: number;
 };
 
 /** POS receipt business lifecycle status (Sprint 5.1+). */
@@ -793,6 +804,7 @@ export type PortalReceiptDetailResponse = {
     netCents: number;
     taxCents: number;
     grossCents: number;
+    authoritativeOriginalLines?: PortalAuthoritativeOriginalLine[];
   };
   events: PortalReceiptEventRecord[];
   timeline: PortalReceiptTimelineEntry[];

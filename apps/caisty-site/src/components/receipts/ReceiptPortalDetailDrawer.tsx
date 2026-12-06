@@ -7,6 +7,11 @@ import type { PortalReceiptDetailResponse } from "../../lib/portalApi";
 import { OrderPaymentBadge } from "../orders/OrderPaymentBadge";
 import { OrderTimeline, type CaistyActivityEvent } from "../orders/OrderTimeline";
 import type { ReceiptEventRow } from "../../lib/receipts/types";
+import {
+  receiptDiscount,
+  receiptVatBreakdown,
+  vatRateLabel,
+} from "../../lib/receipts/receiptPresentation";
 
 function isFiscalPending(status: string): boolean {
   return status.trim().toLowerCase() === "pending";
@@ -117,6 +122,10 @@ export function ReceiptPortalDetailDrawer({
     stationCode: string;
     cashier: string;
     cashierNotRecorded: string;
+    /** RECEIPT.CONSISTENCY.1a */
+    discounts?: string;
+    vatBreakdownTitle?: string;
+    vatBreakdownUnavailable?: string;
     historyTitle: string;
     historyEmpty: string;
     sectionOverview: string;
@@ -415,6 +424,18 @@ export function ReceiptPortalDetailDrawer({
 
               <DrawerSection title={labels.sectionTotals}>
                 <dl className="caisty-drawer-totals">
+                  {(() => {
+                    // RECEIPT.CONSISTENCY.1a — recorded or provably zero, else "—".
+                    const discount = receiptDiscount(receipt);
+                    return (
+                      <div className="caisty-drawer-total-row" data-testid="receipt-discount">
+                        <dt>{labels.discounts ?? "Discounts"}</dt>
+                        <dd className="tabular-nums">
+                          {discount.known ? formatMoney(-discount.cents) : labels.dash}
+                        </dd>
+                      </div>
+                    );
+                  })()}
                   <div className="caisty-drawer-total-row">
                     <dt>{labels.netTotal}</dt>
                     <dd className="tabular-nums">
@@ -434,6 +455,31 @@ export function ReceiptPortalDetailDrawer({
                     </dd>
                   </div>
                 </dl>
+              </DrawerSection>
+
+              <DrawerSection title={labels.vatBreakdownTitle ?? "VAT breakdown"}>
+                {(() => {
+                  const vat = receiptVatBreakdown(receipt);
+                  if (!vat.available) {
+                    return (
+                      <p className="caisty-drawer-empty" data-testid="receipt-vat-unavailable">
+                        {labels.vatBreakdownUnavailable ?? "VAT breakdown by rate not available"}
+                      </p>
+                    );
+                  }
+                  return (
+                    <dl className="caisty-drawer-totals" data-testid="receipt-vat-breakdown">
+                      {vat.rows.map((row) => (
+                        <div key={row.rateBps} className="caisty-drawer-total-row">
+                          <dt>
+                            {labels.taxTotal} {vatRateLabel(row.rateBps)} ({formatMoney(row.netCents)})
+                          </dt>
+                          <dd className="tabular-nums">{formatMoney(row.taxCents)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  );
+                })()}
               </DrawerSection>
 
               <DrawerSection title={labels.sectionPayment}>

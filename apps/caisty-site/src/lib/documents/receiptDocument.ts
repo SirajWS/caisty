@@ -56,6 +56,17 @@ export function exportReceiptDetailPdf(
   pdf.drawSectionTitle(labels.totalsTitle);
   pdf.drawKeyValueRows(model.totals);
 
+  pdf.drawSectionTitle(labels.vatBreakdownTitle ?? "VAT breakdown");
+  if (model.vatBreakdown) {
+    pdf.drawTable({
+      head: model.vatBreakdown.head,
+      body: model.vatBreakdown.body,
+      emptyMessage: labels.vatBreakdownUnavailable ?? "—",
+    });
+  } else {
+    pdf.drawMutedNote(labels.vatBreakdownUnavailable ?? "VAT breakdown by rate not available");
+  }
+
   pdf.drawSectionTitle(labels.sectionPayment);
   pdf.drawKeyValueRows(model.payment);
 

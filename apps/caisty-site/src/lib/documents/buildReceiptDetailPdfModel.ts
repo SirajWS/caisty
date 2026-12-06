@@ -8,6 +8,11 @@ import {
   type PaymentMethodLabels,
 } from "./formatters";
 import type { DocumentMeta } from "./types";
+import {
+  receiptDiscount,
+  receiptVatBreakdown,
+  vatRateLabel,
+} from "../receipts/receiptPresentation";
 
 export type ReceiptDetailDocumentLabels = {
   brandCloud: string;
@@ -41,6 +46,10 @@ export type ReceiptDetailDocumentLabels = {
   itemsEmpty: string;
   totalsTitle: string;
   discounts: string;
+  /** RECEIPT.CONSISTENCY.1a */
+  vatBreakdownTitle?: string;
+  vatBreakdownUnavailable?: string;
+  vatRateLabel?: string;
   netTotal: string;
   taxTotal: string;
   grossTotal: string;
@@ -76,6 +85,8 @@ export type ReceiptDetailPdfModel = {
   summary: Array<[string, string]>;
   products: { head: string[]; body: string[][]; empty: string };
   totals: Array<[string, string]>;
+  /** VAT per rate from stored data only; null = not available. */
+  vatBreakdown: { head: string[]; body: string[][] } | null;
   payment: Array<[string, string]>;
   fiscal: Array<[string, string]>;
   printStats: Array<[string, string]>;
@@ -143,6 +154,9 @@ export function buildReceiptDetailPdfModel(input: {
 
   const receiptLabel =
     receipt.receiptNumber?.trim() || receipt.localReceiptId || dash;
+  // RECEIPT.CONSISTENCY.1a — same rules as every POS receipt view.
+  const discount = receiptDiscount(receipt);
+  const vat = receiptVatBreakdown(receipt);
   const paymentMethod = formatPaymentMethodLabel(
     receipt.paymentMethod,
     paymentLabels,
@@ -200,11 +214,27 @@ export function buildReceiptDetailPdfModel(input: {
       empty: labels.itemsEmpty,
     },
     totals: [
-      [labels.discounts, money(0)],
+      [labels.discounts, discount.known ? money(-discount.cents) : dash],
       [labels.netTotal, money(receipt.netCents)],
       [labels.taxTotal, money(receipt.taxCents)],
       [labels.grossTotal, money(receipt.grossCents)],
     ],
+    vatBreakdown: vat.available
+      ? {
+          head: [
+            labels.vatRateLabel ?? "Rate",
+            labels.netTotal,
+            labels.taxTotal,
+            labels.grossTotal,
+          ],
+          body: vat.rows.map((row) => [
+            vatRateLabel(row.rateBps),
+            money(row.netCents),
+            money(row.taxCents),
+            money(row.grossCents),
+          ]),
+        }
+      : null,
     payment: [
       [labels.colPayment, paymentMethod],
       [labels.colAmount, money(receipt.grossCents)],
