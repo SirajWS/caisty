@@ -1,31 +1,54 @@
-// apps/api/src/lib/licenseKey.ts
+// apps/cloud-api/src/lib/licenseKey.ts
+//
+// SECURITY.SECRETS.1c: license keys are bearer credentials for POS devices.
+// They are generated with the OS CSPRNG (crypto.randomInt, uniform, no modulo
+// bias) — never Math.random(). Existing keys of any earlier format stay valid:
+// keys are only ever compared for exact equality, and `licenses.key` carries the
+// database UNIQUE constraint `licenses_key_unique`.
 
-// Zeichenvorrat für License-Keys – ohne 0/O/1/I um Verwechslungen zu vermeiden.
-const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // ohne 0/O/1/I
+import { randomInt } from "node:crypto";
+
+// Character set without 0/O/1/I to avoid confusion (32 symbols = 5 bits each).
+export const LICENSE_KEY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** Default shape: CSTY-XXXX-XXXX-XXXX-XXXX → 16 random symbols = 80 bits. */
+export const LICENSE_KEY_DEFAULT_GROUPS = 4;
+export const LICENSE_KEY_DEFAULT_GROUP_LENGTH = 4;
+/** Generation refuses shapes with less random entropy than this. */
+export const LICENSE_KEY_MIN_ENTROPY_BITS = 80;
+
+const BITS_PER_SYMBOL = Math.log2(LICENSE_KEY_ALPHABET.length);
 
 function randomChunk(length: number): string {
   let out = "";
   for (let i = 0; i < length; i++) {
-    const idx = Math.floor(Math.random() * CHARS.length);
-    out += CHARS[idx];
+    out += LICENSE_KEY_ALPHABET[randomInt(LICENSE_KEY_ALPHABET.length)];
   }
   return out;
 }
 
+/** Random entropy (bits) of a generated key shape. */
+export function licenseKeyEntropyBits(groups: number, groupLength: number): number {
+  return groups * groupLength * BITS_PER_SYMBOL;
+}
+
 /**
- * Erzeugt einen License-Key wie z.B.:
- *   CSTY-ABCD-EFGH-JKLM
+ * Generates a license key such as CSTY-ABCD-EFGH-JKLM-NPQR.
  *
- * Parameter:
- *  - prefix: z.B. "CSTY" oder "TEST"
- *  - groups: Anzahl der Blöcke nach dem Prefix (Default 3 → 3x4 Zeichen)
- *  - groupLength: Länge der einzelnen Blöcke (Default 4)
+ *  - prefix: e.g. "CSTY" or "TEST" (not random, not counted as entropy)
+ *  - groups / groupLength: random part shape; must reach 80 bits.
  */
 export function generateLicenseKey(
   prefix = "CSTY",
-  groups = 3,
-  groupLength = 4,
+  groups = LICENSE_KEY_DEFAULT_GROUPS,
+  groupLength = LICENSE_KEY_DEFAULT_GROUP_LENGTH,
 ): string {
+  if (!Number.isInteger(groups) || !Number.isInteger(groupLength) || groups < 1 || groupLength < 1) {
+    throw new Error("Invalid license key shape");
+  }
+  if (licenseKeyEntropyBits(groups, groupLength) < LICENSE_KEY_MIN_ENTROPY_BITS) {
+    throw new Error(`License key shape below ${LICENSE_KEY_MIN_ENTROPY_BITS} bits of entropy`);
+  }
   const parts: string[] = [];
   for (let i = 0; i < groups; i++) {
     parts.push(randomChunk(groupLength));
@@ -34,13 +57,12 @@ export function generateLicenseKey(
 }
 
 /**
- * Alias für bestehenden Code – falls irgendwo noch createLicenseKey
- * verwendet wird, bleibt die Signatur kompatibel.
+ * Alias for existing callers — same signature and defaults.
  */
 export function createLicenseKey(
   prefix = "CSTY",
-  groups = 3,
-  groupLength = 4,
+  groups = LICENSE_KEY_DEFAULT_GROUPS,
+  groupLength = LICENSE_KEY_DEFAULT_GROUP_LENGTH,
 ): string {
   return generateLicenseKey(prefix, groups, groupLength);
 }
