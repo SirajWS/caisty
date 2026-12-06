@@ -56,9 +56,22 @@ function makeSelectChain(rows: unknown[], terminal: "limit" | "orderBy" = "limit
   return chain;
 }
 
-function setupTransaction() {
-  mocks.mockTransaction.mockImplementation(async (fn: (tx: unknown) => Promise<void>) => {
+// REFUND.CONCURRENCY.1: changeReceiptPayment re-reads the receipt and the
+// payment under row locks (select … limit … for update) inside the transaction.
+function makeLockedSelectChain(rows: unknown[]) {
+  return {
+    from: vi.fn().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockReturnValue({ for: vi.fn().mockResolvedValue(rows) }),
+  };
+}
+
+function setupTransaction(lockedRows: unknown[][] = []) {
+  mocks.mockTransaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
+    const txSelect = vi.fn();
+    for (const rows of lockedRows) txSelect.mockReturnValueOnce(makeLockedSelectChain(rows));
     const tx = {
+      select: txSelect,
       insert: mocks.mockInsert,
       update: mocks.mockUpdate,
     };
@@ -69,7 +82,7 @@ function setupTransaction() {
       set: vi.fn().mockReturnThis(),
       where: vi.fn().mockResolvedValue(undefined),
     });
-    await fn(tx);
+    return fn(tx);
   });
 }
 
@@ -209,7 +222,7 @@ describe("changeReceiptPayment", () => {
           "limit",
         ),
       );
-    setupTransaction();
+    setupTransaction([[{ status: "active" }], [{ method: "cash" }]]);
 
     const result = await changeReceiptPayment({
       receiptId: "rec-1",

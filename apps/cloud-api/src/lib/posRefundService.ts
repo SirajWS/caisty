@@ -996,8 +996,12 @@ export async function executeAdminAmountRefund(input: {
         };
       }
 
-      const statusError = canRefundStatus(receipt.status);
-      if (statusError) return statusError;
+      // REFUND.CONCURRENCY.1: capability first, then state. The calculation
+      // version is fixed at ingest, so a version 2 receipt always answers
+      // version2_amount_only_unsupported — independent of whether a concurrent
+      // POS refund committed before this transaction obtained the row lock.
+      // (Checking the status first made the rejection reason timing-dependent;
+      // the financial outcome was the same — rejected, nothing written.)
       if (isInclusiveVersion(receipt)) {
         return invalid(
           "version2_amount_only_unsupported",
@@ -1005,6 +1009,8 @@ export async function executeAdminAmountRefund(input: {
           409,
         );
       }
+      const statusError = canRefundStatus(receipt.status);
+      if (statusError) return statusError;
 
       const events = await loadEvents(tx, receipt.orgId, receipt.id);
       const previous = previousFromEvents(events);

@@ -295,21 +295,54 @@ export async function changeReceiptPayment(
   const occurredAt = new Date();
   const eventId = input.idempotencyKey.trim();
 
-  const payload = {
-    previousMethod: previousBucket,
-    newMethod: newBucket,
-    previousMethodRaw: payment.method,
-    newMethodRaw: newBucket,
-    amountCents: payment.amountCents,
-    currency: receipt.currency,
-    reason: input.reason.trim(),
-    internalNote: input.internalNote?.trim() || null,
-    adminUserId: input.adminUserId,
-    paymentReference: payment.localPaymentId,
-  };
-
   try {
-    await db.transaction(async (tx) => {
+    const rejected = await db.transaction(async (tx): Promise<MutationResult | null> => {
+      // REFUND.CONCURRENCY.1: the checks above ran without a lock. Take the same
+      // receipt row lock as the refund paths (posRefundService.lockReceipt) and
+      // re-check under it, so a refund committed meanwhile cannot be followed by
+      // a payment change on a refunded receipt, and two concurrent changes
+      // cannot both record the same previous method.
+      const [locked] = await tx
+        .select({ status: posReceipts.status })
+        .from(posReceipts)
+        .where(and(eq(posReceipts.id, receipt.id), eq(posReceipts.orgId, receipt.orgId)))
+        .limit(1)
+        .for("update");
+      if (!locked) return invalid("receipt_not_found", "Receipt not found.", 404);
+      const lockedStatusError = canChangePaymentStatus(locked.status);
+      if (lockedStatusError) return lockedStatusError;
+
+      const [current] = await tx
+        .select({ method: posSalePayments.method })
+        .from(posSalePayments)
+        .where(eq(posSalePayments.id, payment.id))
+        .limit(1)
+        .for("update");
+      if (!current) {
+        return invalid("payment_not_found", "No payment record found for this receipt.", 409);
+      }
+      const currentBucket = normalizePaymentMethodBucket(current.method);
+      if (!currentBucket) return invalid("invalid_payment_method", "Invalid payment method.");
+      if (currentBucket === newBucket) {
+        return invalid(
+          "same_payment_method",
+          "New payment method must differ from the current method.",
+        );
+      }
+
+      const payload = {
+        previousMethod: currentBucket,
+        newMethod: newBucket,
+        previousMethodRaw: current.method,
+        newMethodRaw: newBucket,
+        amountCents: payment.amountCents,
+        currency: receipt.currency,
+        reason: input.reason.trim(),
+        internalNote: input.internalNote?.trim() || null,
+        adminUserId: input.adminUserId,
+        paymentReference: payment.localPaymentId,
+      };
+
       await tx
         .update(posSalePayments)
         .set({
@@ -332,7 +365,9 @@ export async function changeReceiptPayment(
         schemaVersion: 1,
         syncBatchId: null,
       });
+      return null;
     });
+    if (rejected) return rejected;
   } catch (err: unknown) {
     if (isUniqueViolation(err)) {
       const raced = await findIdempotentEvent(eventId);
