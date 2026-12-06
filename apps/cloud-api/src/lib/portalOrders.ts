@@ -322,6 +322,8 @@ export type PortalReceiptLineItem = {
   quantity: number;
   unitPriceCents: number;
   lineTotalCents: number;
+  /** RECEIPT.CONSISTENCY.1a — tax rate stored with the line at sale time (when selected). */
+  taxRateBps?: number | null;
 };
 
 export type OrderLineLookupRow = Omit<PortalReceiptLineItem, "quantity"> & {
@@ -352,6 +354,7 @@ export function groupOrderLinesByDeviceLocalId(
       quantity: asPosQuantity(line.quantity),
       unitPriceCents: line.unitPriceCents,
       lineTotalCents: line.lineTotalCents,
+      ...(line.taxRateBps !== undefined ? { taxRateBps: line.taxRateBps } : {}),
     });
     map.set(key, list);
   }

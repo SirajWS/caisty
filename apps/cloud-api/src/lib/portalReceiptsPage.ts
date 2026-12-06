@@ -935,6 +935,7 @@ export async function fetchPortalReceiptDetail(
           quantity: posOrderLines.quantity,
           unitPriceCents: posOrderLines.unitPriceCents,
           lineTotalCents: posOrderLines.lineTotalCents,
+          taxRateBps: posOrderLines.taxRateBps,
         })
         .from(posOrderLines)
         .innerJoin(posOrders, eq(posOrderLines.orderId, posOrders.id))
