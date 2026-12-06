@@ -1,6 +1,6 @@
 // apps/cloud-api/src/routes/public-license.ts
 
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import { eq } from "drizzle-orm";
 
@@ -17,6 +17,13 @@ import { licenseEvents } from "../db/schema/licenseEvents.js";
 import { customers } from "../db/schema/customers.js";
 
 import { findDeviceById } from "../lib/deviceLifecycleService.js";
+
+import { resolveHeartbeatLicenseKey } from "../lib/posDeviceCredentials.js";
+
+import {
+  checkLicenseKeyAttempt,
+  recordFailedLicenseKeyAttempt,
+} from "../lib/licenseKeyAttemptLimit.js";
 
 import { resolveConsistentDeviceOrgId } from "../lib/posOrgContext.js";
 
@@ -154,6 +161,8 @@ type HeartbeatBody = {
 
   deviceId: string;
 
+  licenseKey?: string;
+
 };
 
 
@@ -246,9 +255,52 @@ async function upsertCustomerProfileFromPos(
 
 
 
+// LICENSE.RECOVERY.1a — server-side limit on licence-key guessing (see
+// licenseKeyAttemptLimit.ts). Unknown keys are counted per source address after
+// the response is built; a blocked source gets 429 before any key is looked up.
+// Attempted keys are never logged.
+const LICENSE_KEY_FAILURE_REASONS = new Set(["license_not_found", "invalid_or_expired"]);
+
+async function licenseKeyAttemptGuard(request: FastifyRequest, reply: FastifyReply) {
+  const gate = checkLicenseKeyAttempt({ source: request.ip });
+  if (gate.allowed) return;
+  request.log.warn(
+    { event: "license_key_attempts_throttled", route: request.routeOptions?.url },
+    "License key attempts throttled for this source",
+  );
+  reply.header("Retry-After", String(gate.retryAfterSeconds));
+  reply.code(429);
+  return reply.send({
+    ok: false,
+    reason: "rate_limited",
+    message: "Too many invalid license key attempts. Try again later.",
+    retryAfterSeconds: gate.retryAfterSeconds,
+  });
+}
+
+function licenseKeyFailureRecorder(field: "key" | "licenseKey") {
+  return async (request: FastifyRequest, _reply: FastifyReply, payload: unknown) => {
+    const p = payload as { ok?: unknown; reason?: unknown } | null;
+    if (p && p.ok === false && typeof p.reason === "string" && LICENSE_KEY_FAILURE_REASONS.has(p.reason)) {
+      const body = request.body as Record<string, unknown> | undefined;
+      const outcome = recordFailedLicenseKeyAttempt({ source: request.ip, key: body?.[field] });
+      if (outcome.blocked) {
+        request.log.warn(
+          { event: "license_key_attempt_limit_reached", route: request.routeOptions?.url },
+          "License key attempt limit reached for this source",
+        );
+      }
+    }
+    return payload;
+  };
+}
+
 export async function registerPublicLicenseRoutes(app: FastifyInstance) {
 
-  app.post<{ Body: VerifyBody }>("/licenses/verify", async (request, reply) => {
+  app.post<{ Body: VerifyBody }>("/licenses/verify", {
+    preHandler: licenseKeyAttemptGuard,
+    preSerialization: licenseKeyFailureRecorder("key"),
+  }, async (request, reply) => {
 
     const body = request.body;
 
@@ -652,7 +704,10 @@ export async function registerPublicLicenseRoutes(app: FastifyInstance) {
 
 
 
-  app.post<{ Body: BindBody }>("/devices/bind", async (request, reply) => {
+  app.post<{ Body: BindBody }>("/devices/bind", {
+    preHandler: licenseKeyAttemptGuard,
+    preSerialization: licenseKeyFailureRecorder("licenseKey"),
+  }, async (request, reply) => {
 
     const body = request.body;
 
@@ -862,7 +917,18 @@ export async function registerPublicLicenseRoutes(app: FastifyInstance) {
 
 
 
-      const auth = await authenticateDeviceHeartbeat(body.deviceId);
+      // LICENSE.RECOVERY.1a: an active device is refreshed only with its current licence key.
+      const presented = resolveHeartbeatLicenseKey(request);
+
+      if (!presented.ok) {
+
+        reply.code(400);
+
+        return formatPosDeviceAuthFailure({ ok: false, error: presented.error, statusCode: 400 });
+
+      }
+
+      const auth = await authenticateDeviceHeartbeat(body.deviceId, presented.licenseKey);
 
 
 

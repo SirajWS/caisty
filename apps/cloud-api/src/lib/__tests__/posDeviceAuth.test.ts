@@ -199,13 +199,48 @@ describe("authenticateDeviceHeartbeat", () => {
     }
   });
 
-  it("allows active device via bound license", async () => {
+  it("allows active device via bound license with its current key", async () => {
     mocks.findDeviceById.mockResolvedValue(activeDevice);
     chainSelect([license]);
 
-    const result = await authenticateDeviceHeartbeat("dev-1");
+    const result = await authenticateDeviceHeartbeat("dev-1", " KEY-1 ");
 
     expect(result.ok).toBe(true);
+  });
+
+  // LICENSE.RECOVERY.1a
+  it("requires the licence key for an active device (no refresh, no device state)", async () => {
+    mocks.findDeviceById.mockResolvedValue(activeDevice);
+    chainSelect([license]);
+
+    for (const key of [undefined, null, "", "   "]) {
+      const result = await authenticateDeviceHeartbeat("dev-1", key);
+      expect(result).toEqual({ ok: false, error: "license_key_required", statusCode: 401 });
+    }
+    expect(mocks.mockSelect).not.toHaveBeenCalled();
+  });
+
+  it("rejects a rotated, wrong or foreign key for an active device", async () => {
+    mocks.findDeviceById.mockResolvedValue(activeDevice);
+    chainSelect([license]);
+
+    for (const key of ["KEY-OLD", "KEY-1X", "key-1", "OTHER-LICENSE-KEY"]) {
+      const result = await authenticateDeviceHeartbeat("dev-1", key);
+      expect(result).toEqual({ ok: false, error: "invalid_license", statusCode: 403 });
+    }
+  });
+
+  it("still reports pending/released/rejected state without a key (no write path)", async () => {
+    for (const [status, code] of [
+      [DEVICE_STATUS.PENDING_APPROVAL, "DEVICE_PENDING_APPROVAL"],
+      ["released", "DEVICE_RELEASED"],
+      [DEVICE_STATUS.REJECTED, "DEVICE_REJECTED"],
+    ] as const) {
+      mocks.findDeviceById.mockResolvedValue({ ...activeDevice, status, licenseId: null });
+      const result = await authenticateDeviceHeartbeat("dev-1");
+      expect(result.ok).toBe(false);
+      expect(result).toMatchObject({ code });
+    }
   });
 
   it("denies released device with HTTP 403 policy code", async () => {
@@ -259,7 +294,7 @@ describe("authenticateDeviceHeartbeat", () => {
     mocks.findDeviceById.mockResolvedValue(activeDevice);
     chainSelect([{ ...license, status: "revoked" }]);
 
-    const result = await authenticateDeviceHeartbeat("dev-1");
+    const result = await authenticateDeviceHeartbeat("dev-1", "KEY-1");
 
     expect(result.ok).toBe(false);
     if (!result.ok && "error" in result) {
@@ -275,7 +310,7 @@ describe("authenticateDeviceHeartbeat", () => {
     });
     chainSelect([license]);
 
-    const result = await authenticateDeviceHeartbeat("dev-1");
+    const result = await authenticateDeviceHeartbeat("dev-1", "KEY-1");
 
     expect(result.ok).toBe(false);
     if (!result.ok && "code" in result) {

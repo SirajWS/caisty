@@ -105,6 +105,32 @@ export function resolvePosDeviceCredentials(request: RequestLike): ResolvedDevic
 }
 
 /**
+ * LICENSE.RECOVERY.1a — licence key presented with a heartbeat: the
+ * `x-license-key` header (current POS) or the body field `licenseKey` (every
+ * POS release since July 2026 sends both). Never logged; disagreeing values
+ * are rejected.
+ */
+export function resolveHeartbeatLicenseKey(request: {
+  headers: FastifyRequest["headers"];
+  body?: unknown;
+}): { ok: true; licenseKey?: string } | { ok: false; error: "conflicting_credentials" | "invalid_request" } {
+  const header = headerValue(request.headers, LICENSE_KEY_HEADER);
+  if (header.invalid) return { ok: false, error: "invalid_request" };
+  const raw =
+    request.body && typeof request.body === "object"
+      ? (request.body as Record<string, unknown>).licenseKey
+      : undefined;
+  if (raw !== undefined && raw !== null && typeof raw !== "string") {
+    return { ok: false, error: "invalid_request" };
+  }
+  const fromBody = typeof raw === "string" ? raw.trim() || undefined : undefined;
+  if (header.value && fromBody && header.value !== fromBody) {
+    return { ok: false, error: "conflicting_credentials" };
+  }
+  return { ok: true, licenseKey: header.value ?? fromBody };
+}
+
+/**
  * Header-first device authentication for routes that historically read
  * credentials from the query string. Validation itself is unchanged
  * (authenticatePosDevice: device, active license, org/policy checks).

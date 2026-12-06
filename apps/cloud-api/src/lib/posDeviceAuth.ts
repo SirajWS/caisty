@@ -1,3 +1,5 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+
 import { eq } from "drizzle-orm";
 
 import { db } from "../db/client.js";
@@ -24,6 +26,7 @@ export type PosDeviceAuthError =
   | "invalid_request"
   | "conflicting_credentials"
   | "invalid_license"
+  | "license_key_required"
   | "device_not_found";
 
 export type PosDeviceAuthPolicyDenial = {
@@ -35,7 +38,7 @@ export type PosDeviceAuthPolicyDenial = {
 
 export type PosDeviceAuthResult =
   | { ok: true; context: PosDeviceAuthContext }
-  | { ok: false; error: PosDeviceAuthError; statusCode: 400 | 403 | 404 }
+  | { ok: false; error: PosDeviceAuthError; statusCode: 400 | 401 | 403 | 404 }
   | PosDeviceAuthPolicyDenial;
 
 export function policyDenialToAuthResult(denial: {
@@ -126,8 +129,27 @@ export async function authenticatePosDevice(input: {
 /**
  * Never upgrades device status — caller updates timestamps only.
  */
+/** Constant-time comparison of a presented licence key with the stored one. */
+export function licenseKeyMatches(presented: string, stored: string | null | undefined): boolean {
+  if (!stored) return false;
+  const a = createHash("sha256").update(presented.trim(), "utf8").digest();
+  const b = createHash("sha256").update(String(stored).trim(), "utf8").digest();
+  return timingSafeEqual(a, b);
+}
+
+/**
+ * LICENSE.RECOVERY.1a — heartbeat authentication.
+ *
+ * Non-active devices (pending, released, rejected, blocked) only receive their
+ * status denial, exactly as before: nothing is written, so no key is needed.
+ * An ACTIVE device may only be refreshed with the current key of the licence it
+ * is bound to. A missing key answers `license_key_required` (401, not a device
+ * state, so clients do not lock or release the station); a wrong or rotated key
+ * answers `invalid_license` (403), the same shape as every other POS route.
+ */
 export async function authenticateDeviceHeartbeat(
   deviceId: string,
+  licenseKey?: string | null,
 ): Promise<PosDeviceAuthResult> {
   const device = await findDeviceById(deviceId);
 
@@ -152,13 +174,18 @@ export async function authenticateDeviceHeartbeat(
     }
   }
 
+  const presentedKey = typeof licenseKey === "string" ? licenseKey.trim() : "";
+  if (!presentedKey) {
+    return { ok: false, error: "license_key_required", statusCode: 401 };
+  }
+
   const [license] = await db
     .select()
     .from(licenses)
     .where(eq(licenses.id, device.licenseId!))
     .limit(1);
 
-  if (!license || license.status !== "active") {
+  if (!license || license.status !== "active" || !licenseKeyMatches(presentedKey, license.key)) {
     return { ok: false, error: "invalid_license", statusCode: 403 };
   }
 
@@ -212,6 +239,14 @@ export function formatPosDeviceAuthFailure(
       ok: false as const,
       reason: "conflicting_credentials",
       message: "Device credentials in headers and query parameters do not match.",
+    };
+  }
+
+  if (result.error === "license_key_required") {
+    return {
+      ok: false as const,
+      error: "license_key_required",
+      message: "licenseKey is required.",
     };
   }
 

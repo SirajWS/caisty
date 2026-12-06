@@ -9,6 +9,7 @@ import {
   authenticateDeviceHeartbeat,
   formatPosDeviceAuthFailure,
 } from "../lib/posDeviceAuth.js";
+import { resolveHeartbeatLicenseKey } from "../lib/posDeviceCredentials.js";
 
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -18,6 +19,7 @@ function isUuid(value: string): boolean {
 
 type HeartbeatBody = {
   deviceId: string;
+  licenseKey?: string;
 };
 
 const devicesHeartbeatRoutes = async (app: FastifyInstance) => {
@@ -45,7 +47,13 @@ const devicesHeartbeatRoutes = async (app: FastifyInstance) => {
         };
       }
 
-      const auth = await authenticateDeviceHeartbeat(deviceId);
+      const presented = resolveHeartbeatLicenseKey(request);
+      if (!presented.ok) {
+        reply.code(400);
+        return formatPosDeviceAuthFailure({ ok: false, error: presented.error, statusCode: 400 });
+      }
+
+      const auth = await authenticateDeviceHeartbeat(deviceId, presented.licenseKey);
 
       if (!auth.ok) {
         reply.code(auth.statusCode);

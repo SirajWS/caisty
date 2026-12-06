@@ -209,7 +209,7 @@ describe("POST /devices/heartbeat (devicesHeartbeat route)", () => {
     });
     const insertChain = mockInsertValues();
 
-    const res = await inject({ deviceId: DEVICE_UUID });
+    const res = await inject({ deviceId: DEVICE_UUID, licenseKey: "SYNT-HB-KEY" });
 
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body)).toEqual({
@@ -219,7 +219,7 @@ describe("POST /devices/heartbeat (devicesHeartbeat route)", () => {
         lastHeartbeatAt: heartbeatAt.toISOString(),
       },
     });
-    expect(mocks.authenticateDeviceHeartbeat).toHaveBeenCalledWith(DEVICE_UUID);
+    expect(mocks.authenticateDeviceHeartbeat).toHaveBeenCalledWith(DEVICE_UUID, "SYNT-HB-KEY");
     expect(updateChain.set).toHaveBeenCalledWith(
       expect.objectContaining({
         lastHeartbeatAt: expect.any(Date),
@@ -232,5 +232,45 @@ describe("POST /devices/heartbeat (devicesHeartbeat route)", () => {
         licenseId: "lic-1",
       }),
     );
+  });
+
+  // LICENSE.RECOVERY.1a — the licence key travels with the heartbeat and is never refreshed without it.
+  it("passes the x-license-key header to authentication", async () => {
+    mocks.authenticateDeviceHeartbeat.mockResolvedValue({ ok: false, error: "invalid_license", statusCode: 403 });
+    const app = Fastify();
+    await app.register(devicesHeartbeatRoutes);
+    const res = await app.inject({
+      method: "POST",
+      url: "/devices/heartbeat",
+      headers: { "x-license-key": "SYNT-HB-OLD" },
+      payload: { deviceId: DEVICE_UUID },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toEqual({ ok: false, error: "invalid_license" });
+    expect(mocks.authenticateDeviceHeartbeat).toHaveBeenCalledWith(DEVICE_UUID, "SYNT-HB-OLD");
+    expect(mocks.dbUpdate).not.toHaveBeenCalled();
+    expect(mocks.dbInsert).not.toHaveBeenCalled();
+  });
+
+  it("rejects disagreeing header and body keys without touching the DB", async () => {
+    const app = Fastify();
+    await app.register(devicesHeartbeatRoutes);
+    const res = await app.inject({
+      method: "POST",
+      url: "/devices/heartbeat",
+      headers: { "x-license-key": "SYNT-HB-ONE" },
+      payload: { deviceId: DEVICE_UUID, licenseKey: "SYNT-HB-TWO" },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(mocks.authenticateDeviceHeartbeat).not.toHaveBeenCalled();
+    expect(mocks.dbUpdate).not.toHaveBeenCalled();
+  });
+
+  it("does not refresh when the key is missing for an active device", async () => {
+    mocks.authenticateDeviceHeartbeat.mockResolvedValue({ ok: false, error: "license_key_required", statusCode: 401 });
+    const res = await inject({ deviceId: DEVICE_UUID });
+    expect(res.statusCode).toBe(401);
+    expect(mocks.authenticateDeviceHeartbeat).toHaveBeenCalledWith(DEVICE_UUID, undefined);
+    expect(mocks.dbUpdate).not.toHaveBeenCalled();
   });
 });
