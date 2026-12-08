@@ -25,6 +25,7 @@ import {
   Share2,
   Undo2,
   Users,
+  ShieldCheck,
 } from "lucide-react";
 import {
   fetchPortalMe,
@@ -90,6 +91,7 @@ function usePortalNav(): PortalNav {
           { to: "/portal/products", label: t.layout.navProducts, icon: <Package size={18} /> },
           { to: "/portal/channels", label: t.layout.navChannels, icon: <Share2 size={18} /> },
           { to: "/portal/employees", label: t.layout.navEmployees, icon: <Users size={18} /> },
+          { to: "/portal/security-activity", label: t.layout.navSecurityActivity, icon: <ShieldCheck size={18} /> },
           { to: "/portal/account", label: t.layout.navAccount, icon: <User size={18} /> },
         ],
       },

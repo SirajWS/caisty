@@ -48,7 +48,7 @@ export class PortalEmployeeApiError extends Error {
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-async function employeeFetch<T>(method: Method, path: string, body?: unknown): Promise<T> {
+export async function employeeFetch<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const token = getStoredPortalToken();
   if (!token) {
     throw new PortalEmployeeApiError({ message: "Not signed in.", code: "UNAUTHORIZED", httpStatus: 401 });
