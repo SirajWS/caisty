@@ -2563,4 +2563,26 @@ export const portalFr: PortalTranslations = {
     paginationPageOf: "Page {{page}} / {{totalPages}}",
     paginationShowing: "{{from}}–{{to}} sur {{total}} événements",
   },
+  fiscalStatus: {
+    nonFiscal: "Aucune signature fiscale — non utilisée dans cette édition",
+    nonFiscalNote: "Aucune intégration fiscale n'est configurée ou requise pour cette édition. Ce ticket n'est pas signé fiscalement.",
+    requiredUnavailable: "Intégration fiscale requise — indisponible",
+    requiredUnavailableNote: "Une intégration fiscale est requise pour cette entreprise mais n'est pas encore disponible. Ce ticket n'est pas signé fiscalement.",
+    setupPending: "Configuration fiscale en attente",
+    setupPendingNote: "L'intégration fiscale est encore en cours de configuration. Ce ticket n'est pas signé fiscalement.",
+    activePending: "En attente de signature fiscale",
+    activeSigned: "Signé",
+    activeFailed: "Échec de la signature",
+  },
+  deviceSeats: {
+    approveNotice: "Actuellement {{used}} places sur {{max}} occupées. Après approbation : {{usedAfter}} sur {{max}} occupées · {{remaining}} disponible(s).",
+    approveNoticeUnlimited: "Actuellement {{used}} places d'appareil utilisées · forfait illimité. Après approbation : {{usedAfter}} utilisées.",
+    approvedToast: "{{used}} places sur {{max}} occupées · {{remaining}} disponible(s)",
+    approvedToastUnlimited: "{{used}} places d'appareil utilisées · forfait illimité",
+  },
+  timezone: {
+    label: "Fuseau horaire de l'entreprise",
+    reportingLabel: "Fuseau horaire des rapports : {{timezone}}",
+    legacyDefaultNote: "Aucun fuseau horaire configuré — les rapports utilisent Europe/Berlin.",
+  },
 };

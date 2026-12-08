@@ -14,6 +14,12 @@ import {
   formatPortalPaymentMethod,
 } from "../portal/portalSalesLabels";
 import type { PortalOpenShiftRecord } from "../portalApi";
+import {
+  presentFiscalStatus,
+  type FiscalConfigInput,
+  type FiscalStatusLabels,
+  type WithFiscalConfig,
+} from "../fiscal/fiscalStatusPresentation";
 import type {
   DeriveOrdersInput,
   OrdersDerivedState,
@@ -33,10 +39,16 @@ function formatTime(iso: string | null, locale: string, timezone: string): strin
   return formatPortalTime(iso, locale, timezone);
 }
 
-function formatFiscalStatus(status: string, dash: string): string {
-  const s = status.trim();
-  if (!s) return dash;
-  return s.charAt(0).toUpperCase() + s.slice(1);
+// FISCAL.STATUS.1: the stored status is presented through the organization's fiscal
+// configuration (no raw "pending" where no fiscal integration exists).
+function formatFiscalStatus(
+  status: string,
+  dash: string,
+  config: FiscalConfigInput | null | undefined,
+  labels: FiscalStatusLabels,
+): string {
+  if (!status.trim() && !config) return dash;
+  return presentFiscalStatus({ config, storedStatus: status, labels }).label;
 }
 
 function waitingKpi(id: string, label: string, hint: string, dash: string): OrdersKpi {
@@ -379,7 +391,7 @@ function mapReceiptLineItems(
 
 function mapReceiptRow(
   receipt: PortalReceiptRecord,
-  input: DeriveOrdersInput,
+  input: WithFiscalConfig<DeriveOrdersInput>,
 ): OrdersDerivedState["receipts"][number] {
   const dash = input.t.labels.dash;
   const timezone = input.data.sales?.timezone ?? "Europe/Berlin";
@@ -391,7 +403,12 @@ function mapReceiptRow(
     time: formatTime(receipt.issuedAt, input.locale, timezone),
     customer: receipt.customer?.trim() || dash,
     payment: formatPortalPaymentMethod(receipt.paymentMethod, input.t),
-    fiscal: formatFiscalStatus(receipt.fiscalStatus, dash),
+    fiscal: formatFiscalStatus(
+      receipt.fiscalStatus,
+      dash,
+      input.fiscalConfig,
+      input.t.fiscalStatus,
+    ),
     amount: formatMoney(receipt.amountCents, receipt.currency, input.locale),
     items: mapReceiptLineItems(receipt, input),
     source: receipt,
@@ -406,7 +423,9 @@ function hasSalesData(
   return orders.length > 0 || providerOrders.length > 0 || receipts.length > 0;
 }
 
-export function deriveOrdersState(input: DeriveOrdersInput): OrdersDerivedState {
+export function deriveOrdersState(
+  input: WithFiscalConfig<DeriveOrdersInput>,
+): OrdersDerivedState {
   const sales = input.data.sales;
   const orders = sales?.orders.map((order) => mapOrderRow(order, input)) ?? [];
   const providerOrders =

@@ -3,10 +3,13 @@ import { createPortal } from "react-dom";
 import { formatDocumentDateTime } from "../../lib/documents/formatters";
 import type { DocumentIdentity } from "../../lib/documents/types";
 import type { PosReceiptRow } from "../../lib/orders/types";
-
-function isFiscalPending(status: string): boolean {
-  return status.trim().toLowerCase() === "pending";
-}
+import { useLanguage } from "../../lib/LanguageContext";
+import { getPortalTranslations } from "../../lib/translations";
+import {
+  presentFiscalStatus,
+  type FiscalConfigInput,
+  type FiscalStatusLabels,
+} from "../../lib/fiscal/fiscalStatusPresentation";
 
 export function ReceiptDetailDrawer({
   open,
@@ -15,6 +18,8 @@ export function ReceiptDetailDrawer({
   labels,
   locale,
   timezone,
+  fiscalConfig,
+  fiscalStatusLabels,
   onClose,
 }: {
   open: boolean;
@@ -43,8 +48,13 @@ export function ReceiptDetailDrawer({
   };
   locale: string;
   timezone: string;
+  /** Organization fiscal configuration; absent = no fiscal integration configured. */
+  fiscalConfig?: FiscalConfigInput | null;
+  /** Defaults to the portal `fiscalStatus` translations of the active language. */
+  fiscalStatusLabels?: FiscalStatusLabels;
   onClose: () => void;
 }) {
+  const { language } = useLanguage();
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -81,7 +91,12 @@ export function ReceiptDetailDrawer({
       )
     : labels.dash;
 
-  const showFiscalPending = isFiscalPending(receipt.source.fiscalStatus);
+  // FISCAL.STATUS.1: never show the raw stored "pending" where no integration exists.
+  const fiscal = presentFiscalStatus({
+    config: fiscalConfig,
+    storedStatus: receipt.source.fiscalStatus,
+    labels: fiscalStatusLabels ?? getPortalTranslations(language).fiscalStatus,
+  });
 
   return createPortal(
     <div className="receipt-detail-root">
@@ -129,7 +144,7 @@ export function ReceiptDetailDrawer({
           </div>
           <div className="receipt-detail-row">
             <dt>{labels.fiscal}</dt>
-            <dd>{receipt.fiscal}</dd>
+            <dd>{fiscal.label}</dd>
           </div>
           <div className="receipt-detail-row">
             <dt>{labels.amount}</dt>
@@ -145,9 +160,7 @@ export function ReceiptDetailDrawer({
           </div>
         </dl>
 
-        {showFiscalPending ? (
-          <p className="receipt-detail-notice">{labels.fiscalPending}</p>
-        ) : null}
+        {fiscal.note ? <p className="receipt-detail-notice">{fiscal.note}</p> : null}
 
         <section className="receipt-detail-items">
           <h3 className="receipt-detail-items-title">{labels.itemsTitle}</h3>

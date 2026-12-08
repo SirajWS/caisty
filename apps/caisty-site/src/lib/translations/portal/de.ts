@@ -2564,4 +2564,26 @@ export const portalDe: PortalTranslations = {
     paginationPageOf: "Seite {{page}} / {{totalPages}}",
     paginationShowing: "{{from}}–{{to}} von {{total}} Ereignissen",
   },
+  fiscalStatus: {
+    nonFiscal: "Keine Fiskalsignatur — in dieser Edition nicht verwendet",
+    nonFiscalNote: "Für diese Edition ist keine Fiskalintegration eingerichtet oder erforderlich. Dieser Beleg ist nicht fiskalisch signiert.",
+    requiredUnavailable: "Fiskalintegration erforderlich — nicht verfügbar",
+    requiredUnavailableNote: "Für dieses Unternehmen ist eine Fiskalintegration erforderlich, aber noch nicht verfügbar. Dieser Beleg ist nicht fiskalisch signiert.",
+    setupPending: "Fiskaleinrichtung ausstehend",
+    setupPendingNote: "Die Fiskalintegration wird noch eingerichtet. Dieser Beleg ist nicht fiskalisch signiert.",
+    activePending: "Fiskalsignatur ausstehend",
+    activeSigned: "Signiert",
+    activeFailed: "Signatur fehlgeschlagen",
+  },
+  deviceSeats: {
+    approveNotice: "Aktuell {{used}} von {{max}} Plätzen belegt. Nach der Freigabe: {{usedAfter}} von {{max}} belegt · {{remaining}} verfügbar.",
+    approveNoticeUnlimited: "Aktuell {{used}} Geräteplätze in Nutzung · unbegrenzter Tarif. Nach der Freigabe: {{usedAfter}} in Nutzung.",
+    approvedToast: "{{used}} von {{max}} Plätzen belegt · {{remaining}} verfügbar",
+    approvedToastUnlimited: "{{used}} Geräteplätze in Nutzung · unbegrenzter Tarif",
+  },
+  timezone: {
+    label: "Zeitzone des Unternehmens",
+    reportingLabel: "Berichtszeitzone: {{timezone}}",
+    legacyDefaultNote: "Keine Zeitzone festgelegt — Berichte verwenden Europe/Berlin.",
+  },
 };

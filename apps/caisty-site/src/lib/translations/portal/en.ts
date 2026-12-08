@@ -2543,6 +2543,28 @@ export const portalEn = {
     paginationPageOf: "Page {{page}} / {{totalPages}}",
     paginationShowing: "Showing {{from}}–{{to}} of {{total}} events",
   },
+  fiscalStatus: {
+    nonFiscal: "No fiscal signature — not used in this edition",
+    nonFiscalNote: "No fiscal integration is configured or required for this edition. This receipt is not fiscally signed.",
+    requiredUnavailable: "Fiscal integration required — not available",
+    requiredUnavailableNote: "A fiscal integration is required for this business but is not available yet. This receipt is not fiscally signed.",
+    setupPending: "Fiscal setup pending",
+    setupPendingNote: "The fiscal integration is still being set up. This receipt is not fiscally signed.",
+    activePending: "Awaiting fiscal signature",
+    activeSigned: "Signed",
+    activeFailed: "Signature failed",
+  },
+  deviceSeats: {
+    approveNotice: "Currently {{used}} of {{max}} seats occupied. After approval: {{usedAfter}} of {{max}} occupied · {{remaining}} available.",
+    approveNoticeUnlimited: "Currently {{used}} device seats in use · unlimited plan. After approval: {{usedAfter}} in use.",
+    approvedToast: "{{used}} of {{max}} seats occupied · {{remaining}} available",
+    approvedToastUnlimited: "{{used}} device seats in use · unlimited plan",
+  },
+  timezone: {
+    label: "Business timezone",
+    reportingLabel: "Reporting timezone: {{timezone}}",
+    legacyDefaultNote: "No timezone is configured — reports use Europe/Berlin.",
+  },
 };
 
 export type PortalTranslations = TranslationSchema<typeof portalEn>;

@@ -16,7 +16,7 @@ export type UsePortalDeviceManagementResult = {
   runAction: (
     deviceId: string,
     action: PortalDeviceActionKind,
-  ) => Promise<void>;
+  ) => Promise<Record<string, unknown> | undefined>;
   actionBusyDeviceId: string | null;
 };
 
@@ -71,11 +71,13 @@ export function usePortalDeviceManagement(): UsePortalDeviceManagementResult {
 
   const runAction = useCallback(
     async (deviceId: string, action: PortalDeviceActionKind) => {
-      if (actionBusyDeviceId) return;
+      if (actionBusyDeviceId) return undefined;
       setActionBusyDeviceId(deviceId);
       try {
-        await runPortalDeviceAction(deviceId, action);
+        // The action response carries the server's seat numbers (approve).
+        const response = await runPortalDeviceAction(deviceId, action);
         await reload();
+        return response;
       } finally {
         if (mounted.current) {
           setActionBusyDeviceId(null);
