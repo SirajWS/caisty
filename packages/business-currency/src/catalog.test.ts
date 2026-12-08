@@ -12,17 +12,10 @@ import {
 } from "./index";
 
 describe("business currency catalog", () => {
-  it("maps ISO exponents for all eight Core 1.0 currencies", () => {
-    expect(BUSINESS_CURRENCIES).toEqual([
-      "EUR",
-      "USD",
-      "CHF",
-      "GBP",
-      "MAD",
-      "DZD",
-      "TND",
-      "LYD",
-    ]);
+  it("maps ISO exponents for the Core 1.0 currencies", () => {
+    for (const code of ["EUR", "USD", "CHF", "GBP", "MAD", "DZD", "TND", "LYD", "JPY", "CLF"]) {
+      expect(BUSINESS_CURRENCIES).toContain(code);
+    }
     expect(getCurrencyPrecision("EUR")).toBe(2);
     expect(getCurrencyPrecision("USD")).toBe(2);
     expect(getCurrencyPrecision("CHF")).toBe(2);
@@ -53,7 +46,9 @@ describe("business currency catalog", () => {
   });
 
   it("rejects unsupported currency conversion and overflow", () => {
-    expect(toMinorUnits(1, "JPY").ok).toBe(false);
+    expect(toMinorUnits(1, "XYZ").ok).toBe(false);
+    expect(toMinorUnits(1200, "JPY")).toEqual({ ok: true, minor: 1200 });
+    expect(toMinorUnits(1.2345, "CLF")).toEqual({ ok: true, minor: 12345 });
     expect(toMinorUnits(Number.MAX_VALUE, "EUR").ok).toBe(false);
     expect(toMinorUnits(NaN, "EUR").ok).toBe(false);
     expect(toMinorUnits(1.0044, "TND")).toEqual({ ok: true, minor: 1004 });

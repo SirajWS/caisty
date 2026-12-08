@@ -1990,6 +1990,12 @@ export interface PortalBusinessProfile {
   currency: string;
   currencyLockedAt?: string | null;
   currencyLockNeedsReview?: boolean;
+  /** CURRENCY.INTL.1 — currency the country suggests (never enforced). */
+  suggestedCurrency?: string | null;
+  /** Organization IANA timezone; null = not configured. */
+  timezone?: string | null;
+  /** Timezone reports actually use (legacy Europe/Berlin when not configured). */
+  reportingTimezone?: string;
   defaultLanguage: string;
   businessAddress: PortalBusinessAddress;
   vatId: string;
@@ -2036,6 +2042,8 @@ export type PortalBusinessPatch = {
   legalName?: string;
   country?: string | null;
   currency?: string;
+  /** IANA timezone, or null to clear. */
+  timezone?: string | null;
   defaultLanguage?: string;
   businessAddress?: PortalBusinessAddress;
   vatId?: string;

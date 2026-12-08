@@ -77,8 +77,9 @@ const emptyPage = (): PortalRefundsResponse => ({
       unallocatedMinor: 0,
       totalMinor: 0,
     },
-    currency: "TND",
-    currencyPrecision: 3,
+    // CURRENCY.INTL.1 — placeholder until the first response: no assumed currency.
+    currency: "",
+    currencyPrecision: 0,
     posFinancial: null as never,
   },
   events: [],

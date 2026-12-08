@@ -15,9 +15,6 @@ import {
   type PaymentBucket,
 } from "./portalOrders.js";
 import {
-  FINANCIAL_REPORTING_TIMEZONE,
-} from "./financialReporting.js";
-import {
   parseCustomReportRange,
   parseIsoCalendarDate,
   parsePortalReportsSummaryQuery,
@@ -39,6 +36,7 @@ import {
   RECEIPT_STATUS,
   type ReceiptStatus,
 } from "./receiptStatus.js";
+import { loadOrgReportingTimeZone } from "./orgTimezone.js";
 
 export const POS_RECEIPT_HISTORY_MAX_PAGE_SIZE = 50;
 export const POS_RECEIPT_HISTORY_DEFAULT_PAGE_SIZE = 20;
@@ -152,6 +150,7 @@ function resolveHistoryWindow(input: {
   from?: string;
   to?: string;
   period?: string;
+  timeZone: string;
 }): { window: PortalReportsWindow; from: string | null; to: string | null } {
   const fromRaw = String(input.from || "").trim();
   const toRaw = String(input.to || "").trim();
@@ -168,7 +167,7 @@ function resolveHistoryWindow(input: {
       );
     }
     try {
-      const range = parseCustomReportRange(from, to);
+      const range = parseCustomReportRange(from, to, new Date(), input.timeZone);
       const start = new Date(`${range.from}T00:00:00.000Z`).getTime();
       const end = new Date(`${range.to}T00:00:00.000Z`).getTime();
       const days = Math.floor((end - start) / 86_400_000) + 1;
@@ -180,7 +179,13 @@ function resolveHistoryWindow(input: {
         );
       }
       return {
-        window: { kind: "custom", period: "custom", from: range.from, to: range.to },
+        window: {
+          kind: "custom",
+          period: "custom",
+          from: range.from,
+          to: range.to,
+          timeZone: input.timeZone,
+        },
         from: range.from,
         to: range.to,
       };
@@ -201,7 +206,11 @@ function resolveHistoryWindow(input: {
           ? "30_days"
           : periodRaw;
     try {
-      const window = parsePortalReportsSummaryQuery({ period: normalizedPeriod });
+      const window = parsePortalReportsSummaryQuery(
+        { period: normalizedPeriod },
+        new Date(),
+        input.timeZone,
+      );
       const bounds =
         window.kind === "custom"
           ? { from: window.from, to: window.to }
@@ -217,7 +226,7 @@ function resolveHistoryWindow(input: {
 
   // Exact receipt search may omit dates — full org history with page limits.
   return {
-    window: parsePortalReportsSummaryQuery({ period: "all_time" }),
+    window: parsePortalReportsSummaryQuery({ period: "all_time" }, new Date(), input.timeZone),
     from: null,
     to: null,
   };
@@ -253,7 +262,9 @@ export async function fetchPosReceiptHistoryPage(input: {
   const search = String(input.search || "").trim();
   const skipDateWindow =
     Boolean(search) && !input.from && !input.to && !input.period;
+  const timeZone = await loadOrgReportingTimeZone(orgId);
   const { window, from, to } = resolveHistoryWindow({
+    timeZone,
     from: input.from,
     to: input.to,
     // Exact/partial receipt search without dates must not inherit a default day window.
@@ -575,7 +586,7 @@ export async function fetchPosReceiptHistoryPage(input: {
   return {
     ok: true,
     scope: "organization",
-    timezone: FINANCIAL_REPORTING_TIMEZONE,
+    timezone: timeZone,
     currency,
     currencyPrecision: currency ? currencyPrecisionFor(currency) : null,
     from,

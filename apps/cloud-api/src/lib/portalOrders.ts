@@ -14,9 +14,12 @@ export type PaymentSummaryCents = {
   otherCents: number;
 };
 
-/** PostgreSQL filter: timestamp column falls on today in Europe/Berlin. */
-export function sqlIsTodayBerlin(column: unknown) {
-  const tz = PORTAL_ORDERS_TIMEZONE;
+/**
+ * PostgreSQL filter: timestamp column falls on today in the reporting timezone
+ * (organization timezone; legacy Europe/Berlin when not configured).
+ */
+export function sqlIsTodayBerlin(column: unknown, timeZone: string = PORTAL_ORDERS_TIMEZONE) {
+  const tz = timeZone;
   return sql`(${column} AT TIME ZONE ${tz})::date = (NOW() AT TIME ZONE ${tz})::date`;
 }
 

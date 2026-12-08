@@ -9,6 +9,17 @@ import {
 } from "../lib/currencyLock.js";
 
 import { db } from "../db/client.js";
+import {
+  isSupportedBusinessCurrency,
+  normalizeCurrencyCode,
+} from "../../../../packages/business-currency/src/index.ts";
+import {
+  loadOrgTimeZoneSetting,
+  normalizeIanaTimeZone,
+  resolveReportingTimeZone,
+  saveOrgTimeZoneSetting,
+  TimeZoneStorageUnavailableError,
+} from "../lib/orgTimezone.js";
 import { businessProfiles } from "../db/schema/businessProfiles.js";
 import { customers } from "../db/schema/customers.js";
 import { orgs } from "../db/schema/orgs.js";
@@ -18,7 +29,6 @@ import {
   computeComplianceStatus,
   computePosConfigurationStatus,
   defaultCurrencyForCountry,
-  isCurrencyAllowedForCountry,
   normalizeCountryCode,
   resolveFiscalFields,
   sanitizeBusinessAddress,
@@ -94,6 +104,7 @@ function buildPortalBusinessResponse(
   row: typeof businessProfiles.$inferSelect,
   orgName: string,
   fiscalSnapshot: Awaited<ReturnType<typeof syncFiscalConfigurationForOrg>>,
+  timeZoneSetting: string | null,
 ) {
   const country = normalizeCountryCode(row.country);
   const businessAddress = sanitizeBusinessAddress(
@@ -110,6 +121,11 @@ function buildPortalBusinessResponse(
       currency: row.currency ?? fiscalSnapshot.currency,
       currencyLockedAt: row.currencyLockedAt?.toISOString() ?? null,
       currencyLockNeedsReview: businessCurrencyNeedsReview(row.currency),
+      // CURRENCY.INTL.1 — country only suggests a currency; any ISO 4217 code is allowed.
+      suggestedCurrency: country ? defaultCurrencyForCountry(country) : null,
+      // Organization timezone (null = not configured: legacy Europe/Berlin reporting).
+      timezone: timeZoneSetting,
+      reportingTimezone: resolveReportingTimeZone(timeZoneSetting),
       defaultLanguage: row.defaultLanguage ?? "en",
       businessAddress,
       vatId: row.vatId ?? "",
@@ -169,19 +185,13 @@ async function syncDerivedFieldsIfNeeded(
     complianceStatus,
   });
 
-  const storedCurrency = row.currency ?? defaultCurrencyForCountry(country);
-  const locked = isBusinessCurrencyLocked(row);
-  const needsCurrencyFix =
-    !locked &&
-    Boolean(country) &&
-    !isCurrencyAllowedForCountry(country, storedCurrency);
-
+  // CURRENCY.INTL.1 — the stored currency is never rewritten on read: country
+  // and currency are independent, and an invalid code is surfaced, not replaced.
   const stale =
     row.fiscalStatus !== fiscal.fiscalStatus ||
     row.fiscalProvider !== fiscal.fiscalProvider ||
     row.complianceStatus !== complianceStatus ||
-    row.posConfigurationStatus !== posConfigurationStatus ||
-    needsCurrencyFix;
+    row.posConfigurationStatus !== posConfigurationStatus;
 
   if (!stale) return row;
 
@@ -193,9 +203,6 @@ async function syncDerivedFieldsIfNeeded(
       fiscalEnvironment: fiscal.fiscalEnvironment,
       complianceStatus,
       posConfigurationStatus,
-      currency: needsCurrencyFix
-        ? defaultCurrencyForCountry(country)
-        : row.currency,
       updatedAt: new Date(),
     })
     .where(eq(businessProfiles.id, row.id))
@@ -283,6 +290,8 @@ type PatchBody = {
   legalName?: string;
   country?: string | null;
   currency?: string;
+  /** IANA timezone, or null / "" to clear (CURRENCY.INTL.1). */
+  timezone?: string | null;
   defaultLanguage?: string;
   businessAddress?: BusinessAddress;
   vatId?: string;
@@ -308,7 +317,8 @@ export async function registerPortalBusinessRoutes(app: FastifyInstance) {
         payload.orgId,
         row,
       );
-      return buildPortalBusinessResponse(row, orgName, fiscalSnapshot);
+      const timeZoneSetting = await loadOrgTimeZoneSetting(payload.orgId);
+      return buildPortalBusinessResponse(row, orgName, fiscalSnapshot, timeZoneSetting);
     } catch (err: unknown) {
       request.log.error({ err }, "GET /portal/business failed");
       if (isMissingBusinessProfilesTable(err)) {
@@ -399,7 +409,14 @@ export async function registerPortalBusinessRoutes(app: FastifyInstance) {
 
       const currencyLocked = isBusinessCurrencyLocked(existing);
 
-      if (countryChanged && !currencyLocked && !body.currency) {
+      // CURRENCY.INTL.1 — a country change only suggests its currency when the
+      // stored one is not a valid ISO 4217 code; an explicit valid currency stays.
+      if (
+        countryChanged &&
+        !currencyLocked &&
+        !body.currency &&
+        !isSupportedBusinessCurrency(existing.currency)
+      ) {
         updates.currency = defaultCurrencyForCountry(newCountry);
       }
 
@@ -418,16 +435,15 @@ export async function registerPortalBusinessRoutes(app: FastifyInstance) {
       updates.fiscalEnvironment = fiscal.fiscalEnvironment;
 
       if (typeof body.currency === "string") {
-        const cur = body.currency.trim().toUpperCase().slice(0, 3);
+        const cur = normalizeCurrencyCode(body.currency);
         if (currencyLocked && cur !== existing.currency) {
           reply.code(409);
           return currencyLockError(
             "Business currency is locked because your POS has been activated.",
           );
         }
-        const countryForCurrency =
-          newCountry ?? normalizeCountryCode(existing.country);
-        if (!isCurrencyAllowedForCountry(countryForCurrency, cur)) {
+        // Any ISO 4217 currency, independent of the country.
+        if (!isSupportedBusinessCurrency(cur)) {
           reply.code(400);
           return { ok: false, error: "invalid_currency" };
         }
@@ -436,14 +452,20 @@ export async function registerPortalBusinessRoutes(app: FastifyInstance) {
 
       if (currencyLocked) {
         delete updates.currency;
-        if (
-          countryChanged &&
-          !isCurrencyAllowedForCountry(mergedCountry, existing.currency)
-        ) {
-          reply.code(409);
-          return currencyLockError(
-            "This country does not allow the locked business currency.",
-          );
+      }
+
+      // Organization timezone: a valid IANA name, or null to clear.
+      let timeZoneUpdate: { value: string | null } | null = null;
+      if (body.timezone !== undefined) {
+        if (body.timezone === null || body.timezone === "") {
+          timeZoneUpdate = { value: null };
+        } else {
+          const tz = normalizeIanaTimeZone(body.timezone);
+          if (!tz) {
+            reply.code(400);
+            return { ok: false, error: "invalid_timezone" };
+          }
+          timeZoneUpdate = { value: tz };
         }
       }
 
@@ -500,6 +522,18 @@ export async function registerPortalBusinessRoutes(app: FastifyInstance) {
         complianceStatus,
       });
 
+      if (timeZoneUpdate) {
+        try {
+          await saveOrgTimeZoneSetting(payload.orgId, timeZoneUpdate.value);
+        } catch (err) {
+          if (err instanceof TimeZoneStorageUnavailableError) {
+            reply.code(503);
+            return { ok: false, error: err.code, message: err.message };
+          }
+          throw err;
+        }
+      }
+
       const [updated] = await db
         .update(businessProfiles)
         .set(updates)
@@ -515,7 +549,8 @@ export async function registerPortalBusinessRoutes(app: FastifyInstance) {
         payload.orgId,
         updated,
       );
-      return buildPortalBusinessResponse(updated, orgName, fiscalSnapshot);
+      const timeZoneSetting = await loadOrgTimeZoneSetting(payload.orgId);
+      return buildPortalBusinessResponse(updated, orgName, fiscalSnapshot, timeZoneSetting);
     } catch (err: unknown) {
       request.log.error({ err }, "PATCH /portal/business failed");
       if (isMissingBusinessProfilesTable(err)) {

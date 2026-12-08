@@ -24,10 +24,27 @@ describe("Cloud currency catalog", () => {
     expect(BUSINESS_CURRENCY_PRECISION).toMatchObject({ EUR: 2, USD: 2, MAD: 2, TND: 3, LYD: 3 });
   });
 
-  it("does not support JPY yet and returns no precision for it (no silent default)", () => {
-    expect(BUSINESS_CURRENCIES).not.toContain("JPY");
-    expect(isSupportedBusinessCurrency("JPY")).toBe(false);
-    expect(getCurrencyPrecision("JPY")).toBeNull();
+  it("supports 0, 2, 3 and 4 decimal ISO 4217 currencies (CURRENCY.INTL.1)", () => {
+    expect(getCurrencyPrecision("JPY")).toBe(0);
+    expect(getCurrencyPrecision("KRW")).toBe(0);
+    expect(getCurrencyPrecision("KWD")).toBe(3);
+    expect(getCurrencyPrecision("CLF")).toBe(4);
+    expect(getCurrencyPrecision("eur")).toBe(2);
+  });
+
+  it("rejects unsupported or malformed codes explicitly", () => {
+    for (const bad of ["", "XYZ", "XAU", "XTS", "EURO", "E", "HRK", null, undefined]) {
+      expect(isSupportedBusinessCurrency(bad)).toBe(false);
+      expect(getCurrencyPrecision(bad)).toBeNull();
+    }
+  });
+
+  it("only uses ISO exponents 0, 2, 3 or 4 and keeps codes sorted", () => {
+    for (const code of BUSINESS_CURRENCIES) {
+      expect(code).toMatch(/^[A-Z]{3}$/);
+      expect([0, 2, 3, 4]).toContain(BUSINESS_CURRENCY_PRECISION[code]);
+    }
+    expect([...BUSINESS_CURRENCIES].sort()).toEqual([...BUSINESS_CURRENCIES]);
   });
 });
 

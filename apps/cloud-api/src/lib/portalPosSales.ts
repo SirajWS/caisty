@@ -18,8 +18,10 @@ import {
 } from "./portalFinancialReportingLoad.js";
 import {
   asReportWindow,
+  windowTimeZone,
   type SalesPeriodInput,
 } from "./portalReportsPeriod.js";
+import { loadOrgReportingTimeZone } from "./orgTimezone.js";
 
 export type PortalTodaySalesSummary = {
   todayRevenueCents: number;
@@ -93,13 +95,14 @@ export async function fetchPortalTodaySalesSummary(input: {
   orgId: string;
   customerId: string;
 }): Promise<PortalTodaySalesSummary> {
+  const timeZone = await loadOrgReportingTimeZone(input.orgId);
   const [stats, lastSynchronizationAt] = await Promise.all([
-    fetchPortalTodaySalesStats(input),
+    fetchPortalTodaySalesStats({ ...input, timeZone }),
     fetchLastSynchronizationAt(input),
   ]);
   const taxes = await fetchPosTaxStatsForPeriod({
     ...input,
-    period: "today",
+    period: { kind: "preset", period: "today", timeZone },
     financialCurrency: stats.financialCurrency,
   });
   return {
@@ -144,6 +147,7 @@ export function buildPortalDashboardSummaryResponse(
   onlinePaymentSummary: Awaited<
     ReturnType<typeof fetchPortalTodaySalesStats>
   >["onlinePaymentSummary"],
+  timeZone: string = PORTAL_ORDERS_TIMEZONE,
 ) {
   const hasSalesData =
     summary.ordersToday > 0 ||
@@ -151,7 +155,7 @@ export function buildPortalDashboardSummaryResponse(
     (summary.posFinancial?.original.receiptCount ?? 0) > 0 ||
     (summary.posFinancial?.refunded.confirmedEventCount ?? 0) > 0;
   return {
-    timezone: PORTAL_ORDERS_TIMEZONE,
+    timezone: timeZone,
     period: "today" as const,
     todayRevenueCents: summary.todayRevenueCents,
     posRevenueCents: summary.posRevenueCents,
@@ -265,10 +269,12 @@ export async function fetchPortalDashboardBundle(input: {
     posFinancial,
   };
 
+  const timeZone = windowTimeZone(window);
   const ordersPage = await fetchPortalOrdersPage({
     ...input,
     periodStats: stats,
     loadPosFinancial: false,
+    timeZone,
   });
 
   return buildPortalDashboardSummaryResponse(
@@ -276,5 +282,6 @@ export async function fetchPortalDashboardBundle(input: {
     ordersPage.recentOrders,
     stats.paymentSummary,
     stats.onlinePaymentSummary,
+    timeZone,
   );
 }

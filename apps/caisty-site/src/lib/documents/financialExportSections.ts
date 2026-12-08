@@ -281,7 +281,8 @@ export function buildPeriodBucketTable(input: {
   emptyMessage: string;
 }): ExportTable {
   const { finance, labels, locale } = input;
-  const currency = finance?.currency || "TND";
+  // CURRENCY.INTL.1 — no TND default; an unknown currency renders explicitly.
+  const currency = finance?.currency || "";
   const head = [
     labels.bucket,
     labels.originalSales,

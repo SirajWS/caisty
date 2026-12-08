@@ -1,6 +1,5 @@
 import type { FastifyInstance } from "fastify";
 
-import { FINANCIAL_REPORTING_TIMEZONE } from "../lib/financialReporting.js";
 import {
   loadPosFinancialReportingBundle,
   reportingCalendarBounds,
@@ -20,12 +19,14 @@ import {
   parsePortalReportsSummaryQuery,
   PortalReportsQueryError,
   revenueSeriesGranularityForWindow,
+  windowTimeZone,
   type PortalReportsWindow,
 } from "../lib/portalReportsPeriod.js";
 import {
   formatPosDeviceAuthFailure,
 } from "../lib/posDeviceAuth.js";
 import { authenticatePosDeviceRequest } from "../lib/posDeviceCredentials.js";
+import { loadOrgReportingTimeZone } from "../lib/orgTimezone.js";
 
 type PosDeviceReportQuery = {
   date?: string;
@@ -43,11 +44,13 @@ function buildPosSalesReportSeries(
   >["aggregation"],
 ) {
   const granularity = revenueSeriesGranularityForWindow(window);
-  // Original receipt counts by Berlin sale bucket (authoritative for Sales Reports).
+  // Original receipt counts by sale bucket in the organization reporting timezone.
+  const timeZone = windowTimeZone(window);
   const maps = {
-    ordersByHour: countOrdersByBerlinHour(aggregation.originalMovements),
-    ordersByDay: countOrdersByBerlinDay(aggregation.originalMovements),
-    ordersByMonth: countOrdersByBerlinMonth(aggregation.originalMovements),
+    ordersByHour: countOrdersByBerlinHour(aggregation.originalMovements, timeZone),
+    ordersByDay: countOrdersByBerlinDay(aggregation.originalMovements, timeZone),
+    ordersByMonth: countOrdersByBerlinMonth(aggregation.originalMovements, timeZone),
+    timeZone,
   };
   let revenueSeries = buildAdjustedRevenueSeries({
     granularity,
@@ -146,8 +149,9 @@ export async function registerPosReportsRoutes(app: FastifyInstance) {
         };
       }
 
+      const timeZone = await loadOrgReportingTimeZone(auth.context.orgId);
       try {
-        parseCustomReportRange(parsedDate, parsedDate);
+        parseCustomReportRange(parsedDate, parsedDate, new Date(), timeZone);
       } catch (err) {
         if (err instanceof PortalReportsQueryError) {
           reply.code(err.statusCode);
@@ -165,6 +169,7 @@ export async function registerPosReportsRoutes(app: FastifyInstance) {
             period: "custom",
             from: parsedDate,
             to: parsedDate,
+            timeZone,
           },
         });
 
@@ -173,7 +178,7 @@ export async function registerPosReportsRoutes(app: FastifyInstance) {
           orgId: auth.context.orgId,
           deviceId: auth.context.deviceId,
           date: parsedDate,
-          timezone: FINANCIAL_REPORTING_TIMEZONE,
+          timezone: timeZone,
           scope: "organization" as const,
           period: bundle.finance.period,
           salePeriodSemantics: bundle.finance.salePeriodSemantics,
@@ -209,6 +214,7 @@ export async function registerPosReportsRoutes(app: FastifyInstance) {
         };
       }
 
+      const timeZone = await loadOrgReportingTimeZone(auth.context.orgId);
       let window: PortalReportsWindow;
       try {
         const fromRaw = String(request.query.from || "").trim();
@@ -226,12 +232,14 @@ export async function registerPosReportsRoutes(app: FastifyInstance) {
               message: "Query parameters from/to must be valid ISO calendar dates (YYYY-MM-DD).",
             };
           }
-          const range = parseCustomReportRange(from, to);
-          window = { kind: "custom", period: "custom", from: range.from, to: range.to };
+          const range = parseCustomReportRange(from, to, new Date(), timeZone);
+          window = { kind: "custom", period: "custom", from: range.from, to: range.to, timeZone };
         } else {
-          window = parsePortalReportsSummaryQuery({
-            period: periodRaw || "today",
-          });
+          window = parsePortalReportsSummaryQuery(
+            { period: periodRaw || "today" },
+            new Date(),
+            timeZone,
+          );
         }
       } catch (err) {
         if (err instanceof PortalReportsQueryError) {
@@ -255,7 +263,7 @@ export async function registerPosReportsRoutes(app: FastifyInstance) {
           ok: true,
           orgId: auth.context.orgId,
           deviceId: auth.context.deviceId,
-          timezone: FINANCIAL_REPORTING_TIMEZONE,
+          timezone: timeZone,
           scope: "organization" as const,
           period: bundle.finance.period,
           from: bounds.fromInclusive,

@@ -27,7 +27,8 @@ export function deriveRefundsState(input: {
   const page = data.page;
   const dash = r.dash;
   const na = r.na;
-  const currency = page?.summary.currency || "TND";
+  // CURRENCY.INTL.1 — no TND default; each event carries its recorded currency.
+  const currency = page?.summary.currency || "";
   const timezone = page?.timezone || "Europe/Berlin";
 
   const typeLabel = (eventType: string) => {

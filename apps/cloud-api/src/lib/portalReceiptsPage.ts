@@ -37,7 +37,7 @@ import {
   resolvePeriodCurrencies,
 } from "../../../../packages/business-currency/src/index.ts";
 import {
-  REPORTS_TIMEZONE,
+  windowTimeZone,
   asReportWindow,
   parsePortalReportsSummaryQuery,
   sqlInReportWindow,
@@ -874,7 +874,7 @@ export async function fetchPortalReceiptsPage(
   );
 
   return {
-    timezone: REPORTS_TIMEZONE,
+    timezone: windowTimeZone(period),
     period: period.period,
     ...(period.kind === "custom" ? { from: period.from, to: period.to } : {}),
     summary: financialSummary,

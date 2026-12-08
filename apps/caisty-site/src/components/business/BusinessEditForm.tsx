@@ -12,6 +12,8 @@ import {
 import {
   getBusinessCountryOptions,
   BUSINESS_LANGUAGE_OPTIONS,
+  businessCurrencyOptions,
+  businessTimeZoneOptions,
   currenciesForCountry,
 } from "../../config/businessCountries";
 import { mapPortalApiError } from "../../lib/caistyTerminology";
@@ -24,6 +26,10 @@ import {
   getCurrencyMinorUnitFactor,
   getCurrencyPrecision,
 } from "../../lib/money/formatMinorUnits";
+
+function getCurrencyPrecisionSafe(code: string): boolean {
+  return getCurrencyPrecision(code) != null;
+}
 
 function FormField({
   label,
@@ -69,6 +75,7 @@ export function BusinessEditForm({
   const [country, setCountry] = React.useState("");
   const [currency, setCurrency] = React.useState("EUR");
   const [defaultLanguage, setDefaultLanguage] = React.useState("en");
+  const [timezone, setTimezone] = React.useState("");
   const [street, setStreet] = React.useState("");
   const [city, setCity] = React.useState("");
   const [zip, setZip] = React.useState("");
@@ -81,6 +88,7 @@ export function BusinessEditForm({
     setCountry(p.country ?? "");
     setCurrency(p.currency);
     setDefaultLanguage(p.defaultLanguage);
+    setTimezone(p.timezone ?? "");
     setStreet(p.businessAddress.street ?? "");
     setCity(p.businessAddress.city ?? "");
     setZip(p.businessAddress.zip ?? "");
@@ -102,13 +110,11 @@ export function BusinessEditForm({
   // currency are locked (Cloud enforces the same rule).
   const currencyLocked = Boolean(profile?.currencyLockedAt);
   const effectiveCountry = country || profile?.country || null;
-  const allowedCurrencies = effectiveCountry
-    ? currenciesForCountry(effectiveCountry)
-    : currenciesForCountry("DE");
-  const currencyOptions =
-    currencyLocked && currency && !allowedCurrencies.includes(currency)
-      ? [currency, ...allowedCurrencies]
-      : allowedCurrencies;
+  // CURRENCY.INTL.1 — any ISO 4217 currency; the country only suggests one.
+  const suggestedCurrencies = effectiveCountry ? currenciesForCountry(effectiveCountry) : [];
+  const currencyOptions = businessCurrencyOptions(suggestedCurrencies, currency);
+  const suggestedCurrency = suggestedCurrencies[0] ?? null;
+  const timeZoneOptions = businessTimeZoneOptions(timezone);
 
   const fiscalVisibility = deriveFiscalVisibility({
     fiscalRequired: profile?.fiscalRequired,
@@ -127,6 +133,7 @@ export function BusinessEditForm({
         legalName: legalName.trim(),
         ...(currencyLocked ? {} : { country: country || null, currency }),
         defaultLanguage,
+        timezone: timezone || null,
         businessAddress: {
           street: street.trim(),
           city: city.trim(),
@@ -220,7 +227,10 @@ export function BusinessEditForm({
                 const code = e.target.value;
                 setCountry(code);
                 const opt = getBusinessCountryOptions().find((item) => item.code === code);
-                if (opt && !currencyLocked) setCurrency(opt.currency);
+                // Suggest only: keep an explicit valid currency.
+                if (opt && !currencyLocked && !getCurrencyPrecisionSafe(currency)) {
+                  setCurrency(opt.currency);
+                }
               }}
               className={portalInputClass(isLight)}
             >
@@ -245,14 +255,18 @@ export function BusinessEditForm({
               aria-disabled={currencyLocked}
               className={portalInputClass(isLight)}
             >
-              {currencyOptions.map((cur) => (
-                <option key={cur} value={cur}>
-                  {cur}
+              {currencyOptions.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.label}
                 </option>
               ))}
             </select>
             {currencyLocked ? (
               <p className="business-form-hint mb-0 mt-1">{b.currencyLockedHint}</p>
+            ) : suggestedCurrency && suggestedCurrency !== currency ? (
+              <p className="business-form-hint mb-0 mt-1" data-testid="business-currency-suggestion">
+                {b.currencySuggestion.replace("{currency}", suggestedCurrency)}
+              </p>
             ) : null}
           </FormField>
           <FormField label={b.decimalPlaces}>
@@ -270,6 +284,22 @@ export function BusinessEditForm({
             ) : (
               <p className="business-form-hint mb-0 mt-1">{b.unsupportedCurrency}</p>
             )}
+          </FormField>
+          <FormField label={b.timezone}>
+            <select
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              className={portalInputClass(isLight)}
+              data-testid="business-timezone"
+            >
+              <option value="">{b.timezoneNotSet}</option>
+              {timeZoneOptions.map((tz) => (
+                <option key={tz} value={tz}>
+                  {tz}
+                </option>
+              ))}
+            </select>
+            <p className="business-form-hint mb-0 mt-1">{b.timezoneHint}</p>
           </FormField>
           <FormField label={b.defaultLanguage}>
             <select

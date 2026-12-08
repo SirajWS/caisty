@@ -508,11 +508,11 @@ export function aggregateFinancialReporting(
     toInclusive: input.period?.toInclusive ?? null,
     timeZone,
   };
-  const activeCurrency = normalizeCurrencyCode(input.activeCurrency) || "TND";
+  const activeCurrency = normalizeCurrencyCode(input.activeCurrency);
   const orgId = input.orgId ?? null;
 
   const limitations: string[] = [
-    "Reporting calendar uses Europe/Berlin (portal REPORTS_TIMEZONE). Merchant organizations do not store an independent timezone; Africa/Tunis matches Berlin in winter but not during CEST.",
+    `Reporting calendar uses ${timeZone} (organization timezone; Europe/Berlin when none is configured).`,
     "Adjusted cash/card totals are financial allocations, not a verified physical drawer or provider payout.",
   ];
 

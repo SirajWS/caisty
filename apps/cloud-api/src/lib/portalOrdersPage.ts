@@ -37,7 +37,6 @@ import {
   averageOrderMinor,
   customerDeviceScope,
   fetchPortalTodaySalesStats,
-  PORTAL_ORDERS_TIMEZONE,
   sqlIsTodayBerlin,
 } from "./portalSalesSummary.js";
 import {
@@ -63,6 +62,7 @@ import {
   loadPosFinancialReportingForPeriod,
   type PortalPosFinancialSummary,
 } from "./portalFinancialReportingLoad.js";
+import { loadOrgReportingTimeZone } from "./orgTimezone.js";
 
 export type PortalOrderPaymentRecord = {
   method: string;
@@ -260,17 +260,21 @@ export async function fetchPortalOrdersPage(input: {
   periodStats?: Awaited<ReturnType<typeof fetchPortalTodaySalesStats>>;
   posFinancial?: PortalPosFinancialSummary;
   loadPosFinancial?: boolean;
+  /** Organization reporting timezone; loaded when not given. */
+  timeZone?: string;
 }): Promise<PortalOrdersPageData> {
   const { orgId, customerId } = input;
+  const timeZone = input.timeZone ?? (await loadOrgReportingTimeZone(orgId));
+  const today = { kind: "preset" as const, period: "today" as const, timeZone };
   const scope = and(
     eq(posOrders.orgId, orgId),
     customerDeviceScope(orgId, customerId),
-    sqlIsTodayBerlin(posOrders.soldAt),
+    sqlIsTodayBerlin(posOrders.soldAt, timeZone),
   );
 
   const [periodStats, openShift, loadedPosFinancial] = await Promise.all([
     input.periodStats ??
-      fetchPortalTodaySalesStats({ orgId, customerId }),
+      fetchPortalTodaySalesStats({ orgId, customerId, timeZone }),
     shiftService.getOpenShiftForCustomer(orgId, customerId),
     input.posFinancial
       ? Promise.resolve(input.posFinancial)
@@ -279,7 +283,7 @@ export async function fetchPortalOrdersPage(input: {
         : loadPosFinancialReportingForPeriod({
             orgId,
             customerId,
-            period: "today",
+            period: today,
           }),
   ]);
   const posFinancial = input.posFinancial ?? loadedPosFinancial;
@@ -360,7 +364,7 @@ export async function fetchPortalOrdersPage(input: {
       and(
         eq(posReceipts.orgId, orgId),
         customerDeviceScope(orgId, customerId),
-        sqlIsTodayBerlin(posReceipts.soldAt),
+        sqlIsTodayBerlin(posReceipts.soldAt, timeZone),
       ),
     )
     .orderBy(desc(posReceipts.soldAt));
@@ -383,7 +387,7 @@ export async function fetchPortalOrdersPage(input: {
       and(
         eq(posSalePayments.orgId, orgId),
         customerDeviceScope(orgId, customerId),
-        sqlIsTodayBerlin(posSalePayments.paidAt),
+        sqlIsTodayBerlin(posSalePayments.paidAt, timeZone),
       ),
     );
 
@@ -532,7 +536,7 @@ export async function fetchPortalOrdersPage(input: {
   );
 
   return {
-    timezone: PORTAL_ORDERS_TIMEZONE,
+    timezone: timeZone,
     period: "today",
     summary: {
       allOrdersCount: periodStats.ordersCount,

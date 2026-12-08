@@ -30,6 +30,7 @@ import {
   enumerateYearMonthKeys,
   parsePortalReportsPeriod,
   REPORTS_TIMEZONE,
+  windowTimeZone,
   revenueSeriesGranularityForWindow,
   sqlInReportWindow,
   type PortalReportsPeriod,
@@ -291,7 +292,15 @@ export function receiptContributesToKpis(status: string | null | undefined): boo
   );
 }
 
-export function getBerlinDateParts(value: Date | string): {
+/**
+ * Calendar parts of an instant in the reporting timezone. CURRENCY.INTL.1: the
+ * organization timezone is passed in; the legacy Europe/Berlin calendar is the
+ * default for organizations without one (function names kept for compatibility).
+ */
+export function getBerlinDateParts(
+  value: Date | string,
+  timeZone: string = PORTAL_ORDERS_TIMEZONE,
+): {
   year: number;
   month: number;
   day: number;
@@ -302,7 +311,7 @@ export function getBerlinDateParts(value: Date | string): {
     return { year: 1970, month: 1, day: 1, hour: 0 };
   }
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: PORTAL_ORDERS_TIMEZONE,
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -321,17 +330,17 @@ export function getBerlinDateParts(value: Date | string): {
   };
 }
 
-export function berlinHourBucket(value: Date | string): number {
-  return getBerlinDateParts(value).hour;
+export function berlinHourBucket(value: Date | string, timeZone?: string): number {
+  return getBerlinDateParts(value, timeZone).hour;
 }
 
-export function berlinDayBucketKey(value: Date | string): string {
-  const parts = getBerlinDateParts(value);
+export function berlinDayBucketKey(value: Date | string, timeZone?: string): string {
+  const parts = getBerlinDateParts(value, timeZone);
   return `${String(parts.year).padStart(4, "0")}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
 }
 
-export function berlinMonthBucketKey(value: Date | string): string {
-  const parts = getBerlinDateParts(value);
+export function berlinMonthBucketKey(value: Date | string, timeZone?: string): string {
+  const parts = getBerlinDateParts(value, timeZone);
   return `${String(parts.year).padStart(4, "0")}-${String(parts.month).padStart(2, "0")}-01`;
 }
 
@@ -383,7 +392,9 @@ export function buildAdjustedRevenueSeries(input: {
   ordersByHour: Map<number, number>;
   ordersByDay: Map<string, number>;
   ordersByMonth: Map<string, number>;
+  timeZone?: string;
 }): PortalReportsRevenuePoint[] {
+  const tz = input.timeZone;
   const originalByHour = new Map<number, BucketMoney>();
   const refundedByHour = new Map<number, BucketMoney>();
   const originalByDay = new Map<string, BucketMoney>();
@@ -392,14 +403,14 @@ export function buildAdjustedRevenueSeries(input: {
   const refundedByMonth = new Map<string, BucketMoney>();
 
   for (const sale of input.original) {
-    addBucketMoney(originalByHour, berlinHourBucket(sale.soldAt), sale);
-    addBucketMoney(originalByDay, berlinDayBucketKey(sale.soldAt), sale);
-    addBucketMoney(originalByMonth, berlinMonthBucketKey(sale.soldAt), sale);
+    addBucketMoney(originalByHour, berlinHourBucket(sale.soldAt, tz), sale);
+    addBucketMoney(originalByDay, berlinDayBucketKey(sale.soldAt, tz), sale);
+    addBucketMoney(originalByMonth, berlinMonthBucketKey(sale.soldAt, tz), sale);
   }
   for (const refund of input.refunded) {
-    addBucketMoney(refundedByHour, berlinHourBucket(refund.occurredAt), refund);
-    addBucketMoney(refundedByDay, berlinDayBucketKey(refund.occurredAt), refund);
-    addBucketMoney(refundedByMonth, berlinMonthBucketKey(refund.occurredAt), refund);
+    addBucketMoney(refundedByHour, berlinHourBucket(refund.occurredAt, tz), refund);
+    addBucketMoney(refundedByDay, berlinDayBucketKey(refund.occurredAt, tz), refund);
+    addBucketMoney(refundedByMonth, berlinMonthBucketKey(refund.occurredAt, tz), refund);
   }
 
   const point = (
@@ -492,33 +503,36 @@ function addAmount(map: Map<string | number, number>, key: string | number, amou
 
 export function countOrdersByBerlinHour(
   winners: readonly { soldAt: Date | string | null | undefined }[],
+  timeZone?: string,
 ): Map<number, number> {
   const counts = new Map<number, number>();
   for (const row of winners) {
     if (row.soldAt == null) continue;
-    incrementCount(counts, berlinHourBucket(row.soldAt));
+    incrementCount(counts, berlinHourBucket(row.soldAt, timeZone));
   }
   return counts;
 }
 
 export function countOrdersByBerlinDay(
   winners: readonly { soldAt: Date | string | null | undefined }[],
+  timeZone?: string,
 ): Map<string, number> {
   const counts = new Map<string, number>();
   for (const row of winners) {
     if (row.soldAt == null) continue;
-    incrementCount(counts, berlinDayBucketKey(row.soldAt));
+    incrementCount(counts, berlinDayBucketKey(row.soldAt, timeZone));
   }
   return counts;
 }
 
 export function countOrdersByBerlinMonth(
   winners: readonly { soldAt: Date | string | null | undefined }[],
+  timeZone?: string,
 ): Map<string, number> {
   const counts = new Map<string, number>();
   for (const row of winners) {
     if (row.soldAt == null) continue;
-    incrementCount(counts, berlinMonthBucketKey(row.soldAt));
+    incrementCount(counts, berlinMonthBucketKey(row.soldAt, timeZone));
   }
   return counts;
 }
@@ -760,6 +774,8 @@ export function buildPortalReportsResponse(input: {
   period: PortalReportsPeriodResponse;
   from?: string;
   to?: string;
+  /** Organization reporting timezone (legacy Europe/Berlin when unset). */
+  timeZone?: string;
   overview: PortalReportsOverview;
   posRevenueCents: number;
   onlineRevenueCents: number;
@@ -790,7 +806,7 @@ export function buildPortalReportsResponse(input: {
     Boolean(input.mixedCurrency);
 
   return {
-    timezone: REPORTS_TIMEZONE,
+    timezone: input.timeZone || REPORTS_TIMEZONE,
     period: input.period,
     ...(input.period === "custom"
       ? { from: input.from, to: input.to }
@@ -869,9 +885,10 @@ export async function fetchPortalReportsSummary(input: {
     posFinancial.exclusions.invalidFinancial +
     posFinancial.exclusions.inconsistentCurrency;
 
-  const ordersByHour = countOrdersByBerlinHour(winners);
-  const ordersByDay = countOrdersByBerlinDay(winners);
-  const ordersByMonth = countOrdersByBerlinMonth(winners);
+  const reportTimeZone = windowTimeZone(window);
+  const ordersByHour = countOrdersByBerlinHour(winners, reportTimeZone);
+  const ordersByDay = countOrdersByBerlinDay(winners, reportTimeZone);
+  const ordersByMonth = countOrdersByBerlinMonth(winners, reportTimeZone);
 
   const revenueSeries = buildAdjustedRevenueSeries({
     granularity,
@@ -880,6 +897,7 @@ export async function fetchPortalReportsSummary(input: {
     ordersByHour,
     ordersByDay,
     ordersByMonth,
+    timeZone: reportTimeZone,
   });
 
   const hourlySeries = buildAdjustedRevenueSeries({
@@ -889,6 +907,7 @@ export async function fetchPortalReportsSummary(input: {
     ordersByHour,
     ordersByDay,
     ordersByMonth,
+    timeZone: reportTimeZone,
   });
   const salesByHour = fillSalesByHour24(
     hourlySeries.map((point) => ({
@@ -1000,6 +1019,7 @@ export async function fetchPortalReportsSummary(input: {
       : revenueSeries;
 
   return buildPortalReportsResponse({
+    timeZone: windowTimeZone(window),
     period: window.period,
     from: window.kind === "custom" ? window.from : undefined,
     to: window.kind === "custom" ? window.to : undefined,

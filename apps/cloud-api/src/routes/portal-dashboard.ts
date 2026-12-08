@@ -6,6 +6,7 @@ import {
   parsePortalReportsSummaryQuery,
   PortalReportsQueryError,
 } from "../lib/portalReportsPeriod.js";
+import { loadOrgReportingTimeZone } from "../lib/orgTimezone.js";
 
 interface PortalJwtPayload {
   customerId: string;
@@ -43,7 +44,8 @@ export async function registerPortalDashboardRoutes(app: FastifyInstance) {
         from?: unknown;
         to?: unknown;
       };
-      const period = parsePortalReportsSummaryQuery(query);
+      const timeZone = await loadOrgReportingTimeZone(payload.orgId);
+      const period = parsePortalReportsSummaryQuery(query, new Date(), timeZone);
       return await fetchPortalDashboardBundle({
         orgId: payload.orgId,
         customerId: payload.customerId,

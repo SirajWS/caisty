@@ -2,6 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const selectMock = vi.fn();
 
+// CURRENCY.INTL.1 — organization timezone lookup (not configured: legacy calendar).
+vi.mock("../../lib/orgTimezone.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/orgTimezone.js")>();
+  return {
+    ...actual,
+    loadOrgTimeZoneSetting: vi.fn(async () => null),
+    loadOrgReportingTimeZone: vi.fn(async () => actual.LEGACY_REPORTING_TIMEZONE),
+  };
+});
 vi.mock("../../db/client.js", () => ({
   db: {
     select: (...args: unknown[]) => selectMock(...args),

@@ -40,6 +40,7 @@ import {
   pickOperationalPaymentCurrency,
   resolvePeriodCurrencies,
 } from "../../../../packages/business-currency/src/index.ts";
+import { loadOrgReportingTimeZone } from "./orgTimezone.js";
 
 export function attachOperationalOnlineCurrency(
   summary: OnlinePaymentSummaryCents & { currency: string },
@@ -1013,10 +1014,14 @@ export async function fetchPortalSalesPeriodStats(input: {
 export async function fetchPortalTodaySalesStats(input: {
   orgId: string;
   customerId: string;
+  /** Organization reporting timezone; loaded when not given. */
+  timeZone?: string;
 }): Promise<PortalSalesPeriodStats> {
+  const timeZone = input.timeZone ?? (await loadOrgReportingTimeZone(input.orgId));
   return fetchPortalSalesPeriodStats({
-    ...input,
-    period: "today",
+    orgId: input.orgId,
+    customerId: input.customerId,
+    period: { kind: "preset", period: "today", timeZone },
   });
 }
 

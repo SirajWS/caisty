@@ -1,4 +1,9 @@
-/** Period windows for portal reports (Europe/Berlin). */
+/**
+ * Period windows for portal reports. CURRENCY.INTL.1: a window carries the
+ * organization's reporting timezone; without one it uses the legacy
+ * Europe/Berlin calendar (REPORTS_TIMEZONE), which every organization keeps
+ * until its owner chooses a timezone.
+ */
 
 import { sql, type SQL } from "drizzle-orm";
 
@@ -21,8 +26,13 @@ export type PortalReportsPeriod =
 export type PortalReportsPeriodResponse = PortalReportsPeriod | "custom";
 
 export type PortalReportsWindow =
-  | { kind: "preset"; period: PortalReportsPeriod }
-  | { kind: "custom"; period: "custom"; from: string; to: string };
+  | { kind: "preset"; period: PortalReportsPeriod; timeZone?: string }
+  | { kind: "custom"; period: "custom"; from: string; to: string; timeZone?: string };
+
+/** IANA timezone of a window (legacy calendar when not set). */
+export function windowTimeZone(window: { timeZone?: string } | null | undefined): string {
+  return window?.timeZone || REPORTS_TIMEZONE;
+}
 
 export type SalesPeriodInput = PortalReportsPeriod | PortalReportsWindow;
 
@@ -87,8 +97,11 @@ export function calendarDateInTimeZone(
   }).format(instant);
 }
 
-export function reportsTodayIso(now: Date = new Date()): string {
-  return calendarDateInTimeZone(now, REPORTS_TIMEZONE);
+export function reportsTodayIso(
+  now: Date = new Date(),
+  timeZone: string = REPORTS_TIMEZONE,
+): string {
+  return calendarDateInTimeZone(now, timeZone);
 }
 
 export function parseIsoCalendarDate(raw: string): string | null {
@@ -173,6 +186,7 @@ export function parseCustomReportRange(
   fromRaw: string,
   toRaw: string,
   now: Date = new Date(),
+  timeZone: string = REPORTS_TIMEZONE,
 ): { from: string; to: string } {
   const from = parseIsoCalendarDate(fromRaw);
   const to = parseIsoCalendarDate(toRaw);
@@ -188,7 +202,7 @@ export function parseCustomReportRange(
       "from must be on or before to.",
     );
   }
-  const today = reportsTodayIso(now);
+  const today = reportsTodayIso(now, timeZone);
   if (from > today || to > today) {
     throw new PortalReportsQueryError(
       "future_date_not_allowed",
@@ -229,28 +243,32 @@ function readPeriodQueryParam(value: unknown): string | undefined {
 export function parsePortalReportsSummaryQuery(
   query: { period?: unknown; from?: unknown; to?: unknown },
   now: Date = new Date(),
+  timeZone?: string,
 ): PortalReportsWindow {
   const periodValue = readPeriodQueryParam(query.period) ?? "today";
+  const tz = timeZone ? { timeZone } : {};
 
   if (periodValue === "custom") {
     const from = readSingleQueryParam(query.from, "from");
     const to = readSingleQueryParam(query.to, "to");
-    const range = parseCustomReportRange(from, to, now);
-    return { kind: "custom", period: "custom", from: range.from, to: range.to };
+    const range = parseCustomReportRange(from, to, now, timeZone ?? REPORTS_TIMEZONE);
+    return { kind: "custom", period: "custom", from: range.from, to: range.to, ...tz };
   }
 
   return {
     kind: "preset",
     period: parsePortalReportsPeriod(periodValue),
+    ...tz,
   };
 }
 
-/** PostgreSQL filter: timestamp column falls within the selected period in Europe/Berlin. */
+/** PostgreSQL filter: timestamp column falls within the selected period in the given timezone. */
 export function sqlInPeriodBerlin(
   column: unknown,
   period: PortalReportsPeriod,
+  timeZone: string = PORTAL_ORDERS_TIMEZONE,
 ): SQL {
-  const tz = PORTAL_ORDERS_TIMEZONE;
+  const tz = timeZone;
   const localDate = sql`(${column} AT TIME ZONE ${tz})::date`;
   const today = sql`(NOW() AT TIME ZONE ${tz})::date`;
 
@@ -284,10 +302,10 @@ export function sqlInReportWindow(
   column: unknown,
   window: PortalReportsWindow,
 ): SQL {
+  const tz = windowTimeZone(window);
   if (window.kind === "preset") {
-    return sqlInPeriodBerlin(column, window.period);
+    return sqlInPeriodBerlin(column, window.period, tz);
   }
-  const tz = PORTAL_ORDERS_TIMEZONE;
   return sql`${column} >= (${window.from}::date::timestamp AT TIME ZONE ${tz})
     AND ${column} < ((${window.to}::date + 1)::timestamp AT TIME ZONE ${tz})`;
 }

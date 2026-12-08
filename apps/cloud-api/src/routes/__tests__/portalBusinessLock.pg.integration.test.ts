@@ -143,12 +143,55 @@ describe.skipIf(!LIVE)("BUSINESS.PROFILE.FIX.1 live country/currency lock", () =
     expect(row).toMatchObject({ country: "TN", currency: "TND" });
   });
 
-  it("before activation, country and currency follow the existing country rules", async () => {
+  it("before activation, any ISO 4217 currency is valid for any country (CURRENCY.INTL.1)", async () => {
     const res = await patch(FRESH_ORG, FRESH_CUST, { country: "DE", currency: "EUR" });
     expect(res.statusCode).toBe(200);
     expect(await profile(FRESH_ORG)).toMatchObject({ country: "DE", currency: "EUR", currency_locked_at: null });
-    const bad = await patch(FRESH_ORG, FRESH_CUST, { country: "DE", currency: "TND" });
+    const usd = await patch(FRESH_ORG, FRESH_CUST, { country: "DE", currency: "USD" });
+    expect(usd.statusCode).toBe(200);
+    expect(await profile(FRESH_ORG)).toMatchObject({ country: "DE", currency: "USD" });
+    const jpy = await patch(FRESH_ORG, FRESH_CUST, { currency: "JPY" });
+    expect(jpy.statusCode).toBe(200);
+    expect(jpy.json().business.suggestedCurrency).toBe("EUR");
+    const bad = await patch(FRESH_ORG, FRESH_CUST, { currency: "XYZ" });
     expect(bad.statusCode).toBe(400);
     expect(bad.json().error).toBe("invalid_currency");
+    expect(await profile(FRESH_ORG)).toMatchObject({ currency: "JPY" });
+  });
+
+  it("a country change keeps an explicit valid currency (country only suggests)", async () => {
+    await patch(FRESH_ORG, FRESH_CUST, { country: "DE", currency: "USD" });
+    const res = await patch(FRESH_ORG, FRESH_CUST, { country: "TN" });
+    expect(res.statusCode).toBe(200);
+    expect(await profile(FRESH_ORG)).toMatchObject({ country: "TN", currency: "USD" });
+    expect(res.json().business.suggestedCurrency).toBe("TND");
+  });
+
+  it("stores a valid IANA timezone, rejects invalid ones and clears with null", async () => {
+    const tz = async () =>
+      (await sql`SELECT timezone FROM business_profiles WHERE org_id = ${FRESH_ORG}::uuid`)[0]
+        ?.timezone ?? null;
+    const set = await patch(FRESH_ORG, FRESH_CUST, { timezone: "America/New_York" });
+    expect(set.statusCode).toBe(200);
+    expect(set.json().business).toMatchObject({
+      timezone: "America/New_York",
+      reportingTimezone: "America/New_York",
+    });
+    expect(await tz()).toBe("America/New_York");
+    for (const invalid of ["Mars/Base", "+01:00", "Europe/Berlin; DROP TABLE x", "x".repeat(80)]) {
+      const bad = await patch(FRESH_ORG, FRESH_CUST, { timezone: invalid });
+      expect(bad.statusCode).toBe(400);
+      expect(bad.json().error).toBe("invalid_timezone");
+    }
+    expect(await tz()).toBe("America/New_York");
+    const cleared = await patch(FRESH_ORG, FRESH_CUST, { timezone: null });
+    expect(cleared.json().business).toMatchObject({ timezone: null, reportingTimezone: "Europe/Berlin" });
+    expect(await tz()).toBeNull();
+  });
+
+  it("the locked organization keeps its currency and the merchant row is untouched", async () => {
+    const res = await patch(ORG, CUST, { currency: "EUR" });
+    expect(res.statusCode).toBe(409);
+    expect(await profile(ORG)).toMatchObject({ country: "TN", currency: "TND" });
   });
 });

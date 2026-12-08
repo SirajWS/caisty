@@ -22,7 +22,6 @@ import {
 } from "./correctionReceiptDocument.js";
 import { loadCorrectionDisplayContext } from "./correctionReceiptDocumentService.js";
 import {
-  FINANCIAL_REPORTING_TIMEZONE,
   isConfirmedMonetaryRefund,
 } from "./financialReporting.js";
 import {
@@ -31,6 +30,7 @@ import {
 } from "./portalFinancialReportingLoad.js";
 import {
   asReportWindow,
+  windowTimeZone,
   sqlInReportWindow,
   type PortalReportsWindow,
   type SalesPeriodInput,
@@ -616,7 +616,7 @@ export async function fetchPortalRefundsPage(input: {
   const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
 
   return {
-    timezone: FINANCIAL_REPORTING_TIMEZONE,
+    timezone: windowTimeZone(window),
     period: meta.period,
     from: fromInclusive,
     to: toInclusive,

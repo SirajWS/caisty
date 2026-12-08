@@ -19,7 +19,6 @@ import {
 } from "../db/schema/posSync.js";
 import {
   aggregateFinancialReporting,
-  FINANCIAL_REPORTING_TIMEZONE,
   groupProductsByDisplayName,
   mapPosRecordsToReportingInput,
   milliToQuantity,
@@ -29,6 +28,7 @@ import {
 import { isRefundEventType } from "./receiptEventPayload.js";
 import {
   asReportWindow,
+  windowTimeZone,
   reportsTodayIso,
   sqlInReportWindow,
   type SalesPeriodInput,
@@ -176,7 +176,7 @@ export function reportingCalendarBounds(
   if (window.kind === "custom") {
     return { fromInclusive: window.from, toInclusive: window.to };
   }
-  const today = reportsTodayIso(now);
+  const today = reportsTodayIso(now, windowTimeZone(window));
   switch (window.period) {
     case "today":
       return { fromInclusive: today, toInclusive: today };
@@ -540,8 +540,10 @@ export async function loadPosFinancialReportingBundle(input: {
   const aggregated = aggregateFinancialReporting({
     ...mapped,
     period: bounds,
-    timeZone: FINANCIAL_REPORTING_TIMEZONE,
-    activeCurrency: activeCurrency || "TND",
+    timeZone: windowTimeZone(window),
+    // CURRENCY.INTL.1 — no TND default: an unset/unsupported business currency
+    // includes nothing in active-currency totals (rows are flagged instead).
+    activeCurrency: activeCurrency || "",
     orgId,
   });
 

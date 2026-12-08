@@ -13,6 +13,7 @@ import {
   PortalReportsQueryError,
 } from "../lib/portalReportsPeriod.js";
 import { verifyPortalToken } from "../lib/portalJwt.js";
+import { loadOrgReportingTimeZone } from "../lib/orgTimezone.js";
 
 interface PortalJwtPayload {
   customerId: string;
@@ -57,9 +58,10 @@ export async function registerPortalReceiptsRoutes(app: FastifyInstance) {
       page?: string;
     };
 
+    const timeZone = await loadOrgReportingTimeZone(payload.orgId);
     let window;
     try {
-      window = parsePortalReportsSummaryQuery(query);
+      window = parsePortalReportsSummaryQuery(query, new Date(), timeZone);
     } catch (err: unknown) {
       if (err instanceof PortalReportsQueryError) {
         reply.code(400);
