@@ -30,6 +30,17 @@ export async function registerFinancialGatesRoutes(app: FastifyInstance) {
     }
     const gates = await loadOrgFinancialGates(auth.context.orgId);
     reply.header("Cache-Control", "no-store");
+    // Unreadable configuration is NOT "disabled": answering false would make an
+    // enabled register fall back to the version 1 calculation. Devices keep
+    // their last configuration (which ages out into a blocked state) instead.
+    if (gates.source === "unavailable") {
+      reply.code(503);
+      return {
+        ok: false,
+        code: "financial_gates_unavailable",
+        message: "Financial gate configuration is temporarily unavailable.",
+      };
+    }
     return posFinancialGatesPayload(gates, {
       orgId: auth.context.orgId,
       deviceId: auth.context.deviceId,
@@ -83,6 +94,6 @@ export async function registerFinancialGatesRoutes(app: FastifyInstance) {
           : result.code === "revision_conflict" ? 409
             : 503;
     reply.code(status);
-    return { ok: false, ...result };
+    return result;
   });
 }
