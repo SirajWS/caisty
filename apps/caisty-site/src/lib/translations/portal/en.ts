@@ -950,7 +950,7 @@ export const portalEn = {
     exporting: "Generating PDF…",
     reportingSource: "Reporting source",
     reportingScope: "Scope",
-    scopeOrganization: "organization",
+    scopeOrganization: "Organization",
     reportingPeriod: "Reporting period",
     periodLabel: "Period label",
     paymentMethod: "Payment method",

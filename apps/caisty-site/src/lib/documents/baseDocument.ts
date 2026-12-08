@@ -3,6 +3,8 @@ import autoTable from "jspdf-autotable";
 
 import { CAISTY_DOCUMENT_BRAND } from "./branding";
 import { formatDocumentDateTime } from "./formatters";
+import { computeColumnWidths, wrapCellText } from "./tableLayout";
+import type { ColumnMeasure } from "./tableLayout";
 import type { DocumentMeta } from "./types";
 
 type Rgb = [number, number, number];
@@ -12,6 +14,23 @@ function toRgb(color: readonly [number, number, number]): Rgb {
 }
 
 type KeyValueRow = [label: string, value: string];
+
+/** Horizontal cell padding used by `drawTable` (mm, each side). */
+const TABLE_CELL_PADDING_X = 2;
+/** Keep tables a hair narrower than the content box so borders never touch the margin. */
+const TABLE_WIDTH_SAFETY = 0.2;
+/** Slack when wrapping so a line never lands exactly on the cell edge. */
+const TABLE_WRAP_SAFETY = 0.4;
+
+const NUMERIC_CELL_RE =
+  /^(?:[A-Za-z]{3}\s?|[$€£]\s?)?[+\-\u2212(]?\d[\d.,'\u2019\s\u00a0\u202f]*\)?(?:\s?(?:[A-Za-z]{3}|[$€£%]))?$/;
+
+/** A column of amounts/quantities (empty cells and dashes allowed): never wrapped mid-figure. */
+function isNumericColumn(values: string[]): boolean {
+  const filled = values.map((v) => v.trim()).filter((v) => v && v !== "—" && v !== "-");
+  if (filled.length === 0) return false;
+  return filled.every((v) => v.length <= 28 && NUMERIC_CELL_RE.test(v));
+}
 
 type TableSection = {
   head: string[];
@@ -246,7 +265,78 @@ export class CaistyPdfDocument {
     this.cursorY += labelHeight;
   }
 
-  drawTable(section: TableSection): void {
+  /**
+   * REPORTS.PDF.LAYOUT.1 — widths (mm) that fit the printable width and cell text wrapped
+   * without losing a character. Exposed for tests; `drawTable` uses it for every table.
+   */
+  layoutTable(section: Pick<TableSection, "head" | "body" | "columnStyles">): {
+    widths: number[];
+    head: string[];
+    body: string[][];
+  } {
+    const { font } = CAISTY_DOCUMENT_BRAND;
+    const columnCount = Math.max(
+      section.head.length,
+      ...section.body.map((row) => row.length),
+    );
+    const padding = TABLE_CELL_PADDING_X * 2;
+    const measureHead = (value: string) => {
+      this.setText(CAISTY_DOCUMENT_BRAND.colors.textDark, font.metaSize, "bold");
+      return this.doc.getTextWidth(value);
+    };
+    const measureBody = (value: string) => {
+      this.setText(CAISTY_DOCUMENT_BRAND.colors.textDark, font.bodySize, "normal");
+      return this.doc.getTextWidth(value);
+    };
+
+    const measures: ColumnMeasure[] = [];
+    for (let c = 0; c < columnCount; c += 1) {
+      let natural = 0;
+      let longestWord = 0;
+      const cells: Array<[string, (v: string) => number]> = [
+        [section.head[c] ?? "", measureHead],
+        ...section.body.map((row): [string, (v: string) => number] => [
+          row[c] ?? "",
+          measureBody,
+        ]),
+      ];
+      const bodyValues: string[] = [];
+      for (const [value, measure] of cells) {
+        for (const line of String(value).split("\n")) {
+          natural = Math.max(natural, measure(line));
+          for (const word of line.split(" ")) {
+            if (word) longestWord = Math.max(longestWord, measure(word));
+          }
+        }
+      }
+      for (const row of section.body) bodyValues.push(row[c] ?? "");
+      const numeric =
+        section.columnStyles?.[c]?.halign === "right" || isNumericColumn(bodyValues);
+      measures.push({ natural, longestWord, numeric });
+    }
+
+    const available = this.contentWidth - TABLE_WIDTH_SAFETY;
+    const widths = computeColumnWidths(
+      measures,
+      available,
+      padding + TABLE_WRAP_SAFETY,
+    );
+
+    const wrap = (value: string, width: number, measure: (v: string) => number) =>
+      wrapCellText(value, Math.max(width - padding - TABLE_WRAP_SAFETY, 1), measure).join(
+        "\n",
+      );
+    return {
+      widths,
+      head: section.head.map((value, c) => wrap(value, widths[c] ?? 0, measureHead)),
+      body: section.body.map((row) =>
+        row.map((value, c) => wrap(value, widths[c] ?? 0, measureBody)),
+      ),
+    };
+  }
+
+  /** Returns the column widths (mm) used, or an empty list when the table has no rows. */
+  drawTable(section: TableSection): number[] {
     const { colors, font } = CAISTY_DOCUMENT_BRAND;
 
     if (!section.body.length) {
@@ -256,16 +346,26 @@ export class CaistyPdfDocument {
         this.doc.text(section.emptyMessage, this.marginLeft, this.cursorY);
         this.cursorY += 8;
       }
-      return;
+      return [];
     }
 
     this.ensureSpace(section.minReserve ?? 22);
+    const layout = this.layoutTable(section);
+    const columnStyles: NonNullable<TableSection["columnStyles"]> = {};
+    layout.widths.forEach((width, index) => {
+      const hint = section.columnStyles?.[index];
+      columnStyles[index] = {
+        halign: hint?.halign,
+        overflow: "linebreak",
+        cellWidth: width,
+      };
+    });
 
     autoTable(this.doc, {
       startY: this.cursorY,
       margin: { left: this.marginLeft, right: this.marginRight },
-      head: [section.head],
-      body: section.body,
+      head: [layout.head],
+      body: layout.body,
       theme: "plain",
       showHead: "everyPage",
       styles: {
@@ -276,7 +376,6 @@ export class CaistyPdfDocument {
         lineColor: toRgb(colors.border),
         lineWidth: 0.1,
         overflow: "linebreak",
-        cellWidth: "wrap",
       },
       headStyles: {
         fillColor: toRgb(colors.surface),
@@ -285,7 +384,7 @@ export class CaistyPdfDocument {
         fontSize: font.metaSize,
         overflow: "linebreak",
       },
-      columnStyles: section.columnStyles,
+      columnStyles,
       alternateRowStyles: {
         fillColor: toRgb(colors.white),
       },
@@ -298,6 +397,7 @@ export class CaistyPdfDocument {
     });
 
     this.cursorY = (this.doc.lastAutoTable?.finalY ?? this.cursorY) + 6;
+    return layout.widths;
   }
 
   /** Raster image (PNG / JPEG data URL); silently skipped when unsupported. */
@@ -329,10 +429,24 @@ export class CaistyPdfDocument {
 
   private drawKeyValuePanel(rows: KeyValueRow[]): void {
     const { colors, font } = CAISTY_DOCUMENT_BRAND;
-    this.ensureSpace(rows.length * 5 + 6);
+
+    // REPORTS.PDF.LAYOUT.1: label and value wrap losslessly and every row is as tall as its
+    // tallest cell, so a long business / cashier / device name can no longer overlap the
+    // next row or run off the page.
+    const labelWidth = this.contentWidth * 0.3;
+    const valueWidth = this.contentWidth * 0.62;
+    const laidOut = rows.map(([label, value]) => {
+      this.setText(colors.textMuted, font.metaSize, "bold");
+      const labelLines = wrapCellText(label, labelWidth, (v) => this.doc.getTextWidth(v));
+      this.setText(colors.textDark, font.bodySize, "normal");
+      const valueLines = wrapCellText(value, valueWidth, (v) => this.doc.getTextWidth(v));
+      const lineCount = Math.max(labelLines.length, valueLines.length);
+      return { labelLines, valueLines, height: Math.max(5.2, lineCount * 4.2 + 1) };
+    });
+    const panelHeight = laidOut.reduce((total, row) => total + row.height, 0) + 4;
+    this.ensureSpace(Math.min(panelHeight + 6, 120));
 
     const panelTop = this.cursorY;
-    const panelHeight = rows.length * 5.2 + 4;
     this.fillRect(
       this.marginLeft,
       panelTop,
@@ -349,13 +463,12 @@ export class CaistyPdfDocument {
     );
 
     let rowY = panelTop + 5;
-    for (const [label, value] of rows) {
+    for (const row of laidOut) {
       this.setText(colors.textMuted, font.metaSize, "bold");
-      this.doc.text(label, this.marginLeft + 3, rowY);
+      this.doc.text(row.labelLines, this.marginLeft + 3, rowY);
       this.setText(colors.textDark, font.bodySize, "normal");
-      const lines = this.doc.splitTextToSize(value, this.contentWidth * 0.58);
-      this.doc.text(lines, this.marginLeft + this.contentWidth * 0.34, rowY);
-      rowY += 5.2;
+      this.doc.text(row.valueLines, this.marginLeft + this.contentWidth * 0.34, rowY);
+      rowY += row.height;
     }
 
     this.cursorY = panelTop + panelHeight + 6;
