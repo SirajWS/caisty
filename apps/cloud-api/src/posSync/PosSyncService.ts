@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   asPosQuantity,
   FINANCIAL_CALCULATION_VERSION,
@@ -12,6 +12,7 @@ import {
 import { IdempotencyService } from "../billing/IdempotencyService.js";
 import { db } from "../db/client.js";
 import { businessProfiles } from "../db/schema/businessProfiles.js";
+import { catalogProducts } from "../db/schema/catalogProducts.js";
 import { devices } from "../db/schema/devices.js";
 import {
   posOrderLines,
@@ -30,7 +31,7 @@ import { channelSyncService } from "./channelSyncService.js";
 import { DEFAULT_RECEIPT_STATUS } from "../lib/receiptStatus.js";
 import { parseStationReceiptNumber } from "../lib/stationCode.js";
 import { storeReceiptPresentationOnce } from "../lib/receiptPresentation.js";
-import { parseIsoDate } from "./validateSyncBatch.js";
+import { parseCatalogProductId, parseIsoDate } from "./validateSyncBatch.js";
 import { RECEIPT_EVENT_TYPES } from "../lib/receiptEventTypes.js";
 import {
   SALE_ATTRIBUTION_SOURCE,
@@ -1000,6 +1001,41 @@ export class PosSyncService {
     return { ok: true as const, lines: payload.originalLines ?? [] };
   }
 
+  /**
+   * REPORTS.PRODUCT.IDENTITY.1 — the catalog product ids of the incoming lines
+   * that are catalog products of the device's organization. Soft-deleted
+   * products still count: the sale was recorded while the product existed, and
+   * its identity must stay stable in reports. Unknown, foreign-organization or
+   * malformed ids are left out (the line is stored with NULL), and a failed
+   * lookup stores every line with NULL: catalog identity never rejects or loses
+   * a completed sale.
+   */
+  private async verifiedCatalogProductIds(
+    orgId: string,
+    lines: PosSyncReceiptOriginalLinePayload[],
+  ): Promise<Set<string>> {
+    const candidates = [
+      ...new Set(
+        lines
+          .map((line) => parseCatalogProductId(line.catalogProductId))
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    if (candidates.length === 0) return new Set();
+    try {
+      const rows = await db
+        .select({ id: catalogProducts.id })
+        .from(catalogProducts)
+        .where(and(eq(catalogProducts.orgId, orgId), inArray(catalogProducts.id, candidates)));
+      return new Set(rows.map((row) => row.id.toLowerCase()));
+    } catch (err) {
+      console.warn("[pos-sync] catalog product identity not verified", {
+        reason: err instanceof Error ? err.message : "unknown",
+      });
+      return new Set();
+    }
+  }
+
   private async loadStoredOriginalLines(receiptId: string) {
     return db
       .select({
@@ -1612,6 +1648,10 @@ export class PosSyncService {
     }
 
     const attribution = await this.verifiedSaleAttribution(payload, auth);
+    const verifiedCatalogIds = await this.verifiedCatalogProductIds(
+      auth.orgId,
+      originalLines.lines,
+    );
 
     try {
       const inserted = await db.transaction(async (tx) => {
@@ -1647,6 +1687,10 @@ export class PosSyncService {
               lineIndex: line.lineIndex,
               originalLineId: line.originalLineId ?? null,
               sku: line.sku ?? null,
+              catalogProductId: (() => {
+                const id = parseCatalogProductId(line.catalogProductId);
+                return id && verifiedCatalogIds.has(id) ? id : null;
+              })(),
               productName: line.productName ?? null,
               quantity: String(line.quantity),
               unitPriceCents: line.unitPriceCents,
