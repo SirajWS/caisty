@@ -6,7 +6,8 @@ import {
   isPlatformAdminRoute,
   isPublicUnauthenticatedRoute,
 } from "./platformAdminAuth.js";
-import { authenticateBearer } from "./requestAuth.js";
+import { resolveCurrentAdminSession } from "./adminSession.js";
+import { authenticateBearer, type RequestAuthUser } from "./requestAuth.js";
 
 export async function registerCloudApiAuthHook(app: FastifyInstance) {
   app.addHook("onRequest", async (request, reply) => {
@@ -27,13 +28,27 @@ export async function registerCloudApiAuthHook(app: FastifyInstance) {
 
     const token = auth.slice("Bearer ".length);
 
+    let user: RequestAuthUser;
     try {
-      (request as { user?: unknown }).user = authenticateBearer(token);
+      user = authenticateBearer(token);
     } catch (err) {
       request.log.warn({ err }, "Invalid or expired JWT");
       reply.code(401);
       return reply.send({ error: "Invalid or expired token" });
     }
+
+    // ADMIN.AUTH.SECURITY.1: admin tokens are only valid while the account is
+    // active and the password has not changed since the token was issued.
+    if (user.kind === "admin") {
+      const admin = await resolveCurrentAdminSession(user);
+      if (!admin) {
+        request.log.warn("Admin session revoked or account inactive");
+        reply.code(401);
+        return reply.send({ error: "Invalid or expired token" });
+      }
+      user = { ...user, email: admin.email, role: admin.role };
+    }
+    (request as { user?: unknown }).user = user;
 
     if (isPlatformAdminRoute(url, method)) {
       const ok = await assertPlatformSuperadmin(request, reply);

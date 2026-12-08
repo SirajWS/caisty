@@ -28,6 +28,7 @@ import {
 import LoginPage from "../pages/LoginPage";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage";
+import AccountPage from "../pages/AccountPage";
 import DashboardPage from "../pages/DashboardPage";
 
 import CustomersListPage from "../pages/Customers/CustomersListPage";
@@ -69,6 +70,9 @@ function RequireAuth({ children }: { children: React.ReactElement }) {
           This console is limited to Super Admin accounts. Other admin roles
           cannot access platform administration in this phase.
         </p>
+        <p>
+          <Link to="/account">My Account · Change password</Link>
+        </p>
         <button
           type="button"
           className="admin-btn admin-btn--danger"
@@ -82,6 +86,15 @@ function RequireAuth({ children }: { children: React.ReactElement }) {
     );
   }
 
+  return children;
+}
+
+function RequireSignedIn({ children }: { children: React.ReactElement }) {
+  const { token } = useAuth();
+  const location = useLocation();
+  if (!token) {
+    return <Navigate to="/login" replace state={{ from: location }} />;
+  }
   return children;
 }
 
@@ -229,9 +242,9 @@ function AppShell({ children }: { children: React.ReactElement }) {
               <span className="admin-theme-toggle__label">{theme === "dark" ? "Light" : "Dark"}</span>
             </button>
 
-            <div className="admin-user-chip">
+            <Link to="/account" className="admin-user-chip" title="My Account · Change password">
               {user?.name || user?.email}
-            </div>
+            </Link>
 
             <button type="button" className="admin-btn admin-btn--danger" onClick={handleLogout}>
               Logout
@@ -261,6 +274,8 @@ function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      {/* ADMIN.AUTH.SECURITY.1: any signed-in admin role may change its own password. */}
+      <Route path="/account" element={<RequireSignedIn><AccountPage /></RequireSignedIn>} />
 
       <Route path="/" element={<ProtectedPage><DashboardPage /></ProtectedPage>} />
       <Route path="/customers" element={<ProtectedPage><CustomersListPage /></ProtectedPage>} />

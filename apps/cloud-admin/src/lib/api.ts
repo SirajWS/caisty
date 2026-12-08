@@ -15,6 +15,25 @@ export function buildAdminApiUrl(path: string): string {
 
 const TOKEN_KEY = "caisty.admin.token";
 
+const USER_KEY = "caisty.admin.user";
+
+/**
+ * ADMIN.AUTH.SECURITY.1 — an invalid or revoked admin session (401 on a request
+ * that carried a token) clears the stored session and returns to the login page.
+ */
+export function endAdminSession(reason: "expired" | "password-changed" = "expired"): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+    window.localStorage.removeItem(USER_KEY);
+  } catch {
+    /* ignore */
+  }
+  if (window.location.pathname !== "/login") {
+    window.location.replace(`/login?session=${reason}`);
+  }
+}
+
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
   try {
@@ -30,6 +49,10 @@ export async function fetchAdminInvoiceHtml(invoiceId: string): Promise<string> 
   if (!token) throw new Error("Nicht angemeldet");
   const url = buildAdminApiUrl(`/invoices/${encodeURIComponent(invoiceId)}/html`);
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (res.status === 401) {
+    endAdminSession();
+    throw new Error("Nicht autorisiert (401)");
+  }
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }
@@ -107,6 +130,9 @@ async function request<T>(
   });
 
   if (res.status === 401) {
+    if (token && !path.startsWith("/admin/auth/login")) {
+      endAdminSession();
+    }
     // Versuche Error-Message aus Response zu lesen
     try {
       const ct = res.headers.get("content-type") ?? "";

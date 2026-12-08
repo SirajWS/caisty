@@ -9,7 +9,7 @@ vi.mock("../../lib/adminUsersLookup.js", () => ({
   loadActiveAdminUser: mocks.loadActiveAdminUser,
 }));
 
-import { signAdminToken } from "../../lib/adminJwt.js";
+import { adminPasswordFingerprint, signAdminToken } from "../../lib/adminJwt.js";
 import { registerCloudApiAuthHook } from "../../lib/registerCloudApiAuthHook.js";
 import { registerLicensesRoutes } from "../licenses.js";
 
@@ -51,6 +51,7 @@ describe("DELETE /licenses/:id", () => {
           adminUserId: SUPERADMIN_ID,
           email: "siraj@caisty.com",
           role: "superadmin",
+          pwv: adminPasswordFingerprint("x"),
         })}`,
       },
     });

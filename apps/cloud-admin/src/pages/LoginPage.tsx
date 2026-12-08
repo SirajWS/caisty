@@ -27,6 +27,14 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  const sessionReason = new URLSearchParams(location.search).get("session");
+  const sessionNotice =
+    sessionReason === "password-changed"
+      ? "Password changed. All sessions were signed out — please sign in with your new password."
+      : sessionReason === "expired"
+        ? "Your session has expired or was revoked. Please sign in again."
+        : null;
+
   const from = (location.state as { from?: { pathname?: string } })?.from?.pathname || "/";
 
   async function handleSubmit(e: FormEvent) {
@@ -121,6 +129,7 @@ export default function LoginPage() {
             </div>
           </label>
 
+          {sessionNotice && !error ? <div className="ds-muted" role="status">{sessionNotice}</div> : null}
           {error ? <div className="login-error">{error}</div> : null}
 
           <button type="submit" className="login-button" disabled={loading}>
@@ -145,11 +154,10 @@ export default function LoginPage() {
                 type="button"
                 onClick={() => {
                   setEmail("siraj@caisty.com");
-                  setPassword("CaistyAdmin123!");
                 }}
                 style={{ fontSize: 11, padding: "4px 8px" }}
               >
-                Demo credentials
+                Demo e-mail
               </Button>
             ) : null}
           </div>

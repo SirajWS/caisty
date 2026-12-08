@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import jwt from "jsonwebtoken";
 
 import { env } from "../../config/env.js";
-import { signAdminToken, verifyAdminToken } from "../adminJwt.js";
+import { adminPasswordFingerprint, signAdminToken, verifyAdminToken } from "../adminJwt.js";
 import { signPortalToken } from "../portalJwt.js";
 import { authenticateBearer } from "../requestAuth.js";
 
@@ -12,6 +12,7 @@ describe("authenticateBearer", () => {
       adminUserId: "11111111-1111-1111-1111-111111111111",
       email: "siraj@caisty.com",
       role: "superadmin",
+      pwv: adminPasswordFingerprint("x"),
     });
     const user = authenticateBearer(token);
     expect(user.kind).toBe("admin");

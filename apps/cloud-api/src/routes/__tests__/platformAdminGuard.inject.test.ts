@@ -9,7 +9,7 @@ vi.mock("../../lib/adminUsersLookup.js", () => ({
   loadActiveAdminUser: mocks.loadActiveAdminUser,
 }));
 
-import { signAdminToken } from "../../lib/adminJwt.js";
+import { adminPasswordFingerprint, signAdminToken } from "../../lib/adminJwt.js";
 import { signPortalToken } from "../../lib/portalJwt.js";
 import { toPublicCustomer } from "../../lib/publicCustomer.js";
 import { registerCloudApiAuthHook } from "../../lib/registerCloudApiAuthHook.js";
@@ -27,6 +27,7 @@ function superadminToken() {
     adminUserId: SUPERADMIN_ID,
     email: "siraj@caisty.com",
     role: "superadmin",
+    pwv: adminPasswordFingerprint("x"),
   });
 }
 
@@ -35,6 +36,7 @@ function supportToken() {
     adminUserId: SUPPORT_ID,
     email: "support@caisty.com",
     role: "support",
+    pwv: adminPasswordFingerprint("x"),
   });
 }
 

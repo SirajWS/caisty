@@ -5,6 +5,9 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { apiPost } from "../lib/api";
 import { useAuth } from "../auth/AuthContext";
 
+/** ADMIN.AUTH.SECURITY.1 — matches the API minimum. */
+const MIN_PASSWORD_LENGTH = 12;
+
 type ResetPasswordResponse = {
   ok: boolean;
   message?: string;
@@ -57,8 +60,8 @@ export default function ResetPasswordPage() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
 
@@ -125,7 +128,7 @@ export default function ResetPasswordPage() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 autoComplete="new-password"
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
                 className="ds-input login-input"
                 style={{ paddingRight: 40 }}
               />
@@ -159,7 +162,7 @@ export default function ResetPasswordPage() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 autoComplete="new-password"
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
                 className="ds-input login-input"
                 style={{ paddingRight: 40 }}
               />

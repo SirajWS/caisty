@@ -1,4 +1,5 @@
 // apps/cloud-api/src/lib/adminJwt.ts
+import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
 
@@ -8,6 +9,12 @@ export interface AdminJwtPayload {
   adminUserId: string;
   email: string;
   role: AdminRole;
+  /**
+   * ADMIN.AUTH.SECURITY.1 — password-version fingerprint: keyed HMAC of the
+   * current password hash. Never the hash itself. A password change or reset
+   * changes the hash, so every earlier token stops matching immediately.
+   */
+  pwv: string;
 }
 
 const EXPIRES_IN = "7d";
@@ -43,6 +50,29 @@ const ADMIN_JWT_SECRET = resolveAdminJwtSecret(
   process.env.NODE_ENV,
 );
 
+const PWV_LENGTH = 32;
+
+/** Keyed, truncated fingerprint of the stored password hash (base64url). */
+export function adminPasswordFingerprint(passwordHash: string): string {
+  return crypto
+    .createHmac("sha256", ADMIN_JWT_SECRET)
+    .update(`caisty-admin-pwv:v1:${passwordHash}`)
+    .digest("base64url")
+    .slice(0, PWV_LENGTH);
+}
+
+/** Timing-safe comparison of a token fingerprint against the stored hash. */
+export function adminPasswordFingerprintMatches(
+  pwv: string,
+  passwordHash: string,
+): boolean {
+  if (typeof pwv !== "string" || typeof passwordHash !== "string") return false;
+  const expected = Buffer.from(adminPasswordFingerprint(passwordHash), "utf8");
+  const actual = Buffer.from(pwv, "utf8");
+  if (actual.length !== expected.length) return false;
+  return crypto.timingSafeEqual(actual, expected);
+}
+
 export function isAdminJwtPayload(value: unknown): value is AdminJwtPayload {
   if (!value || typeof value !== "object") return false;
   const v = value as Record<string, unknown>;
@@ -51,11 +81,16 @@ export function isAdminJwtPayload(value: unknown): value is AdminJwtPayload {
   if (v.role !== "superadmin" && v.role !== "admin" && v.role !== "support") {
     return false;
   }
+  // Legacy tokens without a password-version fingerprint are rejected.
+  if (typeof v.pwv !== "string" || v.pwv.length !== PWV_LENGTH) return false;
   return true;
 }
 
 export function signAdminToken(payload: AdminJwtPayload): string {
-  return jwt.sign(payload, ADMIN_JWT_SECRET, { expiresIn: EXPIRES_IN });
+  const { adminUserId, email, role, pwv } = payload;
+  return jwt.sign({ adminUserId, email, role, pwv }, ADMIN_JWT_SECRET, {
+    expiresIn: EXPIRES_IN,
+  });
 }
 
 export function verifyAdminToken(token: string): AdminJwtPayload {

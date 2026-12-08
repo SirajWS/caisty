@@ -58,13 +58,13 @@ Vor dem Deployment von Code, der Phase 7 Sprint 3.1+ enthält, muss **`027_pos_o
 
 ```bash
 cd apps/cloud-api
-pnpm db:seed:admin
+# Initial password in a private file (one line, at least 12 characters), never on the command line:
+pnpm db:seed:admin -- --password-file /path/to/initial-admin-password.txt
 ```
 
-Das legt u.a. an:
-
-- **admin@caisty.com** – Passwort: **CaistyAdmin123!**
-- siraj@caisty.com, support@caisty.com (gleiches Passwort)
+Legt nur **fehlende** Konten an (admin@caisty.com, siraj@caisty.com, support@caisty.com) mit dem Passwort aus der
+Datei; bestehende Konten (Passwort, Rolle, Rechte) bleibt unverändert. Das Passwort wird nie ausgegeben.
+Datei danach löschen und das Passwort nach der ersten Anmeldung ändern (SEED.ADMIN.PASSWORD.1).
 
 ---
 
@@ -94,7 +94,7 @@ Admin-App läuft auf http://localhost:5175.
 
 - URL: **http://localhost:5175/login**
 - E-Mail: **admin@caisty.com**
-- Passwort: **CaistyAdmin123!**
+- Passwort: das Passwort aus der Seed-Passwortdatei (bzw. das danach geänderte)
 
 ---
 
@@ -103,3 +103,9 @@ Admin-App läuft auf http://localhost:5175.
 - Im **Terminal der cloud-api** steht die genaue Fehlermeldung (z.B. DB-Fehler).
 - In **Development** steht die Fehlermeldung auch in der Login-Fehlermeldung im Browser.
 - Prüfen: Ist PostgreSQL erreichbar? Stimmt `DATABASE_URL` in `.env`? Wurden `pnpm db:migrate` und `pnpm db:seed:admin` ohne Fehler ausgeführt?
+
+## Changing an admin password (ADMIN.AUTH.SECURITY.1)
+
+- Signed-in admins change their own password under **My Account** (`/account`, click the name chip; non-superadmins use the link on the restriction screen). Current password required; new password 12–128 characters; 5 failed attempts per 15 minutes per account are allowed.
+- A password change or reset revokes every existing session of that account (tokens carry a keyed password fingerprint). Tokens issued before this change are rejected; sign in again.
+- Reset links are delivered by e-mail only. They are never returned in API responses or logged. Without SMTP configured, use My Account instead.

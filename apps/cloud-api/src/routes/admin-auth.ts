@@ -1,11 +1,25 @@
 // apps/cloud-api/src/routes/admin-auth.ts
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db/client.js";
-import { adminUsers } from "../db/schema/adminUsers.js";
+import { adminUsers, type AdminUser } from "../db/schema/adminUsers.js";
 import { adminPasswordResets } from "../db/schema/adminPasswordResets.js";
 import { eq, and, sql, isNull } from "drizzle-orm";
 import { verifyPassword, hashPassword } from "../lib/passwords.js";
-import { signAdminToken, verifyAdminToken, type AdminJwtPayload } from "../lib/adminJwt.js";
+import {
+  adminPasswordFingerprint,
+  signAdminToken,
+  verifyAdminToken,
+  type AdminJwtPayload,
+} from "../lib/adminJwt.js";
+import {
+  ADMIN_PASSWORD_MAX_LENGTH,
+  ADMIN_PASSWORD_MIN_LENGTH,
+  adminChangePasswordFailureLimiter,
+  adminResetEmailLimiter,
+  adminResetIpLimiter,
+  type SlidingWindowLimiter,
+} from "../lib/adminAuthRateLimit.js";
+import { resolveCurrentAdminSession } from "../lib/adminSession.js";
 import crypto from "node:crypto";
 import { addHours } from "date-fns";
 import { env } from "../config/env.js";
@@ -34,11 +48,11 @@ function generateToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
-function hashToken(token: string): string {
+export function hashResetToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-// Middleware: Admin-Auth prüfen
+// Middleware: Admin-Auth prüfen (Signatur/Payload; Kontostatus prüft der globale Auth-Hook)
 export function getAdminAuth(request: FastifyRequest): AdminJwtPayload | null {
   const authHeader = request.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -70,7 +84,142 @@ export function requireSuperadmin(request: FastifyRequest): AdminJwtPayload {
   return admin;
 }
 
-export async function registerAdminAuthRoutes(app: FastifyInstance) {
+type DbWriter = Pick<typeof db, "update">;
+
+/**
+ * ADMIN.AUTH.SECURITY.1 — single-use claim: only an unused, unexpired token row
+ * is updated, in one statement, so a token can be redeemed at most once.
+ */
+export function claimResetTokenQuery(database: DbWriter, tokenHash: string) {
+  return database
+    .update(adminPasswordResets)
+    .set({ usedAt: new Date() })
+    .where(
+      and(
+        eq(adminPasswordResets.tokenHash, tokenHash),
+        isNull(adminPasswordResets.usedAt),
+        sql`${adminPasswordResets.expiresAt} > NOW()`,
+      ),
+    )
+    .returning({ adminUserId: adminPasswordResets.adminUserId });
+}
+
+class ResetRejected extends Error {}
+
+export interface AdminAuthStore {
+  findAdminByEmail(email: string): Promise<AdminUser | null>;
+  /** Invalidates earlier unused tokens of the account and stores the new hash. */
+  issueResetToken(adminUserId: string, tokenHash: string, expiresAt: Date): Promise<void>;
+  /** Claims the token and sets the password atomically; null when not redeemable. */
+  redeemResetToken(tokenHash: string, passwordHash: string): Promise<string | null>;
+  /**
+   * Replaces the hash only if it is still the one that was verified (no lost
+   * update with a concurrent change/reset); false when nothing was updated.
+   */
+  replacePasswordHash(adminUserId: string, expectedHash: string, newHash: string): Promise<boolean>;
+}
+
+export const dbAdminAuthStore: AdminAuthStore = {
+  async findAdminByEmail(email) {
+    const [admin] = await db
+      .select()
+      .from(adminUsers)
+      .where(eq(adminUsers.email, email))
+      .limit(1);
+    return admin ?? null;
+  },
+
+  async issueResetToken(adminUserId, tokenHash, expiresAt) {
+    await db.transaction(async (tx) => {
+      await tx
+        .update(adminPasswordResets)
+        .set({ usedAt: new Date() })
+        .where(
+          and(
+            eq(adminPasswordResets.adminUserId, adminUserId),
+            isNull(adminPasswordResets.usedAt),
+          ),
+        );
+      await tx.insert(adminPasswordResets).values({ adminUserId, tokenHash, expiresAt });
+    });
+  },
+
+  async replacePasswordHash(adminUserId, expectedHash, newHash) {
+    const updated = await db
+      .update(adminUsers)
+      .set({ passwordHash: newHash, updatedAt: new Date() })
+      .where(
+        and(
+          eq(adminUsers.id, adminUserId),
+          eq(adminUsers.isActive, true),
+          eq(adminUsers.passwordHash, expectedHash),
+        ),
+      )
+      .returning({ id: adminUsers.id });
+    return updated.length === 1;
+  },
+
+  async redeemResetToken(tokenHash, passwordHash) {
+    try {
+      return await db.transaction(async (tx) => {
+        const [claimed] = await claimResetTokenQuery(tx, tokenHash);
+        if (!claimed) return null;
+
+        const [updated] = await tx
+          .update(adminUsers)
+          .set({ passwordHash, updatedAt: new Date() })
+          .where(and(eq(adminUsers.id, claimed.adminUserId), eq(adminUsers.isActive, true)))
+          .returning({ id: adminUsers.id });
+        // Inactive/missing account: undo the token claim as well.
+        if (!updated) throw new ResetRejected();
+
+        // Any other outstanding reset tokens for this account become unusable.
+        await tx
+          .update(adminPasswordResets)
+          .set({ usedAt: new Date() })
+          .where(
+            and(
+              eq(adminPasswordResets.adminUserId, claimed.adminUserId),
+              isNull(adminPasswordResets.usedAt),
+            ),
+          );
+        return claimed.adminUserId;
+      });
+    } catch (err) {
+      if (err instanceof ResetRejected) return null;
+      throw err;
+    }
+  },
+};
+
+async function sendResetEmailDefault(to: string, resetLink: string): Promise<void> {
+  const { sendAdminPasswordResetEmail } = await import("../lib/email.js");
+  await sendAdminPasswordResetEmail(to, resetLink);
+}
+
+export type AdminAuthRouteDeps = {
+  store?: AdminAuthStore;
+  sendResetEmail?: (to: string, resetLink: string) => Promise<void>;
+  resolveSession?: typeof resolveCurrentAdminSession;
+  ipLimiter?: SlidingWindowLimiter;
+  emailLimiter?: SlidingWindowLimiter;
+  changeFailureLimiter?: SlidingWindowLimiter;
+};
+
+const RESET_REQUEST_MESSAGE =
+  "Wenn ein Konto mit dieser E-Mail existiert, haben wir dir einen Link zum Zurücksetzen des Passworts gesendet.";
+
+export async function registerAdminAuthRoutes(
+  app: FastifyInstance,
+  deps: AdminAuthRouteDeps = {},
+) {
+  const store = deps.store ?? dbAdminAuthStore;
+  const sendResetEmail = deps.sendResetEmail ?? sendResetEmailDefault;
+  const resolveSession = deps.resolveSession ?? resolveCurrentAdminSession;
+  const ipLimiter = deps.ipLimiter ?? adminResetIpLimiter;
+  const emailLimiter = deps.emailLimiter ?? adminResetEmailLimiter;
+  const changeFailureLimiter = deps.changeFailureLimiter ?? adminChangePasswordFailureLimiter;
+
   // POST /admin/auth/login
   app.post("/admin/auth/login", async (request, reply) => {
     const body = request.body as { email?: string; password?: string };
@@ -84,11 +233,8 @@ export async function registerAdminAuthRoutes(app: FastifyInstance) {
     }
 
     try {
-      const [admin] = await db
-        .select()
-        .from(adminUsers)
-        .where(and(eq(adminUsers.email, email), eq(adminUsers.isActive, true)))
-        .limit(1);
+      const found = await store.findAdminByEmail(email);
+      const admin = found && found.isActive ? found : null;
 
       if (!admin) {
         reply.code(401);
@@ -105,6 +251,7 @@ export async function registerAdminAuthRoutes(app: FastifyInstance) {
         adminUserId: admin.id,
         email: admin.email,
         role: admin.role,
+        pwv: adminPasswordFingerprint(admin.passwordHash),
       });
 
       return {
@@ -140,72 +287,49 @@ export async function registerAdminAuthRoutes(app: FastifyInstance) {
       return { ok: false, error: "E-Mail ist erforderlich" };
     }
 
+    // Rate limits apply before the account lookup (no enumeration signal).
+    const ipAllowed = ipLimiter.hit(`ip:${request.ip}`);
+    const emailAllowed = emailLimiter.hit(`email:${email}`);
+    if (!ipAllowed || !emailAllowed) {
+      app.log.warn("Admin password reset request rate-limited");
+      reply.code(429);
+      return { ok: false, error: "Zu viele Anfragen. Bitte später erneut versuchen." };
+    }
+
     try {
-      const [admin] = await db
-        .select()
-        .from(adminUsers)
-        .where(eq(adminUsers.email, email))
-        .limit(1);
+      const admin = await store.findAdminByEmail(email);
 
-      // E-Mail-Enumeration verhindern: Immer "OK" zurückgeben
+      // E-Mail-Enumeration verhindern: identische Antwort, kein Warten auf den Mailversand.
       if (!admin || !admin.isActive) {
-        app.log.info({ email }, "Forgot password request for non-existent or inactive admin - returning OK");
-        return {
-          ok: true,
-          message: "Wenn ein Konto mit dieser E-Mail existiert, haben wir dir einen Link zum Zurücksetzen des Passworts gesendet.",
-        };
+        app.log.info("Admin password reset requested for unknown or inactive account");
+        return { ok: true, message: RESET_REQUEST_MESSAGE };
       }
-
-      // Alte, unbenutzte Tokens invalidieren
-      await db
-        .update(adminPasswordResets)
-        .set({ usedAt: new Date() })
-        .where(
-          and(
-            eq(adminPasswordResets.adminUserId, admin.id),
-            isNull(adminPasswordResets.usedAt),
-            sql`${adminPasswordResets.expiresAt} > NOW()`
-          )
-        );
 
       const token = generateToken();
-      const tokenHash = hashToken(token);
-      const expiresAt = addHours(new Date(), 1); // 1 Stunde gültig
+      await store.issueResetToken(admin.id, hashResetToken(token), addHours(new Date(), 1));
 
-      await db.insert(adminPasswordResets).values({
-        adminUserId: admin.id,
-        tokenHash,
-        expiresAt,
-      });
-
-      // Admin-Reset-Link nutzt eigene Basis-URL (ADMIN_BASE_URL)
+      // ADMIN.AUTH.SECURITY.1: the link carries the token. It is delivered by
+      // e-mail only — never returned in a response and never logged.
       const adminBaseUrl = env.ADMIN_BASE_URL || "http://localhost:5175";
       const resetLink = `${adminBaseUrl}/reset-password?token=${encodeURIComponent(token)}`;
-      
-      app.log.info({ email, tokenHash: tokenHash.substring(0, 8) + "..." }, "Admin password reset link generated"); // OPS.LOG.1: never log the link (it carries the token)
+      app.log.info({ adminUserId: admin.id }, "Admin password reset token issued");
 
-      // E-Mail senden
-      try {
-        const { sendAdminPasswordResetEmail } = await import("../lib/email.js");
-        await sendAdminPasswordResetEmail(admin.email, resetLink);
-        app.log.info({ email }, "Admin password reset email sent");
-      } catch (emailError) {
-        app.log.error({ err: emailError, email }, "Failed to send admin password reset email");
-        // E-Mail-Fehler sollte den Request nicht abbrechen, aber wir loggen es
-        // In Development: Link trotzdem zurückgeben
-        if (env.NODE_ENV === "development") {
-          app.log.warn("Email sending failed, but returning link in development"); // OPS.LOG.1: link not logged
-        }
-      }
+      // Versand im Hintergrund: Antwortzeit unabhängig davon, ob das Konto existiert.
+      void sendResetEmail(admin.email, resetLink).then(
+        () => app.log.info({ adminUserId: admin.id }, "Admin password reset email sent"),
+        (emailError: unknown) =>
+          app.log.error(
+            {
+              adminUserId: admin.id,
+              errorName: emailError instanceof Error ? emailError.name : "Error",
+            },
+            "Failed to send admin password reset email",
+          ),
+      );
 
-      return {
-        ok: true,
-        message: "Wenn ein Konto mit dieser E-Mail existiert, haben wir dir einen Link zum Zurücksetzen des Passworts gesendet.",
-        // In Development: Link zurückgeben (für Testing, auch wenn E-Mail fehlschlägt)
-        ...(env.NODE_ENV === "development" && { resetLink }),
-      };
+      return { ok: true, message: RESET_REQUEST_MESSAGE };
     } catch (err) {
-      app.log.error({ err, email }, "Error in admin forgot password");
+      app.log.error({ err }, "Error in admin forgot password");
       reply.code(500);
       return { ok: false, error: "Fehler beim Verarbeiten der Anfrage" };
     }
@@ -217,67 +341,29 @@ export async function registerAdminAuthRoutes(app: FastifyInstance) {
     const token = typeof body?.token === "string" ? body.token.trim() : "";
     const newPassword = typeof body?.newPassword === "string" ? body.newPassword : "";
 
-    if (!token || !newPassword || newPassword.length < 6) {
+    if (
+      !token ||
+      newPassword.length < ADMIN_PASSWORD_MIN_LENGTH ||
+      newPassword.length > ADMIN_PASSWORD_MAX_LENGTH
+    ) {
       reply.code(400);
-      return { ok: false, error: "Token und neues Passwort (min. 6 Zeichen) sind erforderlich" };
+      return {
+        ok: false,
+        error: `Token und neues Passwort (min. ${ADMIN_PASSWORD_MIN_LENGTH} Zeichen) sind erforderlich`,
+      };
     }
 
     try {
-      const tokenHash = hashToken(token);
-      app.log.info({ tokenHash: tokenHash.substring(0, 8) + "...", tokenLength: token.length }, "Checking admin reset token");
+      const passwordHash = await hashPassword(newPassword);
+      const adminUserId = await store.redeemResetToken(hashResetToken(token), passwordHash);
 
-      const [resetEntry] = await db
-        .select()
-        .from(adminPasswordResets)
-        .where(
-          and(
-            eq(adminPasswordResets.tokenHash, tokenHash),
-            isNull(adminPasswordResets.usedAt),
-            sql`${adminPasswordResets.expiresAt} > NOW()`
-          )
-        )
-        .limit(1);
-
-      if (!resetEntry) {
-        // Debug: Prüfe, ob Token existiert, aber abgelaufen oder verwendet
-        const [anyEntry] = await db
-          .select()
-          .from(adminPasswordResets)
-          .where(eq(adminPasswordResets.tokenHash, tokenHash))
-          .limit(1);
-        
-        if (anyEntry) {
-          const isExpired = anyEntry.expiresAt.getTime() < Date.now();
-          const isUsed = anyEntry.usedAt !== null;
-          app.log.warn({ 
-            isExpired, 
-            isUsed, 
-            expiresAt: anyEntry.expiresAt.toISOString(),
-            usedAt: anyEntry.usedAt?.toISOString() || null,
-          }, "Token found but invalid (expired or used)");
-        } else {
-          app.log.warn({ tokenHash: tokenHash.substring(0, 8) + "..." }, "Token not found in database");
-        }
-        
+      if (!adminUserId) {
+        app.log.warn("Admin password reset rejected: invalid, used or expired token");
         reply.code(400);
         return { ok: false, error: "Ungültiger oder abgelaufener Token" };
       }
 
-      app.log.info({ adminUserId: resetEntry.adminUserId }, "Admin reset token validated successfully");
-
-      // Token als verwendet markieren
-      await db
-        .update(adminPasswordResets)
-        .set({ usedAt: new Date() })
-        .where(eq(adminPasswordResets.id, resetEntry.id));
-
-      // Passwort aktualisieren
-      const passwordHash = await hashPassword(newPassword);
-      await db
-        .update(adminUsers)
-        .set({ passwordHash, updatedAt: new Date() })
-        .where(eq(adminUsers.id, resetEntry.adminUserId));
-
+      app.log.info({ adminUserId }, "Admin password reset completed; existing sessions revoked");
       return { ok: true, message: "Passwort wurde erfolgreich zurückgesetzt" };
     } catch (err) {
       app.log.error({ err }, "Error in admin reset password");
@@ -286,36 +372,83 @@ export async function registerAdminAuthRoutes(app: FastifyInstance) {
     }
   });
 
-  // GET /admin/auth/me
+  // POST /admin/auth/change-password — signed-in admin, current password required.
+  // Success changes the hash, so every existing session (this one included) ends.
+  app.post("/admin/auth/change-password", async (request, reply) => {
+    const payload = getAdminAuth(request);
+    const admin = payload ? await resolveSession(payload) : null;
+    if (!payload || !admin) {
+      reply.code(401);
+      return { ok: false, error: "Unauthorized" };
+    }
+
+    const body = request.body as { currentPassword?: unknown; newPassword?: unknown };
+    const currentPassword = typeof body?.currentPassword === "string" ? body.currentPassword : "";
+    const newPassword = typeof body?.newPassword === "string" ? body.newPassword : "";
+
+    if (
+      !currentPassword ||
+      newPassword.length < ADMIN_PASSWORD_MIN_LENGTH ||
+      newPassword.length > ADMIN_PASSWORD_MAX_LENGTH
+    ) {
+      reply.code(400);
+      return {
+        ok: false,
+        error: `Aktuelles Passwort und neues Passwort (${ADMIN_PASSWORD_MIN_LENGTH}–${ADMIN_PASSWORD_MAX_LENGTH} Zeichen) sind erforderlich`,
+      };
+    }
+
+    const limitKey = `admin:${admin.id}`;
+    if (changeFailureLimiter.isBlocked(limitKey)) {
+      app.log.warn({ adminUserId: admin.id }, "Admin change-password rate-limited");
+      reply.code(429);
+      return { ok: false, error: "Zu viele Fehlversuche. Bitte später erneut versuchen." };
+    }
+
+    try {
+      // 400 (not 401) so a wrong current password does not end the session.
+      if (!(await verifyPassword(currentPassword, admin.passwordHash))) {
+        changeFailureLimiter.hit(limitKey);
+        app.log.warn({ adminUserId: admin.id }, "Admin change-password: current password incorrect");
+        reply.code(400);
+        return { ok: false, error: "Aktuelles Passwort ist falsch" };
+      }
+      if (await verifyPassword(newPassword, admin.passwordHash)) {
+        reply.code(400);
+        return { ok: false, error: "Das neue Passwort muss sich vom aktuellen unterscheiden" };
+      }
+
+      const newHash = await hashPassword(newPassword);
+      const changed = await store.replacePasswordHash(admin.id, admin.passwordHash, newHash);
+      if (!changed) {
+        reply.code(409);
+        return { ok: false, error: "Passwort wurde zwischenzeitlich geändert. Bitte erneut anmelden." };
+      }
+
+      changeFailureLimiter.clear(limitKey);
+      app.log.info({ adminUserId: admin.id }, "Admin password changed; existing sessions revoked");
+      return { ok: true, reauthenticate: true };
+    } catch (err) {
+      app.log.error({ adminUserId: admin.id, errorName: err instanceof Error ? err.name : "Error" }, "Error in admin change password");
+      reply.code(500);
+      return { ok: false, error: "Fehler beim Ändern des Passworts" };
+    }
+  });
+
+  // GET /admin/auth/me — token valid AND account active AND password unchanged.
   app.get("/admin/auth/me", async (request, reply) => {
     try {
-      const adminPayload = requireAdminAuth(request);
-
-      const [admin] = await db
-        .select({
-          id: adminUsers.id,
-          email: adminUsers.email,
-          name: adminUsers.name,
-          role: adminUsers.role,
-        })
-        .from(adminUsers)
-        .where(and(eq(adminUsers.id, adminPayload.adminUserId), eq(adminUsers.isActive, true)))
-        .limit(1);
-
-      if (!admin) {
-        reply.code(404);
-        return { ok: false, error: "Admin-User nicht gefunden" };
-      }
+      const payload = requireAdminAuth(request);
+      const admin = await resolveSession(payload);
+      if (!admin) throw new Error("Unauthorized");
 
       return {
         ok: true,
-        user: admin,
+        user: { id: admin.id, email: admin.email, name: admin.name, role: admin.role },
       };
-    } catch (err) {
-      app.log.error({ err }, "Error in admin /me");
+    } catch {
       reply.code(401);
       return { ok: false, error: "Unauthorized" };
     }
   });
 }
-

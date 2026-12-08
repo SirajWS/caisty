@@ -8,7 +8,6 @@ type ForgotPasswordResponse = {
   ok: boolean;
   message?: string;
   error?: string;
-  resetLink?: string;
 };
 
 function LoginBrand({ subtitle }: { subtitle: string }) {
@@ -33,7 +32,6 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [resetLink, setResetLink] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -51,14 +49,9 @@ export default function ForgotPasswordPage() {
         return;
       }
 
+      // ADMIN.AUTH.SECURITY.1: the reset link is delivered by e-mail only.
       setSuccess(true);
-
-      if (res.resetLink) {
-        setResetLink(res.resetLink);
-        console.log("Reset link received:", res.resetLink);
-      }
     } catch (err: any) {
-      console.error(err);
       setError(err.message || "Failed to request reset link.");
     } finally {
       setLoading(false);
@@ -75,33 +68,6 @@ export default function ForgotPasswordPage() {
             If an account exists for this email, we sent a link to reset your
             password.
           </p>
-
-          {resetLink && (
-            <div
-              style={{
-                padding: 16,
-                background: "var(--admin-accent-soft)",
-                border: "1px solid color-mix(in srgb, var(--brand) 35%, transparent)",
-                borderRadius: 8,
-                marginBottom: 24,
-                textAlign: "left",
-              }}
-            >
-              <p
-                style={{
-                  fontSize: 12,
-                  color: "var(--brand)",
-                  marginBottom: 8,
-                  fontWeight: 500,
-                }}
-              >
-                Development mode: reset link
-              </p>
-              <a href={resetLink} className="ds-link" style={{ fontSize: 12, wordBreak: "break-all" }}>
-                {resetLink}
-              </a>
-            </div>
-          )}
 
           <Link to="/login" className="login-link">
             ← Back to sign in

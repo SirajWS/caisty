@@ -7,7 +7,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import jwt from "jsonwebtoken";
 
 import { env } from "../../../config/env.js";
-import { verifyAdminToken, signAdminToken } from "../../adminJwt.js";
+import { verifyAdminToken, adminPasswordFingerprint, signAdminToken } from "../../adminJwt.js";
 import { verifyCatalogGrant, signCatalogGrant } from "../../catalogGrant.js";
 import { verifyPortalToken, signPortalToken } from "../../portalJwt.js";
 import { verifyRefundGrant, signRefundGrant } from "../../refundGrant.js";
@@ -706,6 +706,7 @@ describe("EMP.1b.2 token isolation", () => {
       adminUserId: "admin-1",
       email: "admin@example.com",
       role: "superadmin",
+      pwv: adminPasswordFingerprint("x"),
     });
     expect(verifyAdminToken(admin).adminUserId).toBe("admin-1");
   });

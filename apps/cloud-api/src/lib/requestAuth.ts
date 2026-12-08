@@ -31,6 +31,7 @@ export function authenticateBearer(token: string): RequestAuthUser {
       adminUserId: admin.adminUserId,
       email: admin.email,
       role: admin.role as AdminRole,
+      pwv: admin.pwv,
       isAdmin: true,
     };
   } catch {
