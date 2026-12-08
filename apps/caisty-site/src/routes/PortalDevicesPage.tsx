@@ -26,6 +26,11 @@ import { DeviceLifecycleCard } from "../components/devices/DeviceLifecycleCard";
 import { DeviceEmptyState } from "../components/devices/DeviceEmptyState";
 import { DevicesFooter } from "../components/devices/DevicesFooter";
 import { DeviceConfirmDialog } from "../components/devices/DeviceConfirmDialog";
+import {
+  approvalDialogNotice,
+  approvedToastText,
+  type SeatSnapshot,
+} from "../lib/devices/deviceSeatDisplay";
 import { portalPageShell, portalPageSubtitle, portalPageTitle } from "../lib/portalUi";
 import { DeviceAssignedEmployees } from "../components/devices/DeviceAssignedEmployees";
 import { assignmentDeviceIds } from "../lib/devices/deviceEmployeeAssignments";
@@ -46,6 +51,9 @@ const PortalDevicesPage: React.FC = () => {
   const [dialog, setDialog] = React.useState<DeviceDialogState>(null);
   const [dialogError, setDialogError] = React.useState<string | null>(null);
   const [dialogBusy, setDialogBusy] = React.useState(false);
+  // DEVICE.SEATS.DISPLAY.1: seat numbers frozen when the dialog opens, so the
+  // refresh that follows an approval never feeds back into the open dialog.
+  const [dialogSeats, setDialogSeats] = React.useState<SeatSnapshot | null>(null);
   const [actionToast, setActionToast] = React.useState<string | null>(null);
   // EMP.DEVICE.2: rename dialog (owner-only; Cloud is authoritative).
   const [rename, setRename] = React.useState<{
@@ -132,6 +140,7 @@ const PortalDevicesPage: React.FC = () => {
   const closeDialog = React.useCallback(() => {
     if (dialogBusy) return;
     setDialog(null);
+    setDialogSeats(null);
     setDialogError(null);
   }, [dialogBusy]);
 
@@ -139,9 +148,14 @@ const PortalDevicesPage: React.FC = () => {
     (deviceId: string, deviceName: string, kind: DeviceDialogState extends null ? never : NonNullable<DeviceDialogState>["kind"]) => {
       if (mgmt.actionBusyDeviceId) return;
       setDialogError(null);
+      setDialogSeats({
+        unlimitedDevices: state.seats.unlimitedDevices,
+        maxDevices: state.seats.maxDevices,
+        usedDevices: state.seats.usedDevices,
+      });
       setDialog({ deviceId, deviceName, kind });
     },
-    [mgmt.actionBusyDeviceId],
+    [mgmt.actionBusyDeviceId, state.seats],
   );
 
   const confirmDialog = React.useCallback(async () => {
@@ -149,11 +163,15 @@ const PortalDevicesPage: React.FC = () => {
     setDialogBusy(true);
     setDialogError(null);
     try {
-      await mgmt.runAction(dialog.deviceId, dialog.kind as PortalDeviceActionKind);
+      const response = await mgmt.runAction(
+        dialog.deviceId,
+        dialog.kind as PortalDeviceActionKind,
+      );
       setDialog(null);
+      setDialogSeats(null);
       setActionToast(
         dialog.kind === "approve"
-          ? d.actionApprove
+          ? approvedToastText(d.actionApprove, response, t.deviceSeats)
           : dialog.kind === "reject"
             ? d.actionReject
             : dialog.kind === "block"
@@ -167,11 +185,13 @@ const PortalDevicesPage: React.FC = () => {
       setDialogError(message);
       if (err instanceof PortalDeviceApiError && err.shouldReload) {
         await mgmt.reload();
+        // Back to the live (refreshed) seat numbers after a failed action.
+        setDialogSeats(null);
       }
     } finally {
       setDialogBusy(false);
     }
-  }, [dialog, dialogBusy, mgmt, errorLabels, limitHint, d]);
+  }, [dialog, dialogBusy, mgmt, errorLabels, limitHint, d, t.deviceSeats]);
 
   const openRename = React.useCallback(
     (deviceId: string) => {
@@ -224,24 +244,14 @@ const PortalDevicesPage: React.FC = () => {
 
   const dialogContent = React.useMemo(() => {
     if (!dialog) return null;
-    const seats = state.seats;
-    const used = seats.usedDevices;
-    const max = seats.maxDevices ?? 0;
-    const remaining = seats.unlimitedDevices
-      ? "∞"
-      : String(Math.max(0, (seats.maxDevices ?? 0) - seats.usedDevices));
+    const seats = dialogSeats ?? state.seats;
 
     switch (dialog.kind) {
       case "approve":
         return {
           title: d.dialogApproveTitle,
           description: d.dialogApproveDescription,
-          notice: seats.unlimitedDevices
-            ? d.dialogApproveNoticeUnlimited.replace("{{used}}", String(used))
-            : d.dialogApproveNotice
-                .replace("{{used}}", String(used))
-                .replace("{{max}}", String(max))
-                .replace("{{remaining}}", remaining),
+          notice: approvalDialogNotice(seats, t.deviceSeats),
           confirm: d.dialogApproveConfirm,
           variant: "default" as const,
         };
@@ -278,7 +288,7 @@ const PortalDevicesPage: React.FC = () => {
           variant: "destructive" as const,
         };
     }
-  }, [dialog, d, state.seats]);
+  }, [dialog, d, state.seats, dialogSeats, t.deviceSeats]);
 
   const cardLabels = {
     type: d.colType,

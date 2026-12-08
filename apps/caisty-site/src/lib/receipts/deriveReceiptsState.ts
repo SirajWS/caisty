@@ -5,6 +5,12 @@ import { financialCurrencyScope } from "../portal/financialCurrencyScope";
 import { derivePosPaymentBreakdown } from "../portal/derivePosPaymentBreakdown";
 import { readPortalPosFinancial } from "../portal/posFinancial";
 import { getReceiptsCountKpiLabel, mapReceiptsPeriodToApi } from "./receiptsPeriod";
+import {
+  presentFiscalStatus,
+  type FiscalConfigInput,
+  type FiscalStatusLabels,
+  type WithFiscalConfig,
+} from "../fiscal/fiscalStatusPresentation";
 import type {
   DeriveReceiptsInput,
   ReceiptEventRow,
@@ -62,10 +68,16 @@ function formatStatusLabel(status: string, t: DeriveReceiptsInput["t"]): string 
   }
 }
 
-function formatFiscalStatus(status: string, dash: string): string {
-  const s = status.trim();
-  if (!s) return dash;
-  return s.charAt(0).toUpperCase() + s.slice(1);
+// FISCAL.STATUS.1: the stored status is presented through the organization's fiscal
+// configuration (no raw "pending" where no fiscal integration exists).
+function formatFiscalStatus(
+  status: string,
+  dash: string,
+  config: FiscalConfigInput | null | undefined,
+  labels: FiscalStatusLabels,
+): string {
+  if (!status.trim() && !config) return dash;
+  return presentFiscalStatus({ config, storedStatus: status, labels }).label;
 }
 
 function formatPrintStatus(
@@ -225,7 +237,7 @@ function derivePayments(input: DeriveReceiptsInput): ReceiptPaymentCard[] {
 
 function mapReceiptRow(
   receipt: NonNullable<DeriveReceiptsInput["data"]["page"]>["receipts"][number],
-  input: DeriveReceiptsInput,
+  input: WithFiscalConfig<DeriveReceiptsInput>,
 ): ReceiptTableRow {
   const dash = input.t.labels.dash;
   const timezone = input.data.page?.timezone ?? "Europe/Berlin";
@@ -263,7 +275,12 @@ function mapReceiptRow(
         : receipt.amountCents - (receipt.refundedAmountCents ?? 0),
     status: formatStatusLabel(receipt.status, input.t),
     statusRaw: receipt.status,
-    fiscal: formatFiscalStatus(receipt.fiscalStatus, dash),
+    fiscal: formatFiscalStatus(
+      receipt.fiscalStatus,
+      dash,
+      input.fiscalConfig,
+      input.t.fiscalStatus,
+    ),
     printCount: unknownPrint ? input.t.receipts.printStatusUnknown : String(receipt.printCount),
     reprintCount: unknownPrint
       ? input.t.receipts.printStatusUnknown
@@ -365,7 +382,9 @@ function derivePrintStats(input: DeriveReceiptsInput) {
   };
 }
 
-export function deriveReceiptsState(input: DeriveReceiptsInput): ReceiptsDerivedState {
+export function deriveReceiptsState(
+  input: WithFiscalConfig<DeriveReceiptsInput>,
+): ReceiptsDerivedState {
   const page = input.data.page;
   const receipts =
     page?.receipts.map((receipt) => mapReceiptRow(receipt, input)) ?? [];

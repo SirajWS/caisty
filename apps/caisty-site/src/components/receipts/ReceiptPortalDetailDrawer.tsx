@@ -10,6 +10,14 @@ import {
   receiptIssuerView,
   type ReceiptIssuerLabels,
 } from "../../lib/receipts/receiptIssuer";
+import { useLanguage } from "../../lib/LanguageContext";
+import { getPortalTranslations } from "../../lib/translations";
+import {
+  presentFiscalStatus,
+  type FiscalConfigInput,
+  type FiscalStatusLabels,
+  type FiscalTone,
+} from "../../lib/fiscal/fiscalStatusPresentation";
 import { OrderPaymentBadge } from "../orders/OrderPaymentBadge";
 import { OrderTimeline, type CaistyActivityEvent } from "../orders/OrderTimeline";
 import type { ReceiptEventRow } from "../../lib/receipts/types";
@@ -20,17 +28,11 @@ import {
   vatRateLabel,
 } from "../../lib/receipts/receiptPresentation";
 
-function isFiscalPending(status: string): boolean {
-  return status.trim().toLowerCase() === "pending";
-}
-
-function fiscalBadgeClass(status: string): string {
-  const s = status.trim().toLowerCase();
-  if (s === "pending") return "caisty-badge caisty-badge--warning";
-  if (s === "signed" || s === "ok" || s === "completed") {
-    return "caisty-badge caisty-badge--success";
-  }
-  if (s === "failed" || s === "error") return "caisty-badge caisty-badge--danger";
+// FISCAL.STATUS.1: badge colour follows the presented state, not the raw stored value.
+function fiscalBadgeClass(tone: FiscalTone): string {
+  if (tone === "attention") return "caisty-badge caisty-badge--warning";
+  if (tone === "success") return "caisty-badge caisty-badge--success";
+  if (tone === "danger") return "caisty-badge caisty-badge--danger";
   return "caisty-badge caisty-badge--neutral";
 }
 
@@ -74,6 +76,8 @@ export function ReceiptPortalDetailDrawer({
   labels,
   locale,
   timezone,
+  fiscalConfig,
+  fiscalStatusLabels,
   onClose,
   onPrint,
   correctionsSlot,
@@ -164,10 +168,15 @@ export function ReceiptPortalDetailDrawer({
   locale: string;
   timezone: string;
   isLight: boolean;
+  /** Organization fiscal configuration; absent = no fiscal integration configured. */
+  fiscalConfig?: FiscalConfigInput | null;
+  /** Defaults to the portal `fiscalStatus` translations of the active language. */
+  fiscalStatusLabels?: FiscalStatusLabels;
   onClose: () => void;
   onPrint?: () => void;
   correctionsSlot?: ReactNode;
 }) {
+  const { language } = useLanguage();
   const titleId = useId();
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const receipt = detail?.receipt ?? null;
@@ -252,9 +261,13 @@ export function ReceiptPortalDetailDrawer({
   const formatMoney = (minor: number) =>
     formatMinorUnits(minor, currency, locale);
 
-  const showFiscalPending = receipt
-    ? isFiscalPending(receipt.fiscalStatus)
-    : false;
+  const fiscal = receipt
+    ? presentFiscalStatus({
+        config: fiscalConfig,
+        storedStatus: receipt.fiscalStatus,
+        labels: fiscalStatusLabels ?? getPortalTranslations(language).fiscalStatus,
+      })
+    : null;
 
   const paymentMethod = receipt?.paymentMethod?.trim() || labels.dash;
   const paymentStatus =
@@ -332,10 +345,8 @@ export function ReceiptPortalDetailDrawer({
               pendingLabel={labels.paymentPending}
               paidLabel={labels.paymentPaid}
             />
-            {receipt ? (
-              <span className={fiscalBadgeClass(receipt.fiscalStatus)}>
-                {receipt.fiscalStatus}
-              </span>
+            {fiscal ? (
+              <span className={fiscalBadgeClass(fiscal.tone)}>{fiscal.label}</span>
             ) : null}
           </div>
 
@@ -356,10 +367,10 @@ export function ReceiptPortalDetailDrawer({
             </div>
           ) : (
             <>
-              {showFiscalPending ? (
+              {fiscal?.note ? (
                 <div className="caisty-drawer-alerts">
                   <p className="caisty-drawer-notice caisty-drawer-notice--attention">
-                    {labels.fiscalPending}
+                    {fiscal.note}
                   </p>
                 </div>
               ) : null}
@@ -580,8 +591,8 @@ export function ReceiptPortalDetailDrawer({
               <DrawerSection title={labels.sectionFiscal}>
                 <dl className="caisty-drawer-facts">
                   <DrawerFact label={labels.fiscal}>
-                    <span className={fiscalBadgeClass(receipt.fiscalStatus)}>
-                      {receipt.fiscalStatus}
+                    <span className={fiscalBadgeClass(fiscal?.tone ?? "neutral")}>
+                      {fiscal?.label ?? labels.dash}
                     </span>
                   </DrawerFact>
                 </dl>

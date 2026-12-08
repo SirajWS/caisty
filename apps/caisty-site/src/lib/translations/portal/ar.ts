@@ -2539,4 +2539,26 @@ export const portalAr: PortalTranslations = {
     paginationPageOf: "صفحة {{page}} / {{totalPages}}",
     paginationShowing: "عرض {{from}}–{{to}} من {{total}} حدث",
   },
+  fiscalStatus: {
+    nonFiscal: "لا يوجد توقيع ضريبي — غير مستخدم في هذا الإصدار",
+    nonFiscalNote: "لا يوجد تكامل ضريبي مُعدّ أو مطلوب لهذا الإصدار. هذا الإيصال غير موقّع ضريبيًا.",
+    requiredUnavailable: "التكامل الضريبي مطلوب — غير متاح",
+    requiredUnavailableNote: "التكامل الضريبي مطلوب لهذه المنشأة لكنه غير متاح بعد. هذا الإيصال غير موقّع ضريبيًا.",
+    setupPending: "الإعداد الضريبي قيد الانتظار",
+    setupPendingNote: "لا يزال التكامل الضريبي قيد الإعداد. هذا الإيصال غير موقّع ضريبيًا.",
+    activePending: "بانتظار التوقيع الضريبي",
+    activeSigned: "موقّع",
+    activeFailed: "فشل التوقيع",
+  },
+  deviceSeats: {
+    approveNotice: "حاليًا {{used}} من {{max}} مقاعد مشغولة. بعد الموافقة: {{usedAfter}} من {{max}} مشغولة · {{remaining}} متاحة.",
+    approveNoticeUnlimited: "حاليًا {{used}} مقاعد أجهزة قيد الاستخدام · خطة غير محدودة. بعد الموافقة: {{usedAfter}} قيد الاستخدام.",
+    approvedToast: "{{used}} من {{max}} مقاعد مشغولة · {{remaining}} متاحة",
+    approvedToastUnlimited: "{{used}} مقاعد أجهزة قيد الاستخدام · خطة غير محدودة",
+  },
+  timezone: {
+    label: "المنطقة الزمنية للمنشأة",
+    reportingLabel: "المنطقة الزمنية للتقارير: {{timezone}}",
+    legacyDefaultNote: "لم يتم تعيين منطقة زمنية — تستخدم التقارير Europe/Berlin.",
+  },
 };
