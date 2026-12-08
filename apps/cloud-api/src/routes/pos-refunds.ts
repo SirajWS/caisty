@@ -21,6 +21,7 @@ import {
   listCorrectionDocumentsForReceipt,
 } from "../lib/correctionReceiptDocumentService.js";
 import { executePosLineRefund, getPosRefundable } from "../lib/posRefundService.js";
+import { loadOrgFinancialGates, refundEventAlreadyRecorded } from "../lib/financialGates.js";
 import {
   loadReceiptByIdentity,
   publicReceiptIdentity,
@@ -290,6 +291,23 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
     const params = request.params as { receiptId: string };
     const auth = await requirePosDevice(body, reply);
     if (!auth.ok) return auth.failure;
+
+    // FINANCIAL.GATES.1 — CLOUD_POS_REFUND_READY is server-authoritative per
+    // organization (default disabled). A replay of a refund this organization
+    // already recorded (same idempotency key) still returns its stored result.
+    const refundGate = await loadOrgFinancialGates(auth.auth.orgId);
+    if (
+      !refundGate.cloudPosRefundReady &&
+      !(await refundEventAlreadyRecorded(auth.auth.orgId, String(body.idempotencyKey ?? "").trim()))
+    ) {
+      reply.code(403);
+      return {
+        ok: false,
+        code: "refund_gate_disabled",
+        error: "refund_gate_disabled",
+        message: "Completed-sale refunds are not enabled for this organization.",
+      };
+    }
 
     const grantToken = extractRefundGrantToken({ headers: request.headers });
     const grant = verifyRefundGrant(grantToken);

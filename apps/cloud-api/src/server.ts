@@ -50,6 +50,7 @@ import { registerDeviceNameRoutes } from "./routes/device-name.js";
 import { registerPosRefundRoutes } from "./routes/pos-refunds.js";
 import { registerReceiptAssetRoutes } from "./routes/receipt-assets.js";
 import { registerReceiptBrandingRoutes } from "./routes/receipt-branding.js";
+import { registerFinancialGatesRoutes } from "./routes/financial-gates.js";
 import { registerPosConfigRoutes } from "./routes/pos-config.js";
 import { registerPosCatalogRoutes } from "./routes/pos-catalog.js";
 import { registerPosCatalogWriteRoutes } from "./routes/pos-catalog-write.js";
@@ -205,6 +206,7 @@ export async function buildServer() {
   await registerPosRefundRoutes(app);
   await registerReceiptAssetRoutes(app);
   await registerReceiptBrandingRoutes(app);
+  await registerFinancialGatesRoutes(app); // FINANCIAL.GATES.1
   await registerPosReportsRoutes(app);
   await registerPosEmployeeRoutes(app);
   await registerPosEmployeeManagementRoutes(app); // EMP.1f

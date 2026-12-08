@@ -20,6 +20,15 @@ const mocks = vi.hoisted(() => ({
   loadReceiptByIdentity: vi.fn(),
   loadReceiptSnapshotByIdentity: vi.fn(),
   authorizeEmployeeSession: vi.fn(),
+  loadOrgFinancialGates: vi.fn(),
+  refundEventAlreadyRecorded: vi.fn(),
+}));
+
+// FINANCIAL.GATES.1 — the organization refund gate (enabled in these tests
+// unless a test says otherwise).
+vi.mock("../../lib/financialGates.js", () => ({
+  loadOrgFinancialGates: mocks.loadOrgFinancialGates,
+  refundEventAlreadyRecorded: mocks.refundEventAlreadyRecorded,
 }));
 
 vi.mock("../../lib/posDeviceAuth.js", async (importOriginal) => {
@@ -92,6 +101,15 @@ describe("POS refund routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.authenticatePosDevice.mockResolvedValue(authOk());
+    mocks.loadOrgFinancialGates.mockImplementation(async (orgId: string) => ({
+      orgId,
+      checkoutInclusiveVatReady: false,
+      cloudPosRefundReady: true,
+      revision: 1,
+      updatedAt: null,
+      source: "server",
+    }));
+    mocks.refundEventAlreadyRecorded.mockResolvedValue(false);
     mocks.assertRefundGrantAccount.mockResolvedValue({ ok: true });
     mocks.authorizeEmployeeSession.mockResolvedValue(employeeOk(["refunds.partial", "refunds.full"]));
     mocks.getPosRefundable.mockResolvedValue({
@@ -391,5 +409,48 @@ describe("POS refund routes", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().ok).toBe(true);
     expect(mocks.executePosLineRefund).toHaveBeenCalled();
+  });
+
+  describe("FINANCIAL.GATES.1 CLOUD_POS_REFUND_READY", () => {
+    const refundRequest = () =>
+      app.inject({
+        method: "POST",
+        url: `/pos/receipts/${RECEIPT}/refunds`,
+        headers: {
+          authorization: `Bearer ${signRefundGrant({ customerId: CUSTOMER, orgId: ORG_A, deviceId: DEVICE_A }).token}`,
+          "x-employee-session": "Bearer manager-token",
+        },
+        payload: {
+          deviceId: DEVICE_A,
+          licenseKey: "KEY",
+          idempotencyKey: "00000000-0000-4000-8000-000000000001",
+          reasonCode: "customer_request",
+          refundPaymentMethod: "cash",
+          lines: [{ lineIndex: 0, qty: 1 }],
+        },
+      });
+
+    it("rejects refund execution when the organization gate is disabled (default)", async () => {
+      mocks.loadOrgFinancialGates.mockResolvedValue({ orgId: ORG_A, checkoutInclusiveVatReady: false, cloudPosRefundReady: false, revision: 0, updatedAt: null, source: "default" });
+      const res = await refundRequest();
+      expect(res.statusCode).toBe(403);
+      expect(res.json().code).toBe("refund_gate_disabled");
+      expect(mocks.executePosLineRefund).not.toHaveBeenCalled();
+    });
+
+    it("checks the gate of the device's own organization", async () => {
+      await refundRequest();
+      expect(mocks.loadOrgFinancialGates).toHaveBeenCalledWith(ORG_A);
+      expect(mocks.refundEventAlreadyRecorded).not.toHaveBeenCalled();
+    });
+
+    it("a replay of an already recorded refund still returns its result after disabling", async () => {
+      mocks.loadOrgFinancialGates.mockResolvedValue({ orgId: ORG_A, checkoutInclusiveVatReady: false, cloudPosRefundReady: false, revision: 2, updatedAt: null, source: "server" });
+      mocks.refundEventAlreadyRecorded.mockResolvedValue(true);
+      const res = await refundRequest();
+      expect(mocks.refundEventAlreadyRecorded).toHaveBeenCalledWith(ORG_A, "00000000-0000-4000-8000-000000000001");
+      expect(res.statusCode).toBe(200);
+      expect(mocks.executePosLineRefund).toHaveBeenCalled();
+    });
   });
 });
