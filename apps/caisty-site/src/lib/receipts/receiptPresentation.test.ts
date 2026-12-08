@@ -130,3 +130,49 @@ describe("Portal receipt PDF uses the shared rules", () => {
     expect(model.totals.find(([k]) => k === t.orders.colDiscounts)?.[1]).toBe("—");
   });
 });
+
+// TAX.1 — POS/Portal parity on the observed receipt shape
+// (R20261208-K18-0001: 0 % 3.000 + 19 % 4.000/7.000/2.000 TND).
+describe("TAX.1 Portal VAT breakdown parity", () => {
+  const rates = [0, 1900, 1900, 1900];
+
+  it("legacy multi-rate receipt without authoritative lines → unavailable", () => {
+    expect(
+      receiptVatBreakdown({
+        netCents: 13530,
+        taxCents: 2470,
+        grossCents: 16000,
+        items: rates.map((taxRateBps) => ({ taxRateBps })),
+      }),
+    ).toEqual({ available: false, rows: [] });
+  });
+
+  it("version 2 authoritative lines → same rows as the POS receipt", () => {
+    const lines = [
+      { taxRateBps: 0, netCents: 3000, taxCents: 0 },
+      { taxRateBps: 1900, netCents: 3361, taxCents: 639 },
+      { taxRateBps: 1900, netCents: 5882, taxCents: 1118 },
+      { taxRateBps: 1900, netCents: 1681, taxCents: 319 },
+    ];
+    expect(
+      receiptVatBreakdown({ netCents: 13924, taxCents: 2076, grossCents: 16000, authoritativeOriginalLines: lines }),
+    ).toEqual({
+      available: true,
+      rows: [
+        { rateBps: 0, netCents: 3000, taxCents: 0, grossCents: 3000 },
+        { rateBps: 1900, netCents: 10924, taxCents: 2076, grossCents: 13000 },
+      ],
+    });
+  });
+
+  it("authoritative lines that do not add up to the stored totals → unavailable", () => {
+    const lines = [
+      { taxRateBps: 0, netCents: 3000, taxCents: 0 },
+      { taxRateBps: 1900, netCents: 10924, taxCents: 2076 },
+    ];
+    expect(
+      receiptVatBreakdown({ netCents: 13530, taxCents: 2470, grossCents: 16000, authoritativeOriginalLines: lines })
+        .available,
+    ).toBe(false);
+  });
+});
