@@ -8,6 +8,7 @@ import {
   type PaymentMethodLabels,
 } from "./formatters";
 import type { DocumentMeta } from "./types";
+import { historicalReceiptIdentity, receiptIssuerView } from "../receipts/receiptIssuer";
 import {
   receiptDiscount,
   receiptVatBreakdown,
@@ -50,6 +51,18 @@ export type ReceiptDetailDocumentLabels = {
   vatBreakdownTitle?: string;
   vatBreakdownUnavailable?: string;
   vatRateLabel?: string;
+  /** RECEIPT.PRESENTATION.CLOUD.1 — issuer as frozen at checkout. */
+  issuerTitle?: string;
+  issuerNotRecorded?: string;
+  issuerName?: string;
+  issuerLegalName?: string;
+  issuerAddress?: string;
+  issuerVatId?: string;
+  issuerTaxNumber?: string;
+  issuerPhone?: string;
+  issuerStation?: string;
+  issuerQueue?: string;
+  issuerFooter?: string;
   netTotal: string;
   taxTotal: string;
   grossTotal: string;
@@ -82,6 +95,10 @@ export type ReceiptDetailDocumentLabels = {
 };
 
 export type ReceiptDetailPdfModel = {
+  /** Document header identity of this receipt (recorded issuer / station or "not recorded"). */
+  headerIdentity: { businessName: string; storeName: string };
+  /** Historical issuer rows; null = not recorded (never today's profile). */
+  issuer: { rows: Array<[string, string]>; logoSha256: string | null } | null;
   summary: Array<[string, string]>;
   products: { head: string[]; body: string[][]; empty: string };
   totals: Array<[string, string]>;
@@ -176,9 +193,27 @@ export function buildReceiptDetailPdfModel(input: {
       `${event.label}${event.summary ? ` — ${event.summary}` : ""}`,
     ] as [string, string]);
 
+  const identity = historicalReceiptIdentity(
+    receipt.presentation ?? null,
+    labels.issuerNotRecorded ?? "Not recorded",
+  );
+  const issuer = receiptIssuerView(receipt.presentation ?? null, {
+    issuerName: labels.issuerName ?? "Company",
+    issuerLegalName: labels.issuerLegalName ?? "Legal name",
+    issuerAddress: labels.issuerAddress ?? "Address",
+    issuerVatId: labels.issuerVatId ?? "VAT ID",
+    issuerTaxNumber: labels.issuerTaxNumber ?? "Tax number",
+    issuerPhone: labels.issuerPhone ?? "Phone",
+    issuerStation: labels.issuerStation ?? "Station",
+    issuerQueue: labels.issuerQueue ?? "Queue number",
+    issuerFooter: labels.issuerFooter ?? "Receipt footer",
+  });
+
   return {
     receiptLabel,
     showFiscalPending,
+    issuer: issuer.recorded ? { rows: issuer.rows, logoSha256: issuer.logoSha256 } : null,
+    headerIdentity: { businessName: identity.businessName, storeName: identity.storeName },
     summary: [
       [labels.colReceipt, receiptLabel],
       [labels.colStatus, receiptStatusLabel(receipt.status, labels)],
@@ -192,7 +227,8 @@ export function buildReceiptDetailPdfModel(input: {
           : dash,
       ],
       [labels.colCashier, receipt.cashier?.trim() || labels.cashierNotRecorded || dash],
-      [labels.colDevice, receipt.deviceName?.trim() || dash],
+      // Recorded station name when present; older receipts keep the device label.
+      [labels.colDevice, identity.stationName || receipt.deviceName?.trim() || dash],
       [labels.stationCode, receipt.stationCode?.trim() || dash],
       [labels.colCustomer, receipt.customer?.trim() || dash],
     ],

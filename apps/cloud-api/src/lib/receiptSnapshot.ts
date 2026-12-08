@@ -3,6 +3,7 @@
  * Reuses posRefundCalc + computeRefundedAmountCents. Does not recalculate
  * stored receipt gross/net/tax from catalog.
  */
+import { loadReceiptPresentations } from "./receiptPresentation.js";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import {
   asPosQuantity,
@@ -646,6 +647,9 @@ export async function hydrateReceiptSnapshots(
           .where(and(eq(devices.orgId, orgId), inArray(devices.id, deviceIds)))
       : [];
   const stationByDevice = new Map(stationRows.map((row) => [row.id, row.stationCode ?? null]));
+  // RECEIPT.PRESENTATION.CLOUD.1 — presentation frozen at checkout (049); absent
+  // = not recorded. Never replaced by current company settings.
+  const presentations = await loadReceiptPresentations(orgId, receiptIds);
 
   return receipts.map((receipt) => {
     const orderId = receipt.localOrderId
@@ -660,7 +664,12 @@ export async function hydrateReceiptSnapshots(
       localPaymentId: localPaymentIdByReceipt.get(receipt.id) ?? null,
       storedOriginalLines: storedOriginalLines.filter((line) => line.receiptId === receipt.id),
     });
-    return stationCode ? { ...snapshot, stationCode } : snapshot;
+    const presentation = presentations.get(receipt.id);
+    return {
+      ...snapshot,
+      ...(stationCode ? { stationCode } : {}),
+      ...(presentation ? { presentation } : {}),
+    };
   });
 }
 

@@ -3,6 +3,7 @@
  * Reuses receipt DTO mappers — no duplicated mapping logic.
  */
 
+import { loadReceiptPresentations, type ReceiptPresentationV1 } from "./receiptPresentation.js";
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "../db/client.js";
@@ -164,6 +165,7 @@ export type PortalReceiptDetailData = {
     taxCents: number;
     grossCents: number;
     financialCalculationVersion: number | null;
+    presentation: ReceiptPresentationV1 | null;
     originalLineFinancialSource: "authoritative" | "legacy_reconstructed" | "unavailable";
     authoritativeOriginalLines: Array<{
       lineIndex: number;
@@ -1053,6 +1055,9 @@ export async function fetchPortalReceiptDetail(
       originalLineFinancialSource:
         originalLineRows.length > 0 ? "authoritative" : "legacy_reconstructed",
       authoritativeOriginalLines: originalLineRows,
+      // RECEIPT.PRESENTATION.CLOUD.1 — issuer / footer / station / queue frozen at
+      // checkout; null = not recorded (never today's business profile).
+      presentation: (await loadReceiptPresentations(orgId, [row.id])).get(row.id) ?? null,
     },
     events: portalEvents,
     timeline: buildPortalReceiptTimeline({

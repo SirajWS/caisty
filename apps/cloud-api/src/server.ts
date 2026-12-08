@@ -47,6 +47,8 @@ import { registerPortalEmployeeRoutes } from "./routes/portal-employees.js";
 import { registerPortalEmployeeDeviceRoutes } from "./routes/portal-employee-devices.js";
 import { registerDeviceNameRoutes } from "./routes/device-name.js";
 import { registerPosRefundRoutes } from "./routes/pos-refunds.js";
+import { registerReceiptAssetRoutes } from "./routes/receipt-assets.js";
+import { registerReceiptBrandingRoutes } from "./routes/receipt-branding.js";
 import { registerPosConfigRoutes } from "./routes/pos-config.js";
 import { registerPosCatalogRoutes } from "./routes/pos-catalog.js";
 import { registerPosCatalogWriteRoutes } from "./routes/pos-catalog-write.js";
@@ -199,6 +201,8 @@ export async function buildServer() {
   await registerPosCatalogRoutes(app);
   await registerPosCatalogWriteRoutes(app);
   await registerPosRefundRoutes(app);
+  await registerReceiptAssetRoutes(app);
+  await registerReceiptBrandingRoutes(app);
   await registerPosReportsRoutes(app);
   await registerPosEmployeeRoutes(app);
   await registerPosEmployeeManagementRoutes(app); // EMP.1f

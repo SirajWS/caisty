@@ -17,6 +17,8 @@ export type ReceiptDetailDocumentInput = {
   meta: DocumentMeta;
   labels: ReceiptDetailDocumentLabels;
   detail: PortalReceiptDetailResponse;
+  /** Recorded logo, verified against its SHA-256 reference and prepared for jsPDF. */
+  issuerLogo?: { dataUrl: string; widthMm: number; heightMm: number } | null;
 };
 
 export function buildReceiptPdfFilename(
@@ -41,7 +43,17 @@ export function exportReceiptDetailPdf(
   });
 
   pdf.drawBrandHeader(labels.brandCloud, labels.docTitle);
-  pdf.drawMetaBlock(meta, labels, { includeDate: true });
+  // RECEIPT.PRESENTATION.CLOUD.1 — header names the recorded issuer, not the account.
+  pdf.drawMetaBlock({ ...meta, ...model.headerIdentity }, labels, { includeDate: true });
+
+  // RECEIPT.PRESENTATION.CLOUD.1 — the issuer exactly as recorded at sale.
+  pdf.drawSectionTitle(labels.issuerTitle ?? "Issuer (as recorded at sale)");
+  if (model.issuer) {
+    if (input.issuerLogo) pdf.drawImage(input.issuerLogo.dataUrl, input.issuerLogo.widthMm, input.issuerLogo.heightMm);
+    if (model.issuer.rows.length) pdf.drawKeyValueRows(model.issuer.rows);
+  } else {
+    pdf.drawMutedNote(labels.issuerNotRecorded ?? "Company details not recorded for this receipt");
+  }
 
   pdf.drawSectionTitle(labels.receiptDetails);
   pdf.drawKeyValueRows(model.summary);

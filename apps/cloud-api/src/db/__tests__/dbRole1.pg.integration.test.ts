@@ -37,6 +37,24 @@ export const DBROLE1_MATRIX: Record<string, Priv[]> = {
   billing_customers: S, country_config: S, invoice_lines: S,
 };
 
+/**
+ * RECEIPT.PRESENTATION.CLOUD.1 — tables of migration 049 (append-only, SELECT/INSERT).
+ * Expected only once 049 is applied; both or neither must exist.
+ */
+export const MIGRATION_049_MATRIX: Record<string, Priv[]> = {
+  pos_receipt_presentation_snapshots: SI,
+  org_receipt_assets: SI,
+};
+
+/**
+ * RECEIPT.BRANDING.CLOUD.1 — tables of migration 050 (versioned branding, no DELETE;
+ * history written by a trigger, read-only for the API). Both or neither must exist.
+ */
+export const MIGRATION_050_MATRIX: Record<string, Priv[]> = {
+  org_receipt_branding: SIU,
+  org_receipt_branding_history: S,
+};
+
 const ALL_PRIVS = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"] as const;
 
 describe.skipIf(!LIVE)("AUDIT.DBROLE.1 runtime role", () => {
@@ -89,14 +107,24 @@ describe.skipIf(!LIVE)("AUDIT.DBROLE.1 runtime role", () => {
     const tables = await sql<{ relname: string }[]>`
       SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = 'public' AND c.relkind IN ('r','p') ORDER BY 1`;
-    expect(tables.map((t) => t.relname).sort()).toEqual(Object.keys(DBROLE1_MATRIX).sort());
+    const names = tables.map((t) => t.relname);
+    const present049 = Object.keys(MIGRATION_049_MATRIX).filter((name) => names.includes(name));
+    expect([0, Object.keys(MIGRATION_049_MATRIX).length]).toContain(present049.length);
+    const present050 = Object.keys(MIGRATION_050_MATRIX).filter((name) => names.includes(name));
+    expect([0, Object.keys(MIGRATION_050_MATRIX).length]).toContain(present050.length);
+    const matrix = {
+      ...DBROLE1_MATRIX,
+      ...(present049.length ? MIGRATION_049_MATRIX : {}),
+      ...(present050.length ? MIGRATION_050_MATRIX : {}),
+    };
+    expect(names.sort()).toEqual(Object.keys(matrix).sort());
     for (const { relname } of tables) {
       const granted: string[] = [];
       for (const p of ALL_PRIVS) {
         const [row] = await sql`SELECT has_table_privilege(${APP}, ${"public." + relname}, ${p}) AS ok`;
         if (row.ok) granted.push(p);
       }
-      expect({ table: relname, granted }).toEqual({ table: relname, granted: DBROLE1_MATRIX[relname] });
+      expect({ table: relname, granted }).toEqual({ table: relname, granted: matrix[relname] });
     }
   });
 

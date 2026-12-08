@@ -85,6 +85,14 @@ export type PosSyncReceiptPayload = {
     /** Cloud-issued proof of the session's display name. */
     nameProof?: string;
   };
+  /**
+   * RECEIPT.PRESENTATION.CLOUD.1 — validated presentation frozen at checkout
+   * (company, footer, image references, station, queue). Never financial.
+   */
+  presentation?: import("../lib/receiptPresentationSchema.js").ReceiptPresentationV1;
+  presentationSha256?: string;
+  /** Set when the POS sent a presentation that failed validation (dropped). */
+  presentationRejected?: string;
 };
 
 export type PosSyncPaymentPayload = {
@@ -353,6 +361,8 @@ export type PosPullReceiptSnapshot = {
   legacyIncomplete?: boolean;
   /** EMP.SALES.1 — Cloud-verified original seller; null = not recorded. */
   employeeLabel?: string | null;
+  /** RECEIPT.PRESENTATION.CLOUD.1 — frozen at checkout; absent = not recorded. */
+  presentation?: import("../lib/receiptPresentationSchema.js").ReceiptPresentationV1;
 };
 
 export type PosPullPaymentSnapshot = {

@@ -300,6 +300,19 @@ export class CaistyPdfDocument {
     this.cursorY = (this.doc.lastAutoTable?.finalY ?? this.cursorY) + 6;
   }
 
+  /** Raster image (PNG / JPEG data URL); silently skipped when unsupported. */
+  drawImage(dataUrl: string, widthMm: number, heightMm: number): void {
+    const match = /^data:image\/(png|jpeg);base64,/.exec(dataUrl);
+    if (!match) return;
+    this.ensureSpace(heightMm + 4);
+    try {
+      this.doc.addImage(dataUrl, match[1] === "png" ? "PNG" : "JPEG", this.marginLeft, this.cursorY, widthMm, heightMm);
+      this.cursorY += heightMm + 4;
+    } catch {
+      // A corrupt image never breaks the document.
+    }
+  }
+
   setFooterLabels(labels: { generatedBy: string; website: string }): void {
     this.footerLabels = labels;
   }

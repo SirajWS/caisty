@@ -71,6 +71,16 @@ describe("platform admin route classification", () => {
     expect(
       isPublicUnauthenticatedRoute("/pos/reports/daily", "GET", "production"),
     ).toBe(true);
+    // RECEIPT.PRESENTATION.CLOUD.1 — JWT bypass only; the routes require device auth.
+    expect(isPublicUnauthenticatedRoute("/pos/receipt-assets/check", "POST", "production")).toBe(true);
+    expect(isPublicUnauthenticatedRoute("/pos/receipt-assets", "POST", "production")).toBe(true);
+    expect(isPublicUnauthenticatedRoute(`/pos/receipt-assets/${"a".repeat(64)}`, "GET", "production")).toBe(true);
+    expect(isPublicUnauthenticatedRoute("/pos/receipt-assets", "GET", "production")).toBe(false);
+    expect(isPublicUnauthenticatedRoute(`/pos/receipt-assets/${"a".repeat(64)}`, "DELETE", "production")).toBe(false);
+    // RECEIPT.BRANDING.CLOUD.1: POS reads only; writes are Portal (owner) routes.
+    expect(isPublicUnauthenticatedRoute("/pos/receipt-branding", "GET", "production")).toBe(true);
+    expect(isPublicUnauthenticatedRoute("/pos/receipt-branding", "PUT", "production")).toBe(false);
+    expect(isPublicUnauthenticatedRoute("/pos/receipt-branding", "POST", "production")).toBe(false);
     expect(
       isPublicUnauthenticatedRoute("/pos/reports/daily", "POST", "production"),
     ).toBe(false);

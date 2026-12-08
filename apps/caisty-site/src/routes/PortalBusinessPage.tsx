@@ -9,6 +9,7 @@ import { usePortalBusinessData } from "../lib/business/usePortalBusinessData";
 import { deriveBusinessState } from "../lib/business/deriveBusinessState";
 import { BusinessSetupProgress } from "../components/business/BusinessSetupProgress";
 import { BusinessEditForm } from "../components/business/BusinessEditForm";
+import { ReceiptBrandingSection } from "../components/business/ReceiptBrandingSection";
 import { FiscalSummary } from "../components/business/FiscalSummary";
 import { BusinessFooter } from "../components/business/BusinessFooter";
 import { portalPageShell, portalPageSubtitle, portalPageTitle } from "../lib/portalUi";
@@ -70,6 +71,8 @@ const PortalBusinessPage: React.FC = () => {
         t={t}
         onSaved={data.reload}
       />
+
+      <ReceiptBrandingSection isLight={isLight} t={t} companyName={data.business?.companyName ?? ""} />
 
       <FiscalSummary fields={business.fiscalSummary} title={c.sectionFiscalSummary} />
 

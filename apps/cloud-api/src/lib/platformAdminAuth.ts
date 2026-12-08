@@ -56,6 +56,11 @@ export function isPublicUnauthenticatedRoute(
   if (url.startsWith("/pos/receipts/") && (m === "GET" || m === "POST")) return true;
   // REFUND.3f: same device+licenseKey auth as /pos/receipts/*; not a platform JWT.
   if (url.startsWith("/pos/corrections/") && m === "GET") return true;
+  // RECEIPT.PRESENTATION.CLOUD.1: receipt images; device+licenseKey auth in the route.
+  if ((url === "/pos/receipt-assets" || url === "/pos/receipt-assets/check") && m === "POST") return true;
+  if (url.startsWith("/pos/receipt-assets/") && m === "GET") return true;
+  // RECEIPT.BRANDING.CLOUD.1: organization receipt branding; device+licenseKey auth in the route.
+  if (url === "/pos/receipt-branding" && m === "GET") return true;
   // REFUND.4c.4 / REFUND.4c.5: device+licenseKey POS financial reports (read-only).
   if (url === "/pos/reports/daily" && m === "GET") return true;
   if (url === "/pos/reports/summary" && m === "GET") return true;

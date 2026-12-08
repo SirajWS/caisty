@@ -29,6 +29,7 @@ import { shiftService } from "../lib/shiftService.js";
 import { channelSyncService } from "./channelSyncService.js";
 import { DEFAULT_RECEIPT_STATUS } from "../lib/receiptStatus.js";
 import { parseStationReceiptNumber } from "../lib/stationCode.js";
+import { storeReceiptPresentationOnce } from "../lib/receiptPresentation.js";
 import { parseIsoDate } from "./validateSyncBatch.js";
 import { RECEIPT_EVENT_TYPES } from "../lib/receiptEventTypes.js";
 import {
@@ -895,6 +896,13 @@ export class PosSyncService {
         stationCode,
       );
       if (check.status === "failed") return check;
+      if ("cloudReceiptId" in check && check.cloudReceiptId) {
+        await this.attachPresentationToExisting(
+          event.payload as PosSyncReceiptPayload,
+          auth,
+          check.cloudReceiptId,
+        );
+      }
       return {
         status: check.status,
         receiptIdentity: await this.receiptIdentityAck(event, auth, check),
@@ -1594,6 +1602,7 @@ export class PosSyncService {
             attribution,
           });
         }
+        await this.attachPresentationToExisting(payload, auth, existing.id);
         return {
           status: "accepted" as const,
           cloudReceiptId: existing.id,
@@ -1650,6 +1659,28 @@ export class PosSyncService {
               taxRateBps: line.taxRateBps,
             })),
           );
+        }
+        if (row && payload.presentation && payload.presentationSha256) {
+          // Savepoint: a presentation failure never rolls back the sale.
+          try {
+            await tx.transaction(async (sp) => {
+              await storeReceiptPresentationOnce(sp, {
+                orgId: auth.orgId,
+                receiptId: row.id,
+                sourceDeviceId: auth.deviceId,
+                presentation: {
+                  ok: true,
+                  value: payload.presentation!,
+                  sha256: payload.presentationSha256!,
+                },
+              });
+            });
+          } catch (err) {
+            console.warn("[pos-sync] receipt presentation not stored", {
+              receiptId: row.id,
+              reason: err instanceof Error ? err.message : "unknown",
+            });
+          }
         }
         if (row && attribution) {
           await this.recordSaleCreated(tx, {
@@ -1713,6 +1744,39 @@ export class PosSyncService {
         return existingCheck;
       }
       throw err;
+    }
+  }
+
+  /**
+   * RECEIPT.PRESENTATION.CLOUD.1 — a retried / duplicate receipt event may add
+   * a missing presentation once; an existing one is never changed. When a row
+   * is added, the receipt's updatedAt moves so other stations pull it again
+   * (no financial column changes). Failures never affect the sync outcome.
+   */
+  private async attachPresentationToExisting(
+    payload: PosSyncReceiptPayload,
+    auth: PosDeviceAuthContext,
+    receiptId: string,
+  ): Promise<void> {
+    if (!payload.presentation || !payload.presentationSha256) return;
+    try {
+      const outcome = await storeReceiptPresentationOnce(db, {
+        orgId: auth.orgId,
+        receiptId,
+        sourceDeviceId: auth.deviceId,
+        presentation: { ok: true, value: payload.presentation, sha256: payload.presentationSha256 },
+      });
+      if (outcome === "stored") {
+        await db
+          .update(posReceipts)
+          .set({ updatedAt: new Date() })
+          .where(and(eq(posReceipts.id, receiptId), eq(posReceipts.orgId, auth.orgId)));
+      }
+    } catch (err) {
+      console.warn("[pos-sync] receipt presentation not stored", {
+        receiptId,
+        reason: err instanceof Error ? err.message : "unknown",
+      });
     }
   }
 

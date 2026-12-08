@@ -131,7 +131,8 @@ const PortalReceiptsPage: React.FC = () => {
       try {
         const resolvedIdentity =
           identity ?? (await resolveDocumentIdentity(customer));
-        const { fetchPortalReceiptDetail } = await import("../lib/portalApi");
+        const { fetchPortalReceiptAsset, fetchPortalReceiptDetail } = await import("../lib/portalApi");
+        const { loadRecordedReceiptLogo, prepareLogoForPdf } = await import("../lib/receipts/receiptIssuer");
         const { exportReceiptDetailPdf } = await import(
           "../lib/documents/receiptDocument"
         );
@@ -139,7 +140,13 @@ const PortalReceiptsPage: React.FC = () => {
           "../lib/documents/documentLabels"
         );
         const detail = await fetchPortalReceiptDetail(receiptId);
+        const verifiedLogo = await loadRecordedReceiptLogo(
+          detail.receipt.presentation?.branding?.logoSha256 ?? null,
+          fetchPortalReceiptAsset,
+        );
+        const issuerLogo = verifiedLogo ? await prepareLogoForPdf(verifiedLogo) : null;
         exportReceiptDetailPdf({
+          issuerLogo,
           meta: buildDocumentMeta({
             identity: resolvedIdentity,
             period: { label: periodLabel },
@@ -330,6 +337,17 @@ const PortalReceiptsPage: React.FC = () => {
       discounts: t.orders.colDiscounts,
       vatBreakdownTitle: r.vatBreakdownTitle,
       vatBreakdownUnavailable: r.vatBreakdownUnavailable,
+      issuerTitle: r.issuerTitle,
+      issuerNotRecorded: r.issuerNotRecorded,
+      issuerName: r.issuerName,
+      issuerLegalName: r.issuerLegalName,
+      issuerAddress: r.issuerAddress,
+      issuerVatId: r.issuerVatId,
+      issuerTaxNumber: r.issuerTaxNumber,
+      issuerPhone: r.issuerPhone,
+      issuerStation: r.issuerStation,
+      issuerQueue: r.issuerQueue,
+      issuerFooter: r.issuerFooter,
       historyTitle: r.historyTitle,
       historyEmpty: r.historyEmpty,
       sectionOverview: r.sectionOverview,

@@ -793,8 +793,31 @@ export type PortalReceiptRefundSummary = {
   currency: string;
 };
 
+/** RECEIPT.PRESENTATION.CLOUD.1 — issuer / footer / station / queue frozen at checkout. */
+export type PortalReceiptPresentation = {
+  v: 1;
+  issuer: Partial<
+    Record<
+      "brand" | "legalName" | "addressLine1" | "postalCode" | "city" | "country" | "phone" | "vatId" | "taxNumber",
+      string
+    >
+  >;
+  branding: {
+    logoSha256?: string;
+    footerNote?: string;
+    footerPromoText?: string;
+    footerQrMode?: "auto" | "upload";
+    footerQrLink?: string;
+    footerImageSha256?: string;
+  };
+  station?: { code?: string; name?: string };
+  queueNumber?: number;
+};
+
 export type PortalReceiptDetailResponse = {
   receipt: PortalReceiptRecord & {
+    /** null / absent = not recorded (receipts before migration 049, or none sent). */
+    presentation?: PortalReceiptPresentation | null;
     deviceName: string | null;
     stationCode?: string | null;
     cashier?: string | null;
@@ -1227,6 +1250,97 @@ export async function fetchPortalReceipts(
   return authGet<PortalReceiptsResponse>(
     qs ? `/portal/receipts?${qs}` : "/portal/receipts",
   );
+}
+
+/** Organization receipt image by SHA-256 reference (org from the portal token). */
+export async function fetchPortalReceiptAsset(
+  sha256: string,
+): Promise<{ ok: boolean; sha256: string; dataUrl: string }> {
+  return authGet<{ ok: boolean; sha256: string; dataUrl: string }>(
+    `/portal/receipt-assets/${encodeURIComponent(sha256)}`,
+  );
+}
+
+// RECEIPT.BRANDING.CLOUD.1 — organization receipt branding (owner only).
+export type PortalReceiptBranding =
+  | { configured: false; version: 0 }
+  | {
+      configured: true;
+      version: number;
+      logoSha256: string | null;
+      footerImageSha256: string | null;
+      footerNote: string | null;
+      footerPromoText: string | null;
+      updatedAt: string;
+    };
+
+export type PortalReceiptBrandingSave = {
+  expectedVersion: number;
+  logoSha256: string | null;
+  footerImageSha256: string | null;
+  footerNote: string | null;
+  footerPromoText: string | null;
+};
+
+/** A branding call that failed with the API's status and code (409 carries `current`). */
+export class PortalReceiptBrandingError extends Error {
+  status: number;
+  code: string;
+  current?: PortalReceiptBranding;
+  field?: string;
+  reason?: string;
+  constructor(status: number, body: Record<string, unknown>) {
+    super(String(body.message || body.code || `HTTP ${status}`));
+    this.status = status;
+    this.code = String(body.code || `http_${status}`);
+    if (body.current && typeof body.current === "object") this.current = body.current as PortalReceiptBranding;
+    if (typeof body.field === "string") this.field = body.field;
+    if (typeof body.reason === "string") this.reason = body.reason;
+  }
+}
+
+async function brandingRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getStoredPortalToken();
+  if (!token) throw new PortalReceiptBrandingError(401, { code: "TOKEN_MISSING" });
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: {
+      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (res.status === 401) {
+    clearPortalToken();
+    throw new PortalReceiptBrandingError(401, { code: "TOKEN_INVALID" });
+  }
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await res.json()) as Record<string, unknown>;
+  } catch {
+    body = {};
+  }
+  if (!res.ok || body.ok === false) throw new PortalReceiptBrandingError(res.status, body);
+  return body as T;
+}
+
+export async function fetchPortalReceiptBranding(): Promise<PortalReceiptBranding> {
+  const out = await brandingRequest<{ ok: true; branding: PortalReceiptBranding }>("/portal/receipt-branding");
+  return out.branding;
+}
+
+export async function savePortalReceiptBranding(input: PortalReceiptBrandingSave): Promise<PortalReceiptBranding> {
+  const out = await brandingRequest<{ ok: true; branding: PortalReceiptBranding }>("/portal/receipt-branding", {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+  return out.branding;
+}
+
+export async function uploadPortalReceiptBrandingAsset(input: {
+  sha256: string;
+  dataUrl: string;
+}): Promise<{ sha256: string; byteSize: number; mimeType: string; status: string }> {
+  return brandingRequest("/portal/receipt-branding/assets", { method: "POST", body: JSON.stringify(input) });
 }
 
 export async function fetchPortalReceiptDetail(

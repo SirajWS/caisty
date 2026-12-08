@@ -1,9 +1,15 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatDocumentDateTime } from "../../lib/documents/formatters";
 import { formatMinorUnits } from "../../lib/money/formatMinorUnits";
 import type { DocumentIdentity } from "../../lib/documents/types";
-import type { PortalReceiptDetailResponse } from "../../lib/portalApi";
+import { fetchPortalReceiptAsset, type PortalReceiptDetailResponse } from "../../lib/portalApi";
+import {
+  historicalReceiptIdentity,
+  loadRecordedReceiptLogo,
+  receiptIssuerView,
+  type ReceiptIssuerLabels,
+} from "../../lib/receipts/receiptIssuer";
 import { OrderPaymentBadge } from "../orders/OrderPaymentBadge";
 import { OrderTimeline, type CaistyActivityEvent } from "../orders/OrderTimeline";
 import type { ReceiptEventRow } from "../../lib/receipts/types";
@@ -64,7 +70,6 @@ export function ReceiptPortalDetailDrawer({
   events,
   printStats,
   refundSummary,
-  identity,
   labels,
   locale,
   timezone,
@@ -82,6 +87,7 @@ export function ReceiptPortalDetailDrawer({
     lastPrintTime: string;
     reprintActor: string;
   };
+  /** Account identity; no longer shown for a historical receipt (RECEIPT.PRESENTATION.CLOUD.1). */
   identity: DocumentIdentity | null;
   refundSummary?: {
     originalAmountCents: number;
@@ -147,7 +153,10 @@ export function ReceiptPortalDetailDrawer({
     refundedAmount: string;
     remainingAmount: string;
     currentPaymentMethod: string;
-  };
+    /** RECEIPT.PRESENTATION.CLOUD.1 */
+    issuerTitle?: string;
+    issuerNotRecorded?: string;
+  } & Partial<ReceiptIssuerLabels>;
   locale: string;
   timezone: string;
   isLight: boolean;
@@ -158,6 +167,38 @@ export function ReceiptPortalDetailDrawer({
   const titleId = useId();
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const receipt = detail?.receipt ?? null;
+
+  // RECEIPT.PRESENTATION.CLOUD.1 — issuer as frozen at checkout; never today's profile.
+  const issuer = receiptIssuerView(receipt?.presentation ?? null, {
+    issuerName: labels.issuerName ?? "Company",
+    issuerLegalName: labels.issuerLegalName ?? "Legal name",
+    issuerAddress: labels.issuerAddress ?? "Address",
+    issuerVatId: labels.issuerVatId ?? "VAT ID",
+    issuerTaxNumber: labels.issuerTaxNumber ?? "Tax number",
+    issuerPhone: labels.issuerPhone ?? "Phone",
+    issuerStation: labels.issuerStation ?? "Station",
+    issuerQueue: labels.issuerQueue ?? "Queue number",
+    issuerFooter: labels.issuerFooter ?? "Receipt footer",
+  });
+  // Business / store / station of THIS receipt: recorded values or "not recorded",
+  // never the Portal account's current identity.
+  const recordedIdentity = historicalReceiptIdentity(
+    receipt?.presentation ?? null,
+    labels.issuerNotRecorded ?? labels.dash,
+  );
+  const [issuerLogo, setIssuerLogo] = useState("");
+  useEffect(() => {
+    let alive = true;
+    setIssuerLogo("");
+    if (open && issuer.logoSha256) {
+      void loadRecordedReceiptLogo(issuer.logoSha256, fetchPortalReceiptAsset).then((url) => {
+        if (alive) setIssuerLogo(url);
+      });
+    }
+    return () => {
+      alive = false;
+    };
+  }, [open, issuer.logoSha256]);
 
   useEffect(() => {
     if (!open) return;
@@ -365,16 +406,40 @@ export function ReceiptPortalDetailDrawer({
                 </dl>
               </DrawerSection>
 
+              <DrawerSection title={labels.issuerTitle ?? "Issuer (as recorded at sale)"}>
+                {issuer.recorded ? (
+                  <>
+                    {issuerLogo ? (
+                      <img
+                        src={issuerLogo}
+                        alt=""
+                        data-testid="receipt-issuer-logo"
+                        style={{ maxWidth: 120, maxHeight: 60, objectFit: "contain", marginBottom: 8 }}
+                      />
+                    ) : null}
+                    <dl className="caisty-drawer-facts" data-testid="receipt-issuer">
+                      {issuer.rows.map(([label, value]) => (
+                        <DrawerFact key={label} label={label}>
+                          {value}
+                        </DrawerFact>
+                      ))}
+                    </dl>
+                  </>
+                ) : (
+                  <p className="caisty-drawer-empty" data-testid="receipt-issuer-not-recorded">
+                    {labels.issuerNotRecorded ?? "Company details not recorded for this receipt"}
+                  </p>
+                )}
+              </DrawerSection>
+
               <DrawerSection title={labels.sectionPos}>
                 <dl className="caisty-drawer-facts">
                   <DrawerFact label={labels.business}>
-                    {identity?.businessName || labels.dash}
+                    <span data-testid="receipt-recorded-business">{recordedIdentity.businessName}</span>
                   </DrawerFact>
-                  <DrawerFact label={labels.store}>
-                    {identity?.storeName || labels.dash}
-                  </DrawerFact>
+                  <DrawerFact label={labels.store}>{recordedIdentity.storeName}</DrawerFact>
                   <DrawerFact label={labels.device}>
-                    {receipt.deviceName || labels.dash}
+                    {recordedIdentity.stationName || receipt.deviceName || labels.dash}
                   </DrawerFact>
                   <DrawerFact label={labels.stationCode}>
                     {receipt.stationCode?.trim() || labels.dash}

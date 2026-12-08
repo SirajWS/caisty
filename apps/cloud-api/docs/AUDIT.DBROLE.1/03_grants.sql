@@ -49,6 +49,25 @@ TO caisty_app;
 -- REFERENCES or TRIGGER; ownership stays with caisty_owner.
 GRANT SELECT, INSERT ON employee_auth_events TO caisty_app;
 
+-- RECEIPT.PRESENTATION.CLOUD.1 (migration 049, once applied): append-only
+-- receipt presentation snapshots and receipt images, INSERT and SELECT only.
+DO $$
+BEGIN
+  IF to_regclass('public.pos_receipt_presentation_snapshots') IS NOT NULL THEN
+    GRANT SELECT, INSERT ON pos_receipt_presentation_snapshots, org_receipt_assets TO caisty_app;
+  END IF;
+END $$;
+
+-- RECEIPT.BRANDING.CLOUD.1 (migration 050, once applied): versioned organization
+-- branding (no DELETE); its history is written by a trigger and read-only here.
+DO $$
+BEGIN
+  IF to_regclass('public.org_receipt_branding') IS NOT NULL THEN
+    GRANT SELECT, INSERT, UPDATE ON org_receipt_branding TO caisty_app;
+    GRANT SELECT ON org_receipt_branding_history TO caisty_app;
+  END IF;
+END $$;
+
 -- Read-only reference or currently unused by the API.
 GRANT SELECT ON billing_customers, country_config, invoice_lines TO caisty_app;
 

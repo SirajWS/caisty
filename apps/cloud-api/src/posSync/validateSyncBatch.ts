@@ -24,6 +24,7 @@ import {
   isPosSyncReceiptEventType,
   isSupportedReceiptEventSchemaVersion,
 } from "../lib/receiptEventTypes.js";
+import { parseReceiptPresentation } from "../lib/receiptPresentationSchema.js";
 import {
   isBusinessDate,
   isShiftStatus,
@@ -475,6 +476,15 @@ function validateEventPayload(
         ...(() => {
           const soldBy = parseSaleAttestation(payloadObj.soldBy);
           return soldBy ? { soldBy } : {};
+        })(),
+        // RECEIPT.PRESENTATION.CLOUD.1 — an invalid presentation is dropped,
+        // never a reason to lose the sale.
+        ...(() => {
+          if (payloadObj.presentation == null) return {};
+          const parsed = parseReceiptPresentation(payloadObj.presentation);
+          return parsed.ok
+            ? { presentation: parsed.value, presentationSha256: parsed.sha256 }
+            : { presentationRejected: parsed.reason };
         })(),
       },
     };

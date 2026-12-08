@@ -28,3 +28,5 @@ export * from "./catalogProductSources";
 export * from "./employees";
 export * from "./organizationOwners";
 export * from "./employeeDeviceAssignments";
+export * from "./receiptPresentation";
+export * from "./receiptBranding";
