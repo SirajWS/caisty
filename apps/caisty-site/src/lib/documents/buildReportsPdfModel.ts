@@ -61,6 +61,9 @@ function toFinanceLabels(labels: ReportsDocumentLabels): FinancialExportLabels {
     taxNet: labels.taxNet,
     taxVat: labels.taxVat,
     taxGross: labels.taxGross, // ReportsDocumentLabels.taxGrossRevenue mapped via taxGross field
+    // TAX.LEGACY.1a: translated split labels (previously fell back to English).
+    taxVatInclusive: labels.taxVatInclusive,
+    taxVatLegacy: labels.taxVatLegacy,
     incompleteTax: labels.incompleteTax,
     paymentNotCashDrawer: labels.paymentNotCashDrawer,
     bucket: labels.bucket,
