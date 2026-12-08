@@ -827,6 +827,8 @@ export type PortalReceiptDetailResponse = {
     netCents: number;
     taxCents: number;
     grossCents: number;
+    /** TAX.LEGACY.1: 2 = inclusive; 1 or null = legacy VAT calculation. */
+    financialCalculationVersion?: number | null;
     authoritativeOriginalLines?: PortalAuthoritativeOriginalLine[];
   };
   events: PortalReceiptEventRecord[];
@@ -865,6 +867,19 @@ export type PortalPosFinancialLayer = {
   payments: PortalPosFinancialPayments;
 };
 
+/** TAX.LEGACY.1: stored totals per VAT calculation version. */
+export type PortalVatCalculationTotals = {
+  receiptCount: number;
+  grossMinor: number;
+  netMinor: number;
+  vatMinor: number;
+};
+
+export type PortalVatByCalculation = {
+  inclusive: PortalVatCalculationTotals;
+  legacy: PortalVatCalculationTotals;
+};
+
 export interface PortalPosFinancialSummary {
   timezone: string;
   period: { fromInclusive: string | null; toInclusive: string | null };
@@ -876,11 +891,16 @@ export interface PortalPosFinancialSummary {
     receiptCount: number;
     version2ReceiptCount: number;
     unversionedReceiptCount: number;
+    /** TAX.LEGACY.1 (absent on older Cloud builds). */
+    vatByCalculation?: PortalVatByCalculation;
   };
   refunded: PortalPosFinancialLayer & {
     confirmedEventCount: number;
     distinctReceiptCount: number;
+    vatByCalculation?: PortalVatByCalculation;
   };
+  /** TAX.LEGACY.1: the period contains legacy (as recorded) VAT receipts. */
+  legacyVatPresent?: boolean;
   adjusted: PortalPosFinancialLayer;
   counts: {
     unpaidCancellationCount: number | null;
@@ -1367,6 +1387,8 @@ export type PortalRefundsEventRow = {
   refundedGrossMinor: number | null;
   refundedNetMinor: number | null;
   refundedVatMinor: number | null;
+  /** TAX.LEGACY.1: original receipt's calculation version (2, 1 or null). */
+  financialCalculationVersion?: number | null;
   cumulativeRefundedGrossMinor: number | null;
   remainingGrossMinor: number | null;
   estimatedOrderGrossMinor: number | null;

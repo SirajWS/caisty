@@ -7,6 +7,7 @@ export function FinancialTaxOverview({
   hint,
   footnote,
   incomplete,
+  legacyNotice,
 }: {
   title: string;
   columns: { original: string; refunded: string; adjusted: string };
@@ -14,6 +15,8 @@ export function FinancialTaxOverview({
   hint?: string;
   footnote?: string;
   incomplete?: string;
+  /** TAX.LEGACY.1: the period contains legacy (as recorded) VAT. */
+  legacyNotice?: string;
 }) {
   return (
     <section className="dashboard-panel">
@@ -40,6 +43,11 @@ export function FinancialTaxOverview({
           </tbody>
         </table>
       </div>
+      {legacyNotice ? (
+        <p className="reports-section-hint" role="note" data-testid="tax-legacy-notice">
+          {legacyNotice}
+        </p>
+      ) : null}
       {incomplete ? (
         <p className="reports-section-hint" role="status">
           {incomplete}

@@ -232,6 +232,8 @@ export type DashboardDerivedState = {
   paymentBreakdown: PosPaymentBreakdownRow[];
   taxMatrix: FinancialTaxRow[];
   taxIncomplete?: string;
+  /** TAX.LEGACY.1 */
+  taxLegacyNotice?: string;
   taxFiscalNote?: string;
   paymentFootnotes: string[];
 };

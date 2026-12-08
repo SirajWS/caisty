@@ -3,6 +3,7 @@
  * Consumes posFinancial / productReporting / revenueSeries only — no second calculator.
  */
 
+import { vatCalculationSplit, vatSplitLabel } from "../reports/vatCalculationSplit";
 import { formatDocumentMoney } from "./formatters";
 import { readPortalPosFinancial } from "../portal/posFinancial";
 import type { PortalPosFinancialSummary, PortalReportsSummary } from "../portalApi";
@@ -42,6 +43,10 @@ export type FinancialExportLabels = {
   taxMetric: string;
   taxNet: string;
   taxVat: string; // maps to ReportsDocumentLabels.taxVat
+  /** TAX.LEGACY.1: "{{count}}" = original receipt count of the class. */
+  taxVatInclusive?: string;
+  taxVatLegacy?: string;
+  taxLegacyNotice?: string;
   taxGross: string;
   incompleteTax: string;
   paymentNotCashDrawer: string;
@@ -262,6 +267,16 @@ export function buildTaxMatrixTable(input: {
         m(finance.refunded.vatMinor),
         m(finance.adjusted.vatMinor),
       ],
+      // TAX.LEGACY.1: VAT split by calculation version (stored sums only).
+      ...vatCalculationSplit(finance).map((split) => [
+        vatSplitLabel(split, {
+          taxVatInclusive: labels.taxVatInclusive ?? "VAT — Version 2 (inclusive) · {{count}} receipts",
+          taxVatLegacy: labels.taxVatLegacy ?? "VAT — Legacy (as recorded) · {{count}} receipts",
+        }),
+        m(split.originalMinor),
+        m(split.refundedMinor),
+        m(split.adjustedMinor),
+      ]),
       [
         labels.taxGross,
         money(finance.original.grossMinor, currency, locale, labels.dash),

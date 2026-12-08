@@ -205,6 +205,7 @@ const PortalDashboard: React.FC = () => {
           hint={dashboard.hasSalesData ? undefined : t.reports.waitingPosSync}
           footnote={dashboard.hasSalesData ? dashboard.taxFiscalNote : undefined}
           incomplete={dashboard.taxIncomplete}
+          legacyNotice={dashboard.taxLegacyNotice}
         />
       ) : dashboard.posFinancialAvailable ? (
         <TaxesOverview

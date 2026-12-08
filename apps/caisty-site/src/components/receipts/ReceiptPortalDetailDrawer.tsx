@@ -15,6 +15,7 @@ import { OrderTimeline, type CaistyActivityEvent } from "../orders/OrderTimeline
 import type { ReceiptEventRow } from "../../lib/receipts/types";
 import {
   receiptDiscount,
+  isLegacyVatReceipt,
   receiptVatBreakdown,
   vatRateLabel,
 } from "../../lib/receipts/receiptPresentation";
@@ -132,6 +133,9 @@ export function ReceiptPortalDetailDrawer({
     discounts?: string;
     vatBreakdownTitle?: string;
     vatBreakdownUnavailable?: string;
+    /** TAX.LEGACY.1 */
+    vatAsRecorded?: string;
+    vatLegacyNotice?: string;
     historyTitle: string;
     historyEmpty: string;
     sectionOverview: string;
@@ -508,7 +512,11 @@ export function ReceiptPortalDetailDrawer({
                     </dd>
                   </div>
                   <div className="caisty-drawer-total-row">
-                    <dt>{labels.taxTotal}</dt>
+                    <dt>
+                      {isLegacyVatReceipt(receipt)
+                        ? (labels.vatAsRecorded ?? "VAT (as recorded)")
+                        : labels.taxTotal}
+                    </dt>
                     <dd className="tabular-nums">
                       {formatMoney(receipt.taxCents)}
                     </dd>
@@ -525,6 +533,14 @@ export function ReceiptPortalDetailDrawer({
               <DrawerSection title={labels.vatBreakdownTitle ?? "VAT breakdown"}>
                 {(() => {
                   const vat = receiptVatBreakdown(receipt);
+                  if (!vat.available && vat.legacy) {
+                    return (
+                      <p className="caisty-drawer-empty" data-testid="receipt-vat-legacy">
+                        {labels.vatLegacyNotice ??
+                          "Recorded with the legacy VAT calculation — breakdown by rate not available."}
+                      </p>
+                    );
+                  }
                   if (!vat.available) {
                     return (
                       <p className="caisty-drawer-empty" data-testid="receipt-vat-unavailable">

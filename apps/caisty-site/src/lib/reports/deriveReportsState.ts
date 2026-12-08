@@ -5,6 +5,7 @@ import {
   formatTemplate,
 } from "../portal/financialCurrencyScope";
 import { readPortalPosFinancial } from "../portal/posFinancial";
+import { hasLegacyVat, vatCalculationSplit, vatSplitLabel } from "./vatCalculationSplit";
 import { derivePosPaymentBreakdown } from "../portal/derivePosPaymentBreakdown";
 import {
   deriveOnlinePaymentCards,
@@ -803,6 +804,14 @@ function deriveTaxMatrix(input: DeriveReportsInput) {
   return [
     { id: "net", label: r.taxNetRevenue, original: finance?.original.netMinor ?? 0, refunded: finance?.refunded.netMinor ?? 0, adjusted: finance?.adjusted.netMinor ?? 0 },
     { id: "vat", label: r.taxVat, original: finance?.original.vatMinor ?? 0, refunded: finance?.refunded.vatMinor ?? 0, adjusted: finance?.adjusted.vatMinor ?? 0 },
+    // TAX.LEGACY.1: VAT split by calculation version when legacy VAT is present.
+    ...vatCalculationSplit(finance).map((split) => ({
+      id: split.id,
+      label: vatSplitLabel(split, r),
+      original: split.originalMinor,
+      refunded: split.refundedMinor,
+      adjusted: split.adjustedMinor,
+    })),
     { id: "gross", label: r.taxGrossRevenue, original: finance?.original.grossMinor ?? 0, refunded: finance?.refunded.grossMinor ?? 0, adjusted: finance?.adjusted.grossMinor ?? 0 },
   ].map((row) => ({
     id: row.id,
@@ -872,6 +881,7 @@ export function deriveReportsState(input: DeriveReportsInput): ReportsDerivedSta
       : [],
     taxMatrix: deriveTaxMatrix(input),
     taxIncomplete: finance?.incompleteNetVat ? l.financeIncompleteVat : undefined,
+    taxLegacyNotice: hasLegacyVat(finance) ? r.taxLegacyNotice : undefined,
     taxFiscalNote: finance ? l.taxFiscalNote : undefined,
     topProducts: products.groups,
     skuProducts: products.skus,

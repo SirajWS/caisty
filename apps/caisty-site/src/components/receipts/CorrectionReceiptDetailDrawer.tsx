@@ -58,6 +58,8 @@ export function CorrectionReceiptDetailDrawer({
     refundedGross: string;
     refundedNet: string;
     refundedVat: string;
+    /** TAX.LEGACY.1 */
+    legacyVatCorrection?: string;
     storedTaxRate: string;
     originalPaymentMethod: string;
     originalGross: string;
@@ -196,6 +198,12 @@ export function CorrectionReceiptDetailDrawer({
               {correction.legacyReconstructed ? (
                 <p className="caisty-drawer-notice caisty-drawer-notice--attention">
                   {labels.historicalReconstruction}
+                </p>
+              ) : null}
+              {correction.financialCalculationVersion !== 2 ? (
+                <p className="caisty-drawer-notice" data-testid="correction-vat-legacy">
+                  {labels.legacyVatCorrection ??
+                    "The original receipt was recorded with the legacy VAT calculation. VAT amounts are shown as recorded."}
                 </p>
               ) : null}
               {correction.incompleteLines || !correction.complete ? (

@@ -437,6 +437,7 @@ const PortalReportsPage: React.FC = () => {
               : undefined
           }
           incomplete={reports.taxIncomplete}
+          legacyNotice={reports.taxLegacyNotice}
         />
         <BusinessTrends
           trends={reports.trends}

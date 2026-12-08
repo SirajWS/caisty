@@ -50,6 +50,9 @@ export type ReceiptDetailDocumentLabels = {
   /** RECEIPT.CONSISTENCY.1a */
   vatBreakdownTitle?: string;
   vatBreakdownUnavailable?: string;
+  /** TAX.LEGACY.1 */
+  vatAsRecorded?: string;
+  vatLegacyNotice?: string;
   vatRateLabel?: string;
   /** RECEIPT.PRESENTATION.CLOUD.1 — issuer as frozen at checkout. */
   issuerTitle?: string;
@@ -104,6 +107,8 @@ export type ReceiptDetailPdfModel = {
   totals: Array<[string, string]>;
   /** VAT per rate from stored data only; null = not available. */
   vatBreakdown: { head: string[]; body: string[][] } | null;
+  /** TAX.LEGACY.1: legacy VAT (as recorded); no per-rate breakdown. */
+  vatLegacy: boolean;
   payment: Array<[string, string]>;
   fiscal: Array<[string, string]>;
   printStats: Array<[string, string]>;
@@ -252,9 +257,13 @@ export function buildReceiptDetailPdfModel(input: {
     totals: [
       [labels.discounts, discount.known ? money(-discount.cents) : dash],
       [labels.netTotal, money(receipt.netCents)],
-      [labels.taxTotal, money(receipt.taxCents)],
+      [
+        vat.legacy ? (labels.vatAsRecorded ?? "VAT (as recorded)") : labels.taxTotal,
+        money(receipt.taxCents),
+      ],
       [labels.grossTotal, money(receipt.grossCents)],
     ],
+    vatLegacy: vat.legacy,
     vatBreakdown: vat.available
       ? {
           head: [

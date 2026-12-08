@@ -574,7 +574,8 @@ describe("buildReceiptDetailPdfModel", () => {
     });
     const totals = Object.fromEntries(tnd.totals);
     expect(totals.Net).toMatch(/11[.,]340/);
-    expect(totals.Tax).toMatch(/2[.,]660/);
+    // TAX.LEGACY.1: unversioned receipt → stored VAT shown unchanged as recorded.
+    expect(totals["VAT (as recorded)"]).toMatch(/2[.,]660/);
     expect(totals.Gross).toMatch(/14[.,]000/);
     expect(totals.Gross).not.toMatch(/140[.,]000/);
     expect(tnd.activity.some(([, text]) => /Partial refund — TND 7\.000/.test(text))).toBe(
@@ -656,6 +657,7 @@ describe("buildReceiptDetailPdfModel", () => {
           items: [],
           deviceName: "K18",
           localOrderId: "2",
+          financialCalculationVersion: 2,
           netCents: 11765,
           taxCents: 2235,
           grossCents: 14000,

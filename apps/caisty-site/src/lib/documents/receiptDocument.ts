@@ -75,6 +75,11 @@ export function exportReceiptDetailPdf(
       body: model.vatBreakdown.body,
       emptyMessage: labels.vatBreakdownUnavailable ?? "—",
     });
+  } else if (model.vatLegacy) {
+    pdf.drawMutedNote(
+      labels.vatLegacyNotice ??
+        "Recorded with the legacy VAT calculation — breakdown by rate not available.",
+    );
   } else {
     pdf.drawMutedNote(labels.vatBreakdownUnavailable ?? "VAT breakdown by rate not available");
   }

@@ -5,6 +5,7 @@
  * documents as extra transactions.
  */
 
+import type { VatByCalculation } from "./financialReporting.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "../db/client.js";
@@ -64,11 +65,16 @@ export type PortalPosFinancialSummary = {
     receiptCount: number;
     version2ReceiptCount: number;
     unversionedReceiptCount: number;
+    /** TAX.LEGACY.1: VAT split by calculation version (stored values only). */
+    vatByCalculation: VatByCalculation;
   };
   refunded: PortalPosFinancialLayer & {
     confirmedEventCount: number;
     distinctReceiptCount: number;
+    vatByCalculation: VatByCalculation;
   };
+  /** TAX.LEGACY.1: the period contains receipts with legacy (as recorded) VAT. */
+  legacyVatPresent: boolean;
   adjusted: PortalPosFinancialLayer;
   counts: {
     unpaidCancellationCount: number | null;
@@ -241,6 +247,7 @@ export function serializePortalPosFinancial(
       receiptCount: result.original.receiptCount,
       version2ReceiptCount: result.original.version2ReceiptCount,
       unversionedReceiptCount: result.original.unversionedReceiptCount,
+      vatByCalculation: result.original.vatByCalculation,
     },
     refunded: {
       grossMinor: result.refunded.grossMinor,
@@ -250,7 +257,11 @@ export function serializePortalPosFinancial(
       payments: result.refunded.payments,
       confirmedEventCount: result.refunded.confirmedEventCount,
       distinctReceiptCount: result.refunded.distinctReceiptCount,
+      vatByCalculation: result.refunded.vatByCalculation,
     },
+    legacyVatPresent:
+      result.original.vatByCalculation.legacy.receiptCount > 0 ||
+      result.refunded.vatByCalculation.legacy.receiptCount > 0,
     adjusted: {
       grossMinor: result.adjusted.grossMinor,
       netMinor: result.adjusted.netMinor,

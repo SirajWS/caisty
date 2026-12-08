@@ -80,6 +80,8 @@ export function buildRefundsCsvContent(input: RefundsCsvInput): string {
     "reporting_source",
     "reporting_scope",
     "period_label",
+    // TAX.LEGACY.1: 2 = inclusive, 1 = legacy, empty = not recorded (legacy).
+    "calculation_version",
   ]);
 
   const metaTail = [
@@ -167,6 +169,7 @@ export function buildRefundsCsvContent(input: RefundsCsvInput): string {
       meta.reportingSource || "Caisty Cloud",
       meta.reportingScope || "organization",
       meta.label,
+      "",
     ]);
   };
 
@@ -222,6 +225,9 @@ export function buildRefundsCsvContent(input: RefundsCsvInput): string {
       meta.reportingSource || "Caisty Cloud",
       meta.reportingScope || "organization",
       meta.label,
+      event.financialCalculationVersion === 1 || event.financialCalculationVersion === 2
+        ? String(event.financialCalculationVersion)
+        : "",
     ]);
   }
 

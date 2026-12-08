@@ -3,6 +3,10 @@
  * presentation rules (same rules as the POS `receiptPresentation.js`):
  * money only from stored Cloud values; the VAT breakdown only when the stored
  * data proves it; a discount only when it is recorded or provably zero.
+ *
+ * TAX.LEGACY.1: legacy receipts (financialCalculationVersion 1 or not
+ * recorded) show their stored VAT "as recorded" and never a per-rate
+ * breakdown (their stored VAT was computed as gross × rate).
  */
 
 export type ReceiptVatRow = {
@@ -13,8 +17,8 @@ export type ReceiptVatRow = {
 };
 
 export type ReceiptVatBreakdown =
-  | { available: true; rows: ReceiptVatRow[] }
-  | { available: false; rows: [] };
+  | { available: true; rows: ReceiptVatRow[]; legacy: false }
+  | { available: false; rows: []; legacy: boolean };
 
 export type ReceiptDiscount =
   | { known: true; cents: number }
@@ -41,14 +45,26 @@ export type ReceiptPresentationInput = {
   grossCents: number;
   items?: LineLike[] | null;
   authoritativeOriginalLines?: AuthoritativeLineLike[] | null;
+  /** 2 = inclusive; 1 or null/absent = legacy (never inferred). */
+  financialCalculationVersion?: number | null;
 };
+
+/** TAX.LEGACY.1: legacy VAT calculation (version 1 or not recorded). */
+export function isLegacyVatReceipt(receipt: {
+  financialCalculationVersion?: number | null;
+}): boolean {
+  return receipt.financialCalculationVersion !== 2;
+}
 
 const isInt = (value: unknown): value is number => Number.isInteger(value);
 
 export function receiptVatBreakdown(
   receipt: ReceiptPresentationInput,
 ): ReceiptVatBreakdown {
-  const unavailable: ReceiptVatBreakdown = { available: false, rows: [] };
+  if (isLegacyVatReceipt(receipt)) {
+    return { available: false, rows: [], legacy: true };
+  }
+  const unavailable: ReceiptVatBreakdown = { available: false, rows: [], legacy: false };
   const authoritative = receipt.authoritativeOriginalLines ?? [];
   const lines: Array<{ taxRateBps?: number | null }> = authoritative.length
     ? authoritative
@@ -60,6 +76,7 @@ export function receiptVatBreakdown(
   if (rates.length === 1) {
     return {
       available: true,
+      legacy: false,
       rows: [
         {
           rateBps: rates[0],
@@ -92,7 +109,7 @@ export function receiptVatBreakdown(
   if (sumNet !== receipt.netCents || sumTax !== receipt.taxCents) {
     return unavailable;
   }
-  return { available: true, rows };
+  return { available: true, rows, legacy: false };
 }
 
 export function receiptDiscount(

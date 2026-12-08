@@ -265,9 +265,15 @@ export function buildReportsPdfModel(
     businessTrends: trendRows,
     paymentNotice: labels.paymentNotCashDrawer,
     taxNotice:
-      finance && (finance.incompleteNetVat || finance.adjusted.incompleteNetVat)
-        ? labels.incompleteTax
-        : null,
+      [
+        finance && (finance.incompleteNetVat || finance.adjusted.incompleteNetVat)
+          ? labels.incompleteTax
+          : null,
+        // TAX.LEGACY.1
+        finance?.legacyVatPresent ? labels.taxLegacyNotice ?? null : null,
+      ]
+        .filter(Boolean)
+        .join(" ") || null,
     financeAvailable: Boolean(finance),
   };
 }

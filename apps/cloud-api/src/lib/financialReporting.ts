@@ -182,6 +182,43 @@ export type CurrencyExclusionCounts = {
   inconsistentCurrency: number;
 };
 
+/**
+ * TAX.LEGACY.1 — totals per VAT calculation class. "inclusive" =
+ * financialCalculationVersion 2; "legacy" = version 1 or not recorded (stored
+ * VAT shown as recorded, no per-rate split). Sums of stored values only.
+ */
+export type VatCalculationTotals = {
+  receiptCount: number;
+  grossMinor: number;
+  netMinor: number;
+  vatMinor: number;
+};
+
+export type VatByCalculation = {
+  inclusive: VatCalculationTotals;
+  legacy: VatCalculationTotals;
+};
+
+function emptyVatByCalculation(): VatByCalculation {
+  return {
+    inclusive: { receiptCount: 0, grossMinor: 0, netMinor: 0, vatMinor: 0 },
+    legacy: { receiptCount: 0, grossMinor: 0, netMinor: 0, vatMinor: 0 },
+  };
+}
+
+function addVatByCalculation(
+  target: VatByCalculation,
+  version: number | null | undefined,
+  amounts: { grossMinor: number; netMinor: number | null; vatMinor: number | null },
+  countReceipt: boolean,
+) {
+  const bucket = version === 2 ? target.inclusive : target.legacy;
+  if (countReceipt) bucket.receiptCount += 1;
+  bucket.grossMinor += amounts.grossMinor;
+  if (amounts.netMinor != null) bucket.netMinor += amounts.netMinor;
+  if (amounts.vatMinor != null) bucket.vatMinor += amounts.vatMinor;
+}
+
 export type FinancialReportingResult = {
   currency: string;
   currencyPrecision: number;
@@ -191,11 +228,15 @@ export type FinancialReportingResult = {
     receiptCount: number;
     version2ReceiptCount: number;
     unversionedReceiptCount: number;
+    /** TAX.LEGACY.1 */
+    vatByCalculation: VatByCalculation;
     payments: FinancialPaymentTotals;
   };
   refunded: FinancialMoneyTotals & {
     confirmedEventCount: number;
     distinctReceiptCount: number;
+    /** TAX.LEGACY.1: classified by the original receipt's calculation version. */
+    vatByCalculation: VatByCalculation;
     payments: FinancialPaymentTotals;
   };
   adjusted: FinancialMoneyTotals & {
@@ -548,6 +589,8 @@ export function aggregateFinancialReporting(
   let originalReceiptCount = 0;
   let version2ReceiptCount = 0;
   let unversionedReceiptCount = 0;
+  const originalVatByCalculation = emptyVatByCalculation();
+  const refundedVatByCalculation = emptyVatByCalculation();
   let unattributedOriginalGross = 0;
   const originalMovements: Array<{
     soldAt: string;
@@ -612,6 +655,16 @@ export function aggregateFinancialReporting(
     originalReceiptCount += 1;
     if (sale.financialCalculationVersion === 2) version2ReceiptCount += 1;
     else unversionedReceiptCount += 1;
+    addVatByCalculation(
+      originalVatByCalculation,
+      sale.financialCalculationVersion,
+      {
+        grossMinor: sale.grossMinor,
+        netMinor: validMoney(sale.netMinor) ? sale.netMinor : null,
+        vatMinor: validMoney(sale.vatMinor) ? sale.vatMinor : null,
+      },
+      true,
+    );
 
     originalGross += sale.grossMinor;
     if (validMoney(sale.netMinor)) originalNet += sale.netMinor;
@@ -714,6 +767,16 @@ export function aggregateFinancialReporting(
       netMinor: validMoney(refund.netMinor) ? refund.netMinor : null,
       vatMinor: validMoney(refund.vatMinor) ? refund.vatMinor : null,
     });
+    addVatByCalculation(
+      refundedVatByCalculation,
+      sale?.financialCalculationVersion,
+      {
+        grossMinor: refund.grossMinor,
+        netMinor: validMoney(refund.netMinor) ? refund.netMinor : null,
+        vatMinor: validMoney(refund.vatMinor) ? refund.vatMinor : null,
+      },
+      true,
+    );
     refundedGross += refund.grossMinor;
     if (validMoney(refund.netMinor)) refundedNet += refund.netMinor;
     else refundedIncomplete = true;
@@ -841,6 +904,7 @@ export function aggregateFinancialReporting(
       receiptCount: originalReceiptCount,
       version2ReceiptCount,
       unversionedReceiptCount,
+      vatByCalculation: originalVatByCalculation,
       payments: originalPayments,
     },
     refunded: {
@@ -850,6 +914,7 @@ export function aggregateFinancialReporting(
       incompleteNetVat: refundedIncomplete,
       confirmedEventCount,
       distinctReceiptCount: refundedReceiptIds.size,
+      vatByCalculation: refundedVatByCalculation,
       payments: refundedPayments,
     },
     adjusted: {

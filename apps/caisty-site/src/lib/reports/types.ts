@@ -132,6 +132,8 @@ export type ReportsDerivedState = {
   paymentFootnotes: string[];
   taxMatrix: FinancialTaxRow[];
   taxIncomplete?: string;
+  /** TAX.LEGACY.1 */
+  taxLegacyNotice?: string;
   taxFiscalNote?: string;
   topProducts: TopProductRow[];
   skuProducts: TopProductRow[];

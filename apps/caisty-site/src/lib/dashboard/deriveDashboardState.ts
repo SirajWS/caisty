@@ -1,3 +1,4 @@
+import { hasLegacyVat, vatCalculationSplit, vatSplitLabel } from "../reports/vatCalculationSplit";
 import type { PortalTranslations } from "../translations/portal";
 import type { PortalDevice } from "../portalApi";
 import {
@@ -1003,6 +1004,9 @@ export function deriveDashboardState(
     paymentBreakdown: derivePaymentBreakdown(input),
     taxMatrix: deriveTaxMatrix(input),
     taxIncomplete: deriveTaxIncomplete(input),
+    taxLegacyNotice: hasLegacyVat(readPortalPosFinancial(input.data.salesSummary?.posFinancial))
+      ? input.t.reports.taxLegacyNotice
+      : undefined,
     taxFiscalNote: readPortalPosFinancial(input.data.salesSummary?.posFinancial)
       ? input.t.dashboard.live.taxFiscalNote
       : undefined,
@@ -1144,6 +1148,14 @@ function deriveTaxMatrix(input: DeriveDashboardInput) {
   const rows = [
     { id: "net", label: r.taxNetRevenue, original: finance?.original.netMinor ?? 0, refunded: finance?.refunded.netMinor ?? 0, adjusted: finance?.adjusted.netMinor ?? 0 },
     { id: "vat", label: r.taxVat, original: finance?.original.vatMinor ?? 0, refunded: finance?.refunded.vatMinor ?? 0, adjusted: finance?.adjusted.vatMinor ?? 0 },
+    // TAX.LEGACY.1: VAT split by calculation version when legacy VAT is present.
+    ...vatCalculationSplit(finance).map((split) => ({
+      id: split.id,
+      label: vatSplitLabel(split, r),
+      original: split.originalMinor,
+      refunded: split.refundedMinor,
+      adjusted: split.adjustedMinor,
+    })),
     { id: "gross", label: r.taxGrossRevenue, original: finance?.original.grossMinor ?? 0, refunded: finance?.refunded.grossMinor ?? 0, adjusted: finance?.adjusted.grossMinor ?? 0 },
   ];
   return rows.map((row) => ({

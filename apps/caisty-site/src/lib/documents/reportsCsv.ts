@@ -4,6 +4,7 @@
  * Negative numbers are preserved; formula injection applies to text only.
  */
 
+import { vatCalculationSplit } from "../reports/vatCalculationSplit";
 import { readPortalPosFinancial } from "../portal/posFinancial";
 import { sanitizeFilenamePart } from "./formatters";
 import type { ReportsDocumentInput } from "./types";
@@ -148,6 +149,13 @@ export function buildReportsCsvContent(input: ReportsDocumentInput): string {
     pushSummary("original_vat", m(finance.original.vatMinor), "", "");
     pushSummary("refunded_vat", "", m(finance.refunded.vatMinor), "");
     pushSummary("adjusted_vat", "", "", m(finance.adjusted.vatMinor));
+    // TAX.LEGACY.1: VAT and receipt counts per calculation version.
+    for (const split of vatCalculationSplit(finance)) {
+      pushSummary(`original_${split.id}`, m(split.originalMinor), "", "");
+      pushSummary(`refunded_${split.id}`, "", m(split.refundedMinor), "");
+      pushSummary(`adjusted_${split.id}`, "", "", m(split.adjustedMinor));
+      pushSummary(`original_receipt_count_${split.calculation}`, split.originalReceiptCount, "", "");
+    }
     pushSummary("original_receipt_count", finance.original.receiptCount, "", "");
     pushSummary(
       "confirmed_refund_event_count",
@@ -229,6 +237,10 @@ export function buildReportsCsvContent(input: ReportsDocumentInput): string {
     for (const [metric, o, r, a] of [
       ["NET", finance.original.netMinor, finance.refunded.netMinor, finance.adjusted.netMinor],
       ["VAT", finance.original.vatMinor, finance.refunded.vatMinor, finance.adjusted.vatMinor],
+      ...vatCalculationSplit(finance).map(
+        (split) =>
+          [split.id.toUpperCase(), split.originalMinor, split.refundedMinor, split.adjustedMinor] as const,
+      ),
       ["GROSS", finance.original.grossMinor, finance.refunded.grossMinor, finance.adjusted.grossMinor],
     ] as const) {
       rows.push([

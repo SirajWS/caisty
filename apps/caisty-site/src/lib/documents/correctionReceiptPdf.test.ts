@@ -309,7 +309,8 @@ describe("correction receipt PDF model", () => {
     });
     const totals = Object.fromEntries(original.totals);
     expect(totals.Gross).toMatch(/14[.,]000/);
-    expect(totals.Tax).toMatch(/2[.,]235/);
+    // TAX.LEGACY.1: unversioned receipt → stored VAT shown unchanged as recorded.
+    expect(totals["VAT (as recorded)"]).toMatch(/2[.,]235/);
     expect(post).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });

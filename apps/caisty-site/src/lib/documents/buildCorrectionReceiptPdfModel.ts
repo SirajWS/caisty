@@ -55,6 +55,8 @@ export type CorrectionReceiptDocumentLabels = {
   ownerAuthorization: string;
   refundDevice: string;
   historicalReconstruction: string;
+  /** TAX.LEGACY.1 */
+  legacyVatCorrection?: string;
   incompleteInformation: string;
   payoutNotConfirmed: string;
   payoutStatus: string;
@@ -119,6 +121,13 @@ export function buildCorrectionReceiptPdfModel(input: {
   const amountOnly = document.refundedLineAllocations.length === 0;
   const notices: string[] = [labels.currentProfileNote];
   if (document.legacyReconstructed) notices.push(labels.historicalReconstruction);
+  // TAX.LEGACY.1: VAT of a legacy original receipt is shown as recorded.
+  if (document.financialCalculationVersion !== 2) {
+    notices.push(
+      labels.legacyVatCorrection ??
+        "The original receipt was recorded with the legacy VAT calculation. VAT amounts are shown as recorded.",
+    );
+  }
   if (document.incompleteLines || !document.complete) {
     notices.push(labels.incompleteInformation);
   }

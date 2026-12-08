@@ -20,10 +20,15 @@ const K19_0004 = {
 };
 
 describe("receiptVatBreakdown", () => {
-  it("single verified rate carries the stored totals (K19-0004)", () => {
-    expect(receiptVatBreakdown(K19_0004)).toEqual({
+  it("TAX.LEGACY.1: unversioned K19-0004 is legacy → no per-rate breakdown", () => {
+    expect(receiptVatBreakdown(K19_0004)).toEqual({ available: false, rows: [], legacy: true });
+  });
+
+  it("single verified rate carries the stored totals (version 2)", () => {
+    expect(receiptVatBreakdown({ ...K19_0004, financialCalculationVersion: 2 })).toEqual({
       available: true,
       rows: [{ rateBps: 1900, netCents: 14580, taxCents: 3420, grossCents: 18000 }],
+      legacy: false,
     });
   });
 
@@ -42,6 +47,7 @@ describe("receiptVatBreakdown", () => {
       netCents: 20000,
       taxCents: 2600,
       grossCents: 22600,
+      financialCalculationVersion: 2,
       authoritativeOriginalLines: [
         { taxRateBps: 1900, netCents: 10000, taxCents: 1900, itemDiscountCents: 0, cartDiscountCents: 100 },
         { taxRateBps: 700, netCents: 10000, taxCents: 700, itemDiscountCents: 50, cartDiscountCents: 0 },
@@ -110,10 +116,11 @@ describe("Portal receipt PDF uses the shared rules", () => {
   const t = getPortalTranslations("en");
   const meta = { locale: "en-GB", timezone: "Europe/Berlin", currency: "TND" } as never;
 
-  it("K19-0004: VAT 19 % row and discount 0 (not a fabricated value), seller abir", () => {
+  it("K19-0004 (legacy): VAT as recorded, no rate row, discount 0, seller abir", () => {
     const model = buildReceiptDetailPdfModel({ meta, labels: buildReceiptDetailDocumentLabels(t), detail: detail({}) });
-    expect(model.vatBreakdown?.body).toHaveLength(1);
-    expect(model.vatBreakdown?.body[0]?.[0]).toBe("19 %");
+    expect(model.vatBreakdown).toBeNull();
+    expect(model.vatLegacy).toBe(true);
+    expect(model.totals.find(([k]) => k === t.receipts.vatAsRecorded)?.[1]).toMatch(/3[.,]420/);
     const discountRow = model.totals.find(([k]) => k === t.orders.colDiscounts);
     expect(discountRow?.[1]).not.toBe("—");
     expect(model.summary.find(([k]) => k === t.receipts.colCashier)?.[1]).toBe("abir");
@@ -144,7 +151,7 @@ describe("TAX.1 Portal VAT breakdown parity", () => {
         grossCents: 16000,
         items: rates.map((taxRateBps) => ({ taxRateBps })),
       }),
-    ).toEqual({ available: false, rows: [] });
+    ).toEqual({ available: false, rows: [], legacy: true });
   });
 
   it("version 2 authoritative lines → same rows as the POS receipt", () => {
@@ -155,8 +162,15 @@ describe("TAX.1 Portal VAT breakdown parity", () => {
       { taxRateBps: 1900, netCents: 1681, taxCents: 319 },
     ];
     expect(
-      receiptVatBreakdown({ netCents: 13924, taxCents: 2076, grossCents: 16000, authoritativeOriginalLines: lines }),
+      receiptVatBreakdown({
+        netCents: 13924,
+        taxCents: 2076,
+        grossCents: 16000,
+        financialCalculationVersion: 2,
+        authoritativeOriginalLines: lines,
+      }),
     ).toEqual({
+      legacy: false,
       available: true,
       rows: [
         { rateBps: 0, netCents: 3000, taxCents: 0, grossCents: 3000 },

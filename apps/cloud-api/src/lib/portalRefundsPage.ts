@@ -68,6 +68,8 @@ export type PortalRefundsEventRow = {
   refundedGrossMinor: number | null;
   refundedNetMinor: number | null;
   refundedVatMinor: number | null;
+  /** TAX.LEGACY.1: original receipt's calculation version (2, 1 or null = not recorded). */
+  financialCalculationVersion?: number | null;
   cumulativeRefundedGrossMinor: number | null;
   remainingGrossMinor: number | null;
   /** Operational estimate only — never a financial refund amount. */
@@ -454,6 +456,7 @@ export async function fetchPortalRefundsPage(input: {
           refundedVatMinor:
             doc?.refundedVatAmountCents ??
             (typeof payload.taxCents === "number" ? payload.taxCents : null),
+          financialCalculationVersion: head.financialCalculationVersion ?? null,
           cumulativeRefundedGrossMinor:
             doc?.cumulativeRefundedGrossAmountCentsAsOfEvent ?? null,
           remainingGrossMinor:
