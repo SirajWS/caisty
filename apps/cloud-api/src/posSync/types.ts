@@ -49,6 +49,12 @@ export type PosSyncReceiptOriginalLinePayload = {
   lineIndex: number;
   originalLineId?: string;
   sku?: string;
+  /**
+   * REPORTS.PRODUCT.IDENTITY.1 — Cloud catalog product id recorded by the POS
+   * (lower-case UUID after validation). Optional: older POS versions omit it.
+   * Stored only when it is a catalog product of the same organization.
+   */
+  catalogProductId?: string | null;
   productName?: string;
   quantity: number;
   unitPriceCents: number;

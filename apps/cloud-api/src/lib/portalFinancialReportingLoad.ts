@@ -429,6 +429,7 @@ export async function loadPosFinancialReportingBundle(input: {
           .select({
             receiptId: posReceiptOriginalLines.receiptId,
             sku: posReceiptOriginalLines.sku,
+            catalogProductId: posReceiptOriginalLines.catalogProductId,
             originalLineId: posReceiptOriginalLines.originalLineId,
             lineIndex: posReceiptOriginalLines.lineIndex,
             productName: posReceiptOriginalLines.productName,
@@ -528,6 +529,9 @@ export async function loadPosFinancialReportingBundle(input: {
     originalLines: originalLines.map((row) => ({
       receiptId: row.receiptId,
       sku: row.sku,
+      // REPORTS.PRODUCT.IDENTITY.1 — org-verified catalog identity (null for
+      // historical and local-only lines, which keep their sku-based key).
+      catalogProductId: row.catalogProductId ?? null,
       originalLineId: row.originalLineId,
       lineIndex: row.lineIndex,
       productName: row.productName,

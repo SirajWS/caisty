@@ -55,16 +55,43 @@ export const MIGRATION_050_MATRIX: Record<string, Priv[]> = {
   org_receipt_branding_history: S,
 };
 
+/**
+ * FINANCIAL.GATES.1 — tables of migration 052 (current gates: no DELETE; events
+ * written by a SECURITY DEFINER trigger, read-only for the API). Both or neither
+ * must exist.
+ */
+export const MIGRATION_052_MATRIX: Record<string, Priv[]> = {
+  org_financial_gates: SIU,
+  org_financial_gate_events: S,
+};
+
+/**
+ * RECEIPT.IMMUTABILITY.DB.1 — migration 054 replaces the runtime role's
+ * table-level UPDATE on receipts and payments with column-level grants
+ * (detected by its trigger on pos_receipts): table level becomes SELECT/INSERT.
+ */
+export const MIGRATION_054_TABLE_OVERRIDES: Record<string, Priv[]> = {
+  pos_receipts: SI,
+  pos_sale_payments: SI,
+};
+export const MIGRATION_054_UPDATE_COLUMNS: Record<string, string[]> = {
+  pos_receipts: ["fiscal_status", "local_order_id", "receipt_number", "status", "sync_batch_id", "updated_at"],
+  pos_sale_payments: ["local_order_id", "local_receipt_id", "method", "sync_batch_id", "updated_at"],
+};
+
 const ALL_PRIVS = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"] as const;
 
 describe.skipIf(!LIVE)("AUDIT.DBROLE.1 runtime role", () => {
   let sql: ReturnType<typeof postgres>;
   let rolesExist = false;
+  let has054 = false;
 
   beforeAll(async () => {
     sql = postgres(process.env.DATABASE_URL as string, { max: 1, onnotice: () => {} });
     const rows = await sql`SELECT count(*)::int AS n FROM pg_roles WHERE rolname IN ('caisty_app','caisty_owner','caisty_migrator')`;
     rolesExist = rows[0].n === 3;
+    const t054 = await sql`SELECT count(*)::int AS n FROM pg_trigger WHERE tgname = 'trg_pos_receipts_immutable' AND NOT tgisinternal`;
+    has054 = t054[0].n === 1;
   });
   afterAll(async () => {
     await sql?.end();
@@ -112,10 +139,14 @@ describe.skipIf(!LIVE)("AUDIT.DBROLE.1 runtime role", () => {
     expect([0, Object.keys(MIGRATION_049_MATRIX).length]).toContain(present049.length);
     const present050 = Object.keys(MIGRATION_050_MATRIX).filter((name) => names.includes(name));
     expect([0, Object.keys(MIGRATION_050_MATRIX).length]).toContain(present050.length);
+    const present052 = Object.keys(MIGRATION_052_MATRIX).filter((name) => names.includes(name));
+    expect([0, Object.keys(MIGRATION_052_MATRIX).length]).toContain(present052.length);
     const matrix = {
       ...DBROLE1_MATRIX,
       ...(present049.length ? MIGRATION_049_MATRIX : {}),
       ...(present050.length ? MIGRATION_050_MATRIX : {}),
+      ...(present052.length ? MIGRATION_052_MATRIX : {}),
+      ...(has054 ? MIGRATION_054_TABLE_OVERRIDES : {}),
     };
     expect(names.sort()).toEqual(Object.keys(matrix).sort());
     for (const { relname } of tables) {
@@ -125,6 +156,26 @@ describe.skipIf(!LIVE)("AUDIT.DBROLE.1 runtime role", () => {
         if (row.ok) granted.push(p);
       }
       expect({ table: relname, granted }).toEqual({ table: relname, granted: matrix[relname] });
+    }
+  });
+
+  it("has column-level UPDATE on receipts and payments exactly as 054 grants (all columns before 054)", async (ctx) => {
+    if (!rolesExist) ctx.skip();
+    for (const [table, expectedColumns] of Object.entries(MIGRATION_054_UPDATE_COLUMNS)) {
+      const columns = await sql<{ column_name: string }[]>`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = ${table}
+          AND has_column_privilege(${APP}, ${"public." + table}, column_name, 'UPDATE')
+        ORDER BY column_name`;
+      const updatable = columns.map((c) => c.column_name);
+      if (has054) {
+        expect({ table, updatable }).toEqual({ table, updatable: expectedColumns });
+      } else {
+        const [all] = await sql`
+          SELECT count(*)::int AS n FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = ${table}`;
+        expect({ table, n: updatable.length }).toEqual({ table, n: all.n });
+      }
     }
   });
 
@@ -147,6 +198,8 @@ describe.skipIf(!LIVE)("AUDIT.DBROLE.1 runtime role", () => {
     ["replica bypass", "SET LOCAL session_replication_role = replica", /permission denied to set parameter/],
     ["DELETE orgs (cascade)", "DELETE FROM orgs WHERE false", /permission denied/],
     ["DELETE receipts", "DELETE FROM pos_receipts WHERE false", /permission denied/],
+    ["UPDATE receipt original lines", "UPDATE pos_receipt_original_lines SET sku = sku WHERE false", /permission denied/],
+    ["DELETE receipt events", "DELETE FROM pos_receipt_events WHERE false", /permission denied/],
     ["CREATE TABLE", "CREATE TABLE dbrole_probe (id int)", /permission denied for schema/],
     ["replace trigger function",
       "CREATE OR REPLACE FUNCTION employee_auth_events_append_only() RETURNS trigger AS $f$ BEGIN RETURN OLD; END $f$ LANGUAGE plpgsql",
@@ -157,6 +210,21 @@ describe.skipIf(!LIVE)("AUDIT.DBROLE.1 runtime role", () => {
       if (!rolesExist) ctx.skip();
       const err = await asApp((tx) => tx.unsafe(statement));
       expect(err).toMatch(expected);
+    });
+  }
+
+  // RECEIPT.IMMUTABILITY.DB.1 — financial / identity columns are outside the 054 grants.
+  const refused054: [string, string][] = [
+    ["UPDATE receipt amount", "UPDATE pos_receipts SET gross_cents = gross_cents WHERE false"],
+    ["UPDATE receipt sold_at", "UPDATE pos_receipts SET sold_at = sold_at WHERE false"],
+    ["UPDATE payment amount", "UPDATE pos_sale_payments SET amount_cents = amount_cents WHERE false"],
+    ["UPDATE payment paid_at", "UPDATE pos_sale_payments SET paid_at = paid_at WHERE false"],
+  ];
+  for (const [label, statement] of refused054) {
+    it(`is refused after 054: ${label}`, async (ctx) => {
+      if (!rolesExist || !has054) ctx.skip();
+      const err = await asApp((tx) => tx.unsafe(statement));
+      expect(err).toMatch(/permission denied/);
     });
   }
 

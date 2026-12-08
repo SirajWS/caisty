@@ -258,6 +258,12 @@ export const posReceiptOriginalLines = pgTable(
     lineIndex: integer("line_index").notNull(),
     originalLineId: text("original_line_id"),
     sku: text("sku"),
+    /**
+     * REPORTS.PRODUCT.IDENTITY.1 (053): Cloud catalog product sold on this line,
+     * stored at insert only when it belongs to the same organization; NULL for
+     * local-only products, unknown/foreign ids and all historical lines.
+     */
+    catalogProductId: uuid("catalog_product_id"),
     productName: text("product_name"),
     quantity: numeric("quantity", { precision: 12, scale: 3 }).notNull(),
     unitPriceCents: integer("unit_price_cents").notNull(),
@@ -284,6 +290,9 @@ export const posReceiptOriginalLines = pgTable(
       t.orgId,
       t.receiptId,
     ),
+    idxOrgCatalogProduct: index("idx_pos_receipt_original_lines_org_catalog_product")
+      .on(t.orgId, t.catalogProductId)
+      .where(sql`${t.catalogProductId} IS NOT NULL`),
   }),
 );
 

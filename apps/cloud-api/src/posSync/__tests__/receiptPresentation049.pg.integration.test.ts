@@ -129,7 +129,8 @@ describe.skipIf(!LIVE)("RECEIPT.PRESENTATION.CLOUD.1 against a disposable 049 da
   async function cleanup() {
     // Whole synthetic organizations only; presentation rows go by ON DELETE CASCADE.
     for (const orgId of [ORG_A, ORG_B]) {
-      for (const table of ["pos_receipt_events", "pos_receipt_original_lines", "pos_sale_payments", "pos_order_lines", "pos_receipts", "pos_orders", "pos_sync_events", "pos_sync_batches", "idempotency_keys", "devices"]) {
+      // RECEIPT.IMMUTABILITY.DB.1 (054): receipt events / original lines go by the pos_receipts cascade.
+      for (const table of ["pos_sale_payments", "pos_order_lines", "pos_receipts", "pos_orders", "pos_sync_events", "pos_sync_batches", "idempotency_keys", "devices"]) {
         await fixture.unsafe(`DELETE FROM ${table} WHERE org_id = $1::uuid`, [orgId]);
       }
     }

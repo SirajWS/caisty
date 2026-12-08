@@ -840,6 +840,22 @@ function validateEventPayload(
   };
 }
 
+const CATALOG_PRODUCT_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * REPORTS.PRODUCT.IDENTITY.1 — shape check of a sale line's catalog product id.
+ * A UUID string → lower-case id; anything else (missing in older POS versions,
+ * null, malformed, wrong type) → null. Never a reason to reject the sale: the
+ * line is then stored without catalog identity. Organization ownership is
+ * checked at insert (PosSyncService.verifiedCatalogProductIds).
+ */
+export function parseCatalogProductId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const id = value.trim();
+  return CATALOG_PRODUCT_UUID_RE.test(id) ? id.toLowerCase() : null;
+}
+
 function validateReceiptOriginalLinePayload(
   line: unknown,
   requireInclusiveVat: boolean,
@@ -869,12 +885,14 @@ function validateReceiptOriginalLinePayload(
     { requireInclusiveVat },
   );
   if (!parsed.ok) return { ok: false, error: parsed.message };
+  const catalogProductId = parseCatalogProductId(lineObj.catalogProductId);
   return {
     ok: true,
     line: {
       lineIndex: parsed.lineIndex,
       originalLineId: parsed.originalLineId ?? undefined,
       sku: parsed.sku ?? undefined,
+      ...(catalogProductId ? { catalogProductId } : {}),
       productName: parsed.productName ?? undefined,
       quantity: parsed.quantity,
       unitPriceCents: parsed.unitPriceMinor,

@@ -171,8 +171,8 @@ describe.skipIf(!LIVE)("REFUND.4a live PostgreSQL financial reporting", () => {
   }
 
   async function cleanupIsolated() {
-    await sql`DELETE FROM pos_receipt_events WHERE org_id = ${ORG}::uuid`;
-    await sql`DELETE FROM pos_receipt_original_lines WHERE org_id = ${ORG}::uuid`;
+    // RECEIPT.IMMUTABILITY.DB.1 (054): receipt events and original lines are append-only;
+    // they are removed by the ON DELETE CASCADE of the pos_receipts delete below.
     await sql`DELETE FROM pos_sale_payments WHERE org_id = ${ORG}::uuid`;
     await sql`DELETE FROM pos_order_lines WHERE org_id = ${ORG}::uuid`;
     await sql`DELETE FROM pos_receipts WHERE org_id = ${ORG}::uuid`;
