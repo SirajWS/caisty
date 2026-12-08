@@ -91,6 +91,10 @@ export type ReportsDocumentLabels = PdfDocumentLabels & {
   taxes: string;
   taxesScopeNote: string;
   taxNetRevenue: string;
+  /** TAX.LEGACY.1a — VAT split labels and legacy-VAT notice (typed here so the model compiles). */
+  taxVatInclusive: string;
+  taxVatLegacy: string;
+  taxLegacyNotice?: string;
   taxVat: string;
   taxGrossRevenue: string;
   taxFiscalReceipts: string;

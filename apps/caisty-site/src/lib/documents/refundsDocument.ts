@@ -206,16 +206,10 @@ export function exportRefundsPdf(input: RefundsDocumentInput): void {
     }),
     emptyMessage: labels.noData,
     minReserve: 28,
+    // REPORTS.PDF.LAYOUT.1: widths are computed to fit the landscape content width.
     columnStyles: {
-      0: { cellWidth: 32, overflow: "linebreak" },
-      1: { cellWidth: 28, overflow: "linebreak" },
-      2: { cellWidth: 36, overflow: "linebreak" },
-      3: { cellWidth: 38, overflow: "linebreak" },
-      4: { cellWidth: 30, overflow: "linebreak" },
-      5: { cellWidth: 28, halign: "right", overflow: "linebreak" },
-      6: { cellWidth: 28, halign: "right", overflow: "linebreak" },
-      7: { cellWidth: 28, overflow: "linebreak" },
-      8: { cellWidth: 28, overflow: "linebreak" },
+      5: { halign: "right" },
+      6: { halign: "right" },
     },
   });
 
