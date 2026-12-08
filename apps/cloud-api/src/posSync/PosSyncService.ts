@@ -2012,7 +2012,8 @@ export class PosSyncService {
               localOrderId: payload.localOrderId ?? null,
               localReceiptId: payload.localReceiptId ?? null,
               method: mergePaymentMethodForSync(existing?.method, payload.method),
-              paidAt,
+              // RECEIPT.IMMUTABILITY.DB.1 — paid_at is immutable (054): the first
+              // recorded value is kept, like amount and currency above.
               syncBatchId: batchId,
               updatedAt: new Date(),
             })
