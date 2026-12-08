@@ -45,6 +45,7 @@ export type FinancialPaymentMethod =
   | "unallocated";
 
 export type ProductIdentityKind =
+  | "catalog_product"
   | "sku"
   | "original_line_id"
   | "receipt_line"
@@ -76,6 +77,8 @@ export type FinancialReportingPaymentRow = {
 
 export type FinancialReportingLineRow = {
   sku?: string | null;
+  /** REPORTS.PRODUCT.IDENTITY.1 — org-verified Cloud catalog product (original lines only). */
+  catalogProductId?: string | null;
   originalLineId?: string | null;
   lineIndex?: number | null;
   productName?: string | null;
@@ -409,6 +412,7 @@ function validMoney(value: unknown): value is number {
 }
 
 function productKey(line: {
+  catalogProductId?: string | null;
   sku?: string | null;
   originalLineId?: string | null;
   receiptId?: string;
@@ -417,6 +421,13 @@ function productKey(line: {
 }): { key: string; kind: ProductIdentityKind; sku: string | null; name: string | null } {
   const sku = line.sku?.trim() || null;
   const name = line.productName?.trim() || null;
+  // REPORTS.PRODUCT.IDENTITY.1 — one row per Cloud catalog product across all
+  // registers. Lines without it (historical, local-only) keep the sku key.
+  // Never the product name: the name stays display only.
+  const catalogProductId = line.catalogProductId?.trim().toLowerCase() || null;
+  if (catalogProductId) {
+    return { key: `catalog:${catalogProductId}`, kind: "catalog_product", sku, name };
+  }
   if (sku) return { key: `sku:${sku}`, kind: "sku", sku, name };
   const olid = line.originalLineId?.trim() || null;
   if (olid) return { key: `olid:${olid}`, kind: "original_line_id", sku: null, name };
@@ -453,6 +464,7 @@ function resolveRefundLine(
     const matched = byId || bySku || byIndex;
     if (matched) {
       return productKey({
+        catalogProductId: matched.catalogProductId,
         sku: matched.sku,
         originalLineId: matched.originalLineId,
         receiptId: sale.receiptId,
@@ -704,6 +716,7 @@ export function aggregateFinancialReporting(
         }
         lineGross += line.grossMinor;
         const identity = productKey({
+          catalogProductId: line.catalogProductId,
           sku: line.sku,
           originalLineId: line.originalLineId,
           receiptId: sale.receiptId,
@@ -978,6 +991,7 @@ export type PosFinancialRecordSet = {
   originalLines: Array<{
     receiptId: string;
     sku: string | null;
+    catalogProductId?: string | null;
     originalLineId: string | null;
     lineIndex: number;
     productName: string | null;
@@ -1041,6 +1055,7 @@ export function mapPosRecordsToReportingInput(
     const list = linesByReceipt.get(line.receiptId) ?? [];
     list.push({
       sku: line.sku,
+      catalogProductId: line.catalogProductId ?? null,
       originalLineId: line.originalLineId,
       lineIndex: line.lineIndex,
       productName: line.productName,
