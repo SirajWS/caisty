@@ -69,6 +69,7 @@ const PortalBusinessPage: React.FC = () => {
         loading={data.loading}
         isLight={isLight}
         t={t}
+        language={language}
         onSaved={data.reload}
       />
 

@@ -2596,4 +2596,8 @@ export const portalDe: PortalTranslations = {
     errorInvalidTimezone: "Diese Zeitzone ist ungültig. Wählen Sie eine Zeitzone aus der Liste.",
     currencyRequired: "Wählen Sie vor dem Speichern eine Währung.",
   },
+  countryPicker: {
+    otherCountriesGroup: "Weitere Länder",
+    genericNotice: "Für dieses Land gelten keine länderspezifischen Steuervorschriften. Caisty nutzt die Standard-International-Edition (Standardbelege, kein Fiskaladapter).",
+  },
 };

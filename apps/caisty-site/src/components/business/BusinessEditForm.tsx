@@ -15,13 +15,19 @@ import {
   businessCurrencyOptions,
   businessTimeZoneOptions,
   currenciesForCountry,
+  buildCountryPickerOptions,
+  isGenericIsoCountry,
 } from "../../config/businessCountries";
 import { mapPortalApiError } from "../../lib/caistyTerminology";
 import { businessSaveErrorMessage } from "../../lib/business/businessSaveErrors";
 import {
   deriveFiscalVisibility,
 } from "../../lib/useFiscalVisibility";
-import { isSupportedBusinessCurrency, suggestTimeZoneForCountry } from "@caisty/business-currency";
+import {
+  isSupportedBusinessCurrency,
+  suggestCurrencyForCountry,
+  suggestTimeZoneForCountry,
+} from "@caisty/business-currency";
 import {
   formatMinorUnits,
   getCurrencyMinorUnitFactor,
@@ -56,7 +62,9 @@ export function BusinessEditForm({
   t,
   onSaved,
   formId,
+  language = "en",
 }: {
+  language?: string;
   profile: PortalBusinessProfile | null;
   loading: boolean;
   isLight: boolean;
@@ -66,6 +74,7 @@ export function BusinessEditForm({
 }) {
   const b = t.business;
   const ci = t.currencyIntl;
+  const cp = t.countryPicker;
   const c = b.center;
 
   const [saving, setSaving] = React.useState(false);
@@ -116,6 +125,7 @@ export function BusinessEditForm({
   const suggestedCurrencies = effectiveCountry ? currenciesForCountry(effectiveCountry) : [];
   const currencyOptions = businessCurrencyOptions(suggestedCurrencies, currency);
   const suggestedCurrency = suggestedCurrencies[0] ?? null;
+  const countryPicker = buildCountryPickerOptions(language, countryLabel, effectiveCountry);
   const timeZoneOptions = businessTimeZoneOptions(timezone);
   // Suggestion only: the configured organization timezone is authoritative.
   const suggestedTimeZone = suggestTimeZoneForCountry(effectiveCountry);
@@ -235,20 +245,38 @@ export function BusinessEditForm({
                 const code = e.target.value;
                 setCountry(code);
                 const opt = getBusinessCountryOptions().find((item) => item.code === code);
+                const suggested = opt ? opt.currency : suggestCurrencyForCountry(code);
                 // Suggest only: keep an explicit valid currency.
-                if (opt && !currencyLocked && !getCurrencyPrecisionSafe(currency)) {
-                  setCurrency(opt.currency);
+                if (suggested && !currencyLocked && !getCurrencyPrecisionSafe(currency)) {
+                  setCurrency(suggested);
                 }
               }}
               className={portalInputClass(isLight)}
             >
               <option value="">{b.countryPlaceholder}</option>
-              {getBusinessCountryOptions().map((item) => (
+              {countryPicker.listed.map((item) => (
                 <option key={item.code} value={item.code}>
-                  {countryLabel(item.code)}
+                  {item.label}
+                </option>
+              ))}
+              <optgroup label={cp.otherCountriesGroup}>
+                {countryPicker.generic.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.label}
+                  </option>
+                ))}
+              </optgroup>
+              {countryPicker.others.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.label}
                 </option>
               ))}
             </select>
+            {isGenericIsoCountry(effectiveCountry) ? (
+              <p className="business-form-hint mb-0 mt-1" data-testid="business-country-generic-notice">
+                {cp.genericNotice}
+              </p>
+            ) : null}
             {currencyLocked ? (
               <p className="business-form-hint mb-0 mt-1" data-testid="business-country-locked-hint">
                 {b.countryCurrencyLockedHint}

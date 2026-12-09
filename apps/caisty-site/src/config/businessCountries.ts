@@ -1,4 +1,8 @@
-import { BUSINESS_CURRENCIES } from "@caisty/business-currency";
+import {
+  BUSINESS_CURRENCIES,
+  ISO_3166_COUNTRIES,
+  suggestCurrencyForCountry,
+} from "@caisty/business-currency";
 import {
   getCountryConfigByCode,
   getCountryConfigList,
@@ -116,7 +120,63 @@ export {
 } from "./posConfig";
 export type { PosReleaseConfig } from "./posConfig";
 
+/** True for a valid ISO country without a country_config row (generic International Edition). */
+export function isGenericIsoCountry(code: string | null | undefined): boolean {
+  const upper = (code ?? "").trim().toUpperCase();
+  if (!upper || upper === "OTHER") return false;
+  const listed = getBusinessCountryOptions().some((c) => c.code === upper);
+  return !listed && ISO_3166_COUNTRIES.includes(upper);
+}
+
+function isoCountryName(code: string, language: string): string {
+  try {
+    const name = new Intl.DisplayNames([language], { type: "region" }).of(code);
+    return name && name !== code ? name : code;
+  } catch {
+    return code;
+  }
+}
+
+export type CountryPickerOption = { code: string; label: string; generic: boolean };
+
+/**
+ * COUNTRY.PICKER.1 — every supported ISO country is selectable. Countries with a
+ * country_config row keep their order and translated label first; every other ISO
+ * country follows alphabetically (Intl.DisplayNames in the UI language), then "OTHER".
+ * `current` (a stored code) is always kept visible.
+ */
+export function buildCountryPickerOptions(
+  language: string,
+  listedLabel: (code: string) => string,
+  current?: string | null,
+): { listed: CountryPickerOption[]; others: CountryPickerOption[]; generic: CountryPickerOption[] } {
+  const base = getBusinessCountryOptions();
+  const listed: CountryPickerOption[] = [];
+  let other: CountryPickerOption | null = null;
+  for (const item of base) {
+    const opt = { code: item.code, label: listedLabel(item.code), generic: false };
+    if (item.code === "OTHER") other = opt;
+    else listed.push(opt);
+  }
+  const taken = new Set(base.map((c) => c.code));
+  const cur = (current ?? "").trim().toUpperCase();
+  const codes = [...ISO_3166_COUNTRIES];
+  if (cur && cur !== "OTHER" && !taken.has(cur) && !codes.includes(cur)) codes.push(cur);
+  const generic = codes
+    .filter((code) => !taken.has(code))
+    .map((code) => ({ code, label: isoCountryName(code, language), generic: true }))
+    .sort((a, b) => a.label.localeCompare(b.label, language));
+  return { listed, others: other ? [other] : [], generic };
+}
+
 export function currenciesForCountry(code: string): readonly string[] {
+  // Unlisted ISO country: the shared ISO table suggests (first), any ISO 4217 currency stays allowed.
+  if (isGenericIsoCountry(code)) {
+    const suggested = suggestCurrencyForCountry(code);
+    return suggested
+      ? [suggested, ...BUSINESS_CURRENCY_OPTIONS.filter((c) => c !== suggested)]
+      : BUSINESS_CURRENCY_OPTIONS;
+  }
   if (isCountryConfigLoaded()) {
     return getCountryConfigByCode(code).allowedCurrencies;
   }
