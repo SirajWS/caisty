@@ -97,7 +97,7 @@ export function buildReportsDocumentLabels(
     financialSummaryTitle: t.dashboard.live.financeRevenueTitle,
     paymentMatrixTitle: t.dashboard.live.paymentSummaryTitle,
     taxMatrixTitle: r.taxesTitle,
-    periodBucketsTitle: r.revenueChartTitle,
+    periodBucketsTitle: r.pdfPeriodBucketsTitle, // REPORTS.PDF.LAYOUT.2: own heading
     productStatsTitle: r.topProductsTitle,
     reportingSource: pdf.reportingSource,
     reportingScope: pdf.reportingScope,

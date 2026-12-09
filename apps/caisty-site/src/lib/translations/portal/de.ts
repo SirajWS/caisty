@@ -819,6 +819,7 @@ export const portalDe: PortalTranslations = {
     trendBestHourAdjusted: "Beste Verkaufsstunde (bereinigt)",
     trendLargestReceiptOriginal: "Größter Originalbeleg",
     revenueChartTitle: "POS-Umsatz",
+    pdfPeriodBucketsTitle: "POS-Umsatz nach Zeitraum",
     revenueGranularityHourly: "Stündlich",
     revenueGranularityDaily: "Täglich",
     revenueGranularityMonthly: "Monatlich",

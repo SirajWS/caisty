@@ -364,6 +364,9 @@ export class CaistyPdfDocument {
     autoTable(this.doc, {
       startY: this.cursorY,
       margin: { left: this.marginLeft, right: this.marginRight },
+      // REPORTS.PDF.LAYOUT.2 — the table is exactly as wide as its fixed columns (0.2 mm
+      // inside the content box), so autotable never reports width it could not fill.
+      tableWidth: layout.widths.reduce((total, width) => total + width, 0),
       head: [layout.head],
       body: layout.body,
       theme: "plain",

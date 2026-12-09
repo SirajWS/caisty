@@ -816,6 +816,7 @@ export const portalAr: PortalTranslations = {
     trendBestHourAdjusted: "أفضل ساعة مبيعات (معدّلة)",
     trendLargestReceiptOriginal: "أكبر إيصال أصلي",
     revenueChartTitle: "إيرادات نقطة البيع",
+    pdfPeriodBucketsTitle: "مبيعات نقطة البيع حسب الفترة الزمنية",
     revenueGranularityHourly: "ساعي",
     revenueGranularityDaily: "يومي",
     revenueGranularityMonthly: "شهري",

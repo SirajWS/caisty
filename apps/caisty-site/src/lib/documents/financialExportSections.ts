@@ -370,7 +370,12 @@ export function buildProductStatsTable(input: {
       product.productName,
       product.sku || product.productKey || labels.dash,
       product.originalQuantity == null ? labels.dash : String(product.originalQuantity),
-      product.refundedQuantity == null ? labels.dash : String(product.refundedQuantity),
+      // REPORTS.PDF.LAYOUT.2 — no refund at all is a quantity of 0, matching the 0.000 amount.
+      product.refundedQuantity == null
+        ? product.refundedGrossMinor === 0
+          ? "0"
+          : labels.dash
+        : String(product.refundedQuantity),
       product.adjustedQuantity == null ? labels.dash : String(product.adjustedQuantity),
       m(product.originalGrossMinor),
       m(product.refundedGrossMinor),

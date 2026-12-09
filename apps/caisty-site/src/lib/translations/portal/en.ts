@@ -817,6 +817,7 @@ export const portalEn = {
     trendBestHourAdjusted: "Best sales hour (adjusted)",
     trendLargestReceiptOriginal: "Largest original receipt",
     revenueChartTitle: "POS revenue",
+    pdfPeriodBucketsTitle: "POS sales by time period",
     revenueGranularityHourly: "Hourly",
     revenueGranularityDaily: "Daily",
     revenueGranularityMonthly: "Monthly",
