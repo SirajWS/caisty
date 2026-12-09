@@ -52,7 +52,12 @@ import {
   confirmManualPosOrderPayment,
   isManualPosSettlementPayment,
 } from "./manualPosPaymentSettlement.js";
+import {
+  applyPaymentMethodCorrection,
+  verifyCorrectionActor,
+} from "./paymentMethodCorrection.js";
 import type {
+  PosSyncPaymentMethodCorrectionPayload,
   PosSyncBatchRequest,
   PosSyncBatchResponse,
   PosSyncEvent,
@@ -844,6 +849,7 @@ export class PosSyncService {
     if (event.type === "channel") {
       return (event.payload as PosSyncChannelPayload).channelId;
     }
+    // payment and payment_method_correction: the local payment id.
     return (event.payload as PosSyncPaymentPayload).localPaymentId;
   }
 
@@ -879,7 +885,13 @@ export class PosSyncService {
       }
     | { status: "failed"; code: string; error: string }
   > {
-    if (event.type === "channel" || event.type === "receipt_event") {
+    if (
+      event.type === "channel" ||
+      event.type === "receipt_event" ||
+      // PROVIDER.PAYMENT.METHOD.SYNC.1 — a known correction id was already
+      // decided (applied, or answered duplicate); a resend changes nothing.
+      event.type === "payment_method_correction"
+    ) {
       return { status: "duplicate" };
     }
     if (event.type === "order") {
@@ -1104,6 +1116,15 @@ export class PosSyncService {
         event.payload as PosSyncChannelPayload,
         auth,
         batchId,
+      );
+    }
+    if (event.type === "payment_method_correction") {
+      return this.correctPaymentMethod(
+        event.eventId,
+        event.payload as PosSyncPaymentMethodCorrectionPayload,
+        auth,
+        batchId,
+        businessCurrency,
       );
     }
     return this.upsertPayment(
@@ -2046,6 +2067,39 @@ export class PosSyncService {
       }
       throw err;
     }
+  }
+
+  /**
+   * PROVIDER.PAYMENT.METHOD.SYNC.1 — audited cash/card correction of a
+   * recorded manual provider-order payment (see paymentMethodCorrection.ts).
+   */
+  private async correctPaymentMethod(
+    correctionId: string,
+    payload: PosSyncPaymentMethodCorrectionPayload,
+    auth: PosDeviceAuthContext,
+    batchId: string,
+    businessCurrency: string | null,
+  ) {
+    const currencyResult = this.rejectEventCurrency(payload.currency, businessCurrency);
+    if ("status" in currencyResult) return currencyResult;
+
+    const actor = await verifyCorrectionActor({ auth, correctionId, payload });
+    if (!actor.ok) {
+      return {
+        status: "failed" as const,
+        code: "correction_not_authorized",
+        error: `Payment method correction attestation rejected (${actor.reason}).`,
+      };
+    }
+
+    return applyPaymentMethodCorrection({
+      auth,
+      correctionId,
+      payload,
+      currency: currencyResult.currency,
+      batchId,
+      actor: actor.actor,
+    });
   }
 
   private async appendReceiptEvent(
