@@ -75,14 +75,14 @@ describe("FINANCIAL.GATES.1 Cloud gates", () => {
     expect(await loadOrgFinancialGates(ORG_B)).toMatchObject({ checkoutInclusiveVatReady: false, cloudPosRefundReady: false, source: "default" });
     // A device of org B never receives org A's values.
     const a = await loadOrgFinancialGates(ORG_A);
-    expect(posFinancialGatesPayload(a, { orgId: ORG_B, deviceId: "d" }).gates).toEqual({ checkoutInclusiveVatReady: false, cloudPosRefundReady: false });
+    expect(posFinancialGatesPayload(a, { orgId: ORG_B, deviceId: "d" }).gates).toEqual({ checkoutInclusiveVatReady: false, cloudPosRefundReady: false, legacyCheckoutBlocked: false });
   });
 
   it("POS payload carries revision, issue time and max age", async () => {
     fakeDb({ rows: [{ org_id: ORG_A, checkout_inclusive_vat_ready: true, cloud_pos_refund_ready: false, revision: 2, updated_at: "2026-12-08T10:00:00.000Z" }] });
     const p = posFinancialGatesPayload(await loadOrgFinancialGates(ORG_A), { orgId: ORG_A, deviceId: "d1" }, new Date("2026-12-08T12:00:00.000Z"));
     expect(p).toMatchObject({ ok: true, orgId: ORG_A, deviceId: "d1", revision: 2, source: "server", issuedAt: "2026-12-08T12:00:00.000Z", maxAgeSeconds: FINANCIAL_GATE_MAX_AGE_SECONDS });
-    expect(p.gates).toEqual({ checkoutInclusiveVatReady: true, cloudPosRefundReady: false });
+    expect(p.gates).toEqual({ checkoutInclusiveVatReady: true, cloudPosRefundReady: false, legacyCheckoutBlocked: false });
   });
 
   it("changes need explicit booleans, a reason and a valid revision", () => {
@@ -102,9 +102,20 @@ describe("FINANCIAL.GATES.1 Cloud gates", () => {
     expect(first).toMatchObject({ ok: true, gates: { revision: 1, checkoutInclusiveVatReady: true } });
     const stale = await saveOrgFinancialGates({ orgId: ORG_A, adminUserId: ADMIN, expectedRevision: 0, checkoutInclusiveVatReady: false, cloudPosRefundReady: false, reason: "second admin, stale view" });
     expect(stale).toMatchObject({ ok: false, code: "revision_conflict", current: { revision: 1 } });
+    // TAX.1 policy: version 1 is never restored (without 057 the block cannot be set either).
     const off = await saveOrgFinancialGates({ orgId: ORG_A, adminUserId: ADMIN, expectedRevision: 1, checkoutInclusiveVatReady: false, cloudPosRefundReady: false, reason: "disable after acceptance" });
-    expect(off).toMatchObject({ ok: true, gates: { revision: 2, checkoutInclusiveVatReady: false } });
+    expect(off).toMatchObject({ ok: false, code: "version1_restore_refused" });
+    const refundOn = await saveOrgFinancialGates({ orgId: ORG_A, adminUserId: ADMIN, expectedRevision: 1, checkoutInclusiveVatReady: true, cloudPosRefundReady: true, reason: "enable refunds after acceptance" });
+    expect(refundOn).toMatchObject({ ok: true, gates: { revision: 2, checkoutInclusiveVatReady: true, cloudPosRefundReady: true } });
     expect(await saveOrgFinancialGates({ orgId: "44444444-4444-4444-8444-444444444444", adminUserId: ADMIN, expectedRevision: 0, checkoutInclusiveVatReady: true, cloudPosRefundReady: true, reason: "unknown organization" })).toEqual({ ok: false, code: "org_not_found" });
+  });
+
+  it("legacyCheckoutBlocked is optional but must be boolean; needs 057 to be set", async () => {
+    const base = { orgId: ORG_A, adminUserId: ADMIN, expectedRevision: 0, checkoutInclusiveVatReady: false, cloudPosRefundReady: false, reason: "legacy organization switch" };
+    expect(validateFinancialGatesChange(base)).toMatchObject({ ok: true, legacyCheckoutBlocked: null });
+    expect(validateFinancialGatesChange({ ...base, legacyCheckoutBlocked: "yes" }).ok).toBe(false);
+    fakeDb();
+    expect(await saveOrgFinancialGates({ ...base, legacyCheckoutBlocked: true })).toMatchObject({ ok: false, code: "policy_unavailable" });
   });
 
   it("refund replay check is organization-bound", async () => {
