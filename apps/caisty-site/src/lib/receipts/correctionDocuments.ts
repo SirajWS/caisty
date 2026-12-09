@@ -8,9 +8,12 @@ import {
 import { formatMinorUnits } from "../money/formatMinorUnits";
 import { sanitizeFilenamePart } from "../documents/formatters";
 
-/** PDF.1 — Helvetica/WinAnsi cannot shape Arabic. Do not emit an Arabic PDF. */
+/**
+ * PDF.1 blocked Arabic correction PDFs because Helvetica cannot draw Arabic.
+ * REPORTS.PDF.ARABIC.1 embeds Noto Sans Arabic with RTL layout, so every Portal language is supported.
+ */
 export function isPortalCorrectionPdfLocaleSupported(language: string): boolean {
-  return language !== "ar";
+  return ["en", "de", "fr", "ar"].includes(language);
 }
 
 export function compactCorrectionReference(eventId: string): string {

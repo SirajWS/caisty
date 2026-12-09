@@ -20,7 +20,7 @@ export function renderCorrectionReceiptPdf(input: CorrectionReceiptDocumentInput
 } {
   const model = buildCorrectionReceiptPdfModel(input);
   const { meta, labels, document } = input;
-  const pdf = new CaistyPdfDocument();
+  const pdf = new CaistyPdfDocument({ locale: meta.locale, currency: meta.currency });
   pdf.setFooterLabels({
     generatedBy: labels.generatedBy,
     website: labels.website,

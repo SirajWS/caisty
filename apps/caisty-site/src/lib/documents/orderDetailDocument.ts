@@ -26,7 +26,7 @@ export function exportOrderDetailPdf(input: OrderDetailDocumentInput): void {
   const { meta, labels, order } = input;
   const orderLabel = order.localOrderId || order.id;
 
-  const pdf = new CaistyPdfDocument();
+  const pdf = new CaistyPdfDocument({ locale: meta.locale, currency: meta.currency });
   pdf.setFooterLabels({
     generatedBy: labels.generatedBy,
     website: labels.website,

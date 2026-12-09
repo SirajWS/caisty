@@ -24,8 +24,8 @@ vi.mock("../portalApi", async (importOriginal) => {
 });
 
 describe("correction document presentation", () => {
-  it("blocks Arabic Portal PDF export (PDF.1) and allows Latin locales", () => {
-    expect(isPortalCorrectionPdfLocaleSupported("ar")).toBe(false);
+  it("allows the Portal correction PDF in every Portal language, Arabic included (REPORTS.PDF.ARABIC.1)", () => {
+    expect(isPortalCorrectionPdfLocaleSupported("ar")).toBe(true);
     expect(isPortalCorrectionPdfLocaleSupported("en")).toBe(true);
     expect(isPortalCorrectionPdfLocaleSupported("de")).toBe(true);
     expect(isPortalCorrectionPdfLocaleSupported("fr")).toBe(true);

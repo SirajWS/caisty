@@ -136,7 +136,7 @@ export function exportRefundsPdf(input: RefundsDocumentInput): void {
       ? labels.dash
       : formatDocumentMoney(minor, currency, locale);
 
-  const pdf = new CaistyPdfDocument({ orientation: "landscape" });
+  const pdf = new CaistyPdfDocument({ orientation: "landscape", locale, currency });
   pdf.setFooterLabels({
     generatedBy: labels.generatedBy,
     website: labels.website,

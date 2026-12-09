@@ -24,7 +24,7 @@ export function exportReceiptsListPdf(input: ReceiptsListDocumentInput): void {
   const { meta, labels } = input;
 
   // Landscape keeps receipt identifiers and monetary columns readable.
-  const pdf = new CaistyPdfDocument({ orientation: "landscape" });
+  const pdf = new CaistyPdfDocument({ orientation: "landscape", locale: meta.locale, currency: meta.currency });
   pdf.setFooterLabels({
     generatedBy: labels.generatedBy,
     website: labels.website,

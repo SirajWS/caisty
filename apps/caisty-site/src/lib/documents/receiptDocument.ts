@@ -36,7 +36,7 @@ export function exportReceiptDetailPdf(
   const model = buildReceiptDetailPdfModel(input);
   const { meta, labels } = input;
 
-  const pdf = new CaistyPdfDocument();
+  const pdf = new CaistyPdfDocument({ locale: meta.locale, currency: meta.currency });
   pdf.setFooterLabels({
     generatedBy: labels.generatedBy,
     website: labels.website,
@@ -126,7 +126,7 @@ export function exportReceiptPdf(input: ReceiptDocumentInput): void {
   const receiptLabel =
     receipt.receiptNumber?.trim() || receipt.localReceiptId || dash;
 
-  const pdf = new CaistyPdfDocument();
+  const pdf = new CaistyPdfDocument({ locale, currency });
   pdf.setFooterLabels({
     generatedBy: labels.generatedBy,
     website: labels.website,

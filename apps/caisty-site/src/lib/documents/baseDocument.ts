@@ -1,7 +1,15 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
+import {
+  arabicCurrencySymbols,
+  drawRichText,
+  measureRichText,
+  normalizeArabicPdfText,
+  registerArabicFont,
+} from "./arabicText";
 import { CAISTY_DOCUMENT_BRAND } from "./branding";
+import { NOTO_SANS_ARABIC } from "./fonts/notoSansArabic";
 import { formatDocumentDateTime } from "./formatters";
 import { computeColumnWidths, wrapCellText } from "./tableLayout";
 import type { ColumnMeasure } from "./tableLayout";
@@ -57,8 +65,18 @@ export class CaistyPdfDocument {
   private readonly marginRight: number;
   private readonly footerY: number;
   private footerLabels: { generatedBy: string; website: string } | null = null;
+  /** REPORTS.PDF.ARABIC.1 — Arabic documents: embedded Noto Sans Arabic, right-to-left layout. */
+  readonly rtl: boolean;
+  private readonly currencyCode: string;
+  private readonly currencySymbols: string[];
+  private textStyle: "normal" | "bold" = "normal";
 
-  constructor(options?: { orientation?: "portrait" | "landscape" }) {
+  constructor(options?: {
+    orientation?: "portrait" | "landscape";
+    /** Document locale; an Arabic locale switches on the Arabic font and RTL layout. */
+    locale?: string;
+    currency?: string;
+  }) {
     const { page, font } = CAISTY_DOCUMENT_BRAND;
     const orientation = options?.orientation || page.orientation;
     this.doc = new jsPDF({
@@ -75,6 +93,80 @@ export class CaistyPdfDocument {
       this.doc.internal.pageSize.getHeight() - page.marginBottom;
     this.cursorY = page.marginTop;
     this.doc.setFont(font.family, "normal");
+    this.rtl = /^ar(?:[-_]|$)/i.test(options?.locale ?? "");
+    this.currencyCode = (options?.currency ?? "").trim().toUpperCase();
+    this.currencySymbols = this.rtl
+      ? arabicCurrencySymbols(options?.locale ?? "ar", this.currencyCode)
+      : [];
+    if (this.rtl) registerArabicFont(this.doc, NOTO_SANS_ARABIC);
+  }
+
+  /** Text as printed: Arabic documents drop bidi marks and use the ISO currency code. */
+  private printable(text: string): string {
+    return this.rtl
+      ? normalizeArabicPdfText(text, this.currencyCode, this.currencySymbols)
+      : text;
+  }
+
+  /** Width in mm of one line in the current font size / style. */
+  private measure(text: string): number {
+    if (!this.rtl) return this.doc.getTextWidth(text);
+    return measureRichText(this.doc, this.printable(text), {
+      latinFont: CAISTY_DOCUMENT_BRAND.font.family,
+      style: this.textStyle,
+      paragraphRtl: true,
+    });
+  }
+
+  /**
+   * Draw text at a left-to-right position. Arabic documents mirror the position (left edge
+   * becomes right edge) unless `mirror` is false, and draw mixed Arabic / Latin runs.
+   */
+  private drawText(
+    text: string | string[],
+    x: number,
+    y: number,
+    options?: {
+      align?: "left" | "right" | "center";
+      maxWidth?: number;
+      mirror?: boolean;
+      /** Left-to-right text (e.g. "1 / 3") inside an Arabic document. */
+      ltr?: boolean;
+    },
+  ): void {
+    if (!this.rtl) {
+      if (options?.align || options?.maxWidth !== undefined) {
+        this.doc.text(text, x, y, {
+          ...(options.align && options.align !== "left" ? { align: options.align } : {}),
+          ...(options.maxWidth !== undefined ? { maxWidth: options.maxWidth } : {}),
+        });
+      } else {
+        this.doc.text(text, x, y);
+      }
+      return;
+    }
+    const mirror = options?.mirror !== false;
+    const align = options?.align ?? "left";
+    const drawX = mirror ? this.pageWidth - x : x;
+    const drawAlign = mirror
+      ? align === "left"
+        ? "right"
+        : align === "right"
+          ? "left"
+          : "center"
+      : align;
+    const lines = Array.isArray(text) ? text : [text];
+    const lineHeight =
+      (this.doc.getFontSize() * this.doc.getLineHeightFactor()) /
+      this.doc.internal.scaleFactor;
+    lines.forEach((line, index) => {
+      drawRichText(this.doc, this.printable(line), drawX, y + index * lineHeight, {
+        latinFont: CAISTY_DOCUMENT_BRAND.font.family,
+        style: this.textStyle,
+        paragraphRtl: !options?.ltr,
+        align: drawAlign,
+      });
+    });
   }
 
   drawBrandHeader(title: string, subtitle: string): void {
@@ -91,15 +183,15 @@ export class CaistyPdfDocument {
     this.cursorY += 2;
 
     this.setText(colors.textMuted, font.metaSize);
-    this.doc.text(CAISTY_DOCUMENT_BRAND.productName, this.marginLeft, this.cursorY);
+    this.drawText(CAISTY_DOCUMENT_BRAND.productName, this.marginLeft, this.cursorY);
     this.cursorY += 5;
 
     this.setText(colors.textDark, font.titleSize, "bold");
-    this.doc.text(title, this.marginLeft, this.cursorY);
+    this.drawText(title, this.marginLeft, this.cursorY);
     this.cursorY += 6;
 
     this.setText(colors.textMuted, font.subtitleSize, "normal");
-    this.doc.text(subtitle, this.marginLeft, this.cursorY);
+    this.drawText(subtitle, this.marginLeft, this.cursorY);
     this.cursorY += 8;
 
     this.drawRule();
@@ -144,7 +236,7 @@ export class CaistyPdfDocument {
       rows.push([
         labels.date,
         formatDocumentDateTime(meta.generatedAt, meta.locale, meta.timezone).split(
-          ",",
+          /[,،]/,
         )[0]?.trim() ?? "",
       ]);
     }
@@ -177,9 +269,15 @@ export class CaistyPdfDocument {
     // Keep section title with following content (small tables / first rows).
     this.ensureSpace(options?.reserve ?? 28);
     this.setText(colors.textDark, font.sectionSize, "bold");
-    this.doc.text(title.toUpperCase(), this.marginLeft, this.cursorY);
+    this.drawText(title.toUpperCase(), this.marginLeft, this.cursorY);
     this.cursorY += 2;
-    this.fillRect(this.marginLeft, this.cursorY, 28, 0.8, colors.orange);
+    this.fillRect(
+      this.rtl ? this.pageWidth - this.marginRight - 28 : this.marginLeft,
+      this.cursorY,
+      28,
+      0.8,
+      colors.orange,
+    );
     this.cursorY += 6;
   }
 
@@ -191,8 +289,10 @@ export class CaistyPdfDocument {
     const { colors, font } = CAISTY_DOCUMENT_BRAND;
     this.ensureSpace(8);
     this.setText(colors.textMuted, font.metaSize, "normal");
-    const lines = this.doc.splitTextToSize(text, this.contentWidth);
-    this.doc.text(lines, this.marginLeft, this.cursorY);
+    const lines: string[] = this.rtl
+      ? wrapCellText(text, this.contentWidth, (v) => this.measure(v))
+      : this.doc.splitTextToSize(text, this.contentWidth);
+    this.drawText(lines, this.marginLeft, this.cursorY);
     this.cursorY += Math.max(lines.length, 1) * 4 + 4;
   }
 
@@ -257,9 +357,11 @@ export class CaistyPdfDocument {
     for (let i = 0; i < bars.length; i += step) {
       const labelX =
         this.marginLeft + i * (barWidth + gap) + barWidth / 2;
-      this.doc.text(bars[i]!.label, labelX, this.cursorY + 3, {
+      // The time axis stays left-to-right in every language.
+      this.drawText(bars[i]!.label, labelX, this.cursorY + 3, {
         align: "center",
         maxWidth: barWidth + gap * 2,
+        mirror: false,
       });
     }
     this.cursorY += labelHeight;
@@ -282,11 +384,11 @@ export class CaistyPdfDocument {
     const padding = TABLE_CELL_PADDING_X * 2;
     const measureHead = (value: string) => {
       this.setText(CAISTY_DOCUMENT_BRAND.colors.textDark, font.metaSize, "bold");
-      return this.doc.getTextWidth(value);
+      return this.measure(value);
     };
     const measureBody = (value: string) => {
       this.setText(CAISTY_DOCUMENT_BRAND.colors.textDark, font.bodySize, "normal");
-      return this.doc.getTextWidth(value);
+      return this.measure(value);
     };
 
     const measures: ColumnMeasure[] = [];
@@ -343,7 +445,7 @@ export class CaistyPdfDocument {
       if (section.emptyMessage) {
         this.ensureSpace(8);
         this.setText(colors.textMuted, font.bodySize, "normal");
-        this.doc.text(section.emptyMessage, this.marginLeft, this.cursorY);
+        this.drawText(section.emptyMessage, this.marginLeft, this.cursorY);
         this.cursorY += 8;
       }
       return [];
@@ -351,15 +453,30 @@ export class CaistyPdfDocument {
 
     this.ensureSpace(section.minReserve ?? 22);
     const layout = this.layoutTable(section);
+    const columnCount = layout.widths.length;
+    // RTL: the first column is drawn on the right and alignments are mirrored.
+    const source = (index: number) => (this.rtl ? columnCount - 1 - index : index);
+    const drawWidths = layout.widths.map((_, index) => layout.widths[source(index)] ?? 0);
+    const drawHead = this.rtl ? [...layout.head].reverse() : layout.head;
+    const drawBody = this.rtl ? layout.body.map((row) => [...row].reverse()) : layout.body;
     const columnStyles: NonNullable<TableSection["columnStyles"]> = {};
-    layout.widths.forEach((width, index) => {
-      const hint = section.columnStyles?.[index];
+    drawWidths.forEach((width, index) => {
+      const hint = section.columnStyles?.[source(index)];
+      const halign = this.rtl
+        ? hint?.halign === "right"
+          ? "left"
+          : hint?.halign === "center"
+            ? "center"
+            : "right"
+        : hint?.halign;
       columnStyles[index] = {
-        halign: hint?.halign,
-        overflow: "linebreak",
+        halign,
+        // RTL cells are pre-wrapped with the Arabic-aware measure and drawn by didDrawCell.
+        overflow: this.rtl ? "visible" : "linebreak",
         cellWidth: width,
       };
     });
+    const rtlCellLines = new WeakMap<object, string[]>();
 
     autoTable(this.doc, {
       startY: this.cursorY,
@@ -367,8 +484,8 @@ export class CaistyPdfDocument {
       // REPORTS.PDF.LAYOUT.2 — the table is exactly as wide as its fixed columns (0.2 mm
       // inside the content box), so autotable never reports width it could not fill.
       tableWidth: layout.widths.reduce((total, width) => total + width, 0),
-      head: [layout.head],
-      body: layout.body,
+      head: [drawHead],
+      body: drawBody,
       theme: "plain",
       showHead: "everyPage",
       styles: {
@@ -385,9 +502,42 @@ export class CaistyPdfDocument {
         textColor: toRgb(colors.textMuted),
         fontStyle: "bold",
         fontSize: font.metaSize,
-        overflow: "linebreak",
+        overflow: this.rtl ? "visible" : "linebreak",
       },
       columnStyles,
+      ...(this.rtl
+        ? {
+            willDrawCell: (data: { cell: { text: string[] } }) => {
+              rtlCellLines.set(data.cell, data.cell.text);
+              data.cell.text = [""];
+            },
+            didDrawCell: (data: {
+              cell: {
+                styles: { fontSize: number; fontStyle: string; halign: string };
+                getTextPos: () => { x: number; y: number };
+              };
+            }) => {
+              const lines = rtlCellLines.get(data.cell) ?? [];
+              const { styles } = data.cell;
+              const k = this.doc.internal.scaleFactor;
+              const fontSize = styles.fontSize / k;
+              const lineHeight = fontSize * this.doc.getLineHeightFactor();
+              const pos = data.cell.getTextPos();
+              // Same baseline as jspdf-autotable's own text (top-aligned cells).
+              let y = pos.y + fontSize * (2 - 1.15);
+              const style = styles.fontStyle === "bold" ? "bold" : "normal";
+              for (const line of lines) {
+                drawRichText(this.doc, this.printable(line), pos.x, y, {
+                  latinFont: CAISTY_DOCUMENT_BRAND.font.family,
+                  style,
+                  paragraphRtl: true,
+                  align: styles.halign === "left" ? "left" : styles.halign === "center" ? "center" : "right",
+                });
+                y += lineHeight;
+              }
+            },
+          }
+        : {}),
       alternateRowStyles: {
         fillColor: toRgb(colors.white),
       },
@@ -440,9 +590,9 @@ export class CaistyPdfDocument {
     const valueWidth = this.contentWidth * 0.62;
     const laidOut = rows.map(([label, value]) => {
       this.setText(colors.textMuted, font.metaSize, "bold");
-      const labelLines = wrapCellText(label, labelWidth, (v) => this.doc.getTextWidth(v));
+      const labelLines = wrapCellText(label, labelWidth, (v) => this.measure(v));
       this.setText(colors.textDark, font.bodySize, "normal");
-      const valueLines = wrapCellText(value, valueWidth, (v) => this.doc.getTextWidth(v));
+      const valueLines = wrapCellText(value, valueWidth, (v) => this.measure(v));
       const lineCount = Math.max(labelLines.length, valueLines.length);
       return { labelLines, valueLines, height: Math.max(5.2, lineCount * 4.2 + 1) };
     });
@@ -468,9 +618,9 @@ export class CaistyPdfDocument {
     let rowY = panelTop + 5;
     for (const row of laidOut) {
       this.setText(colors.textMuted, font.metaSize, "bold");
-      this.doc.text(row.labelLines, this.marginLeft + 3, rowY);
+      this.drawText(row.labelLines, this.marginLeft + 3, rowY);
       this.setText(colors.textDark, font.bodySize, "normal");
-      this.doc.text(row.valueLines, this.marginLeft + this.contentWidth * 0.34, rowY);
+      this.drawText(row.valueLines, this.marginLeft + this.contentWidth * 0.34, rowY);
       rowY += row.height;
     }
 
@@ -495,19 +645,15 @@ export class CaistyPdfDocument {
       const footerY = this.footerY;
       this.drawRule(footerY - 4);
       this.setText(colors.textFaint, font.footerSize, "normal");
-      this.doc.text(this.footerLabels.generatedBy, this.marginLeft, footerY);
-      this.doc.text(
-        this.footerLabels.website,
-        this.pageWidth - this.marginRight,
-        footerY,
-        { align: "right" },
-      );
-      this.doc.text(
-        `${pageNumber} / ${totalPages}`,
-        this.pageWidth / 2,
-        footerY,
-        { align: "center" },
-      );
+      this.drawText(this.footerLabels.generatedBy, this.marginLeft, footerY);
+      this.drawText(this.footerLabels.website, this.pageWidth - this.marginRight, footerY, {
+        align: "right",
+      });
+      this.drawText(`${pageNumber} / ${totalPages}`, this.pageWidth / 2, footerY, {
+        align: "center",
+        mirror: false,
+        ltr: true,
+      });
     }
   }
 
@@ -524,6 +670,7 @@ export class CaistyPdfDocument {
   ): void {
     const { font } = CAISTY_DOCUMENT_BRAND;
     this.doc.setTextColor(color[0], color[1], color[2]);
+    this.textStyle = style;
     this.doc.setFont(font.family, style);
     this.doc.setFontSize(size);
   }
