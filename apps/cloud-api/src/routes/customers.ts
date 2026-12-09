@@ -6,6 +6,10 @@ import { db } from "../db/client.js";
 import { customers } from "../db/schema/customers.js";
 import { toPublicCustomer } from "../lib/publicCustomer.js";
 import { recordInitialOrganizationOwner } from "../lib/employees/organizationOwnership.js";
+import {
+  createOrganizationWithFinancialDefaults,
+  isFinancialOnboardingError,
+} from "../lib/organizationOnboarding.js";
 
 type ListQuery = {
   limit?: number;
@@ -70,9 +74,9 @@ export async function registerCustomersRoutes(app: FastifyInstance) {
       let finalOrgId: string;
 
       if (isAdmin) {
-        // Admin: Erstelle neue Org für den Customer
-        const { orgs } = await import("../db/schema/orgs.js");
-        
+        // Admin: Erstelle neue Org für den Customer (TAX.1: with its financial
+        // configuration, VAT version 2, in one transaction; fails closed).
+
         // Helper: Slug aus Name generieren
         function makeSlug(name: string): string {
           const base = name
@@ -87,11 +91,16 @@ export async function registerCustomersRoutes(app: FastifyInstance) {
         }
         
         const slug = makeSlug(name.trim());
-        const [newOrg] = await db
-          .insert(orgs)
-          .values({ name: name.trim(), slug })
-          .returning();
-        
+        let newOrg: { id: string } | undefined;
+        try {
+          ({ org: newOrg } = await createOrganizationWithFinancialDefaults({ name: name.trim(), slug }));
+        } catch (err) {
+          if (!isFinancialOnboardingError(err)) throw err;
+          request.log.error({ code: err.code }, "TAX.1 organization financial configuration unavailable; organization not created");
+          reply.code(503);
+          return { error: "Organization financial configuration unavailable" };
+        }
+
         if (!newOrg?.id) {
           reply.code(500);
           return { error: "Failed to create organization" };

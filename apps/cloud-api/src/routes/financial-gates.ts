@@ -73,6 +73,7 @@ export async function registerFinancialGatesRoutes(app: FastifyInstance) {
       expectedRevision: body.expectedRevision,
       checkoutInclusiveVatReady: body.checkoutInclusiveVatReady,
       cloudPosRefundReady: body.cloudPosRefundReady,
+      legacyCheckoutBlocked: body.legacyCheckoutBlocked,
       reason: body.reason,
     });
     if (result.ok) {
@@ -83,6 +84,7 @@ export async function registerFinancialGatesRoutes(app: FastifyInstance) {
           revision: result.gates.revision,
           checkoutInclusiveVatReady: result.gates.checkoutInclusiveVatReady,
           cloudPosRefundReady: result.gates.cloudPosRefundReady,
+          legacyCheckoutBlocked: result.gates.legacyCheckoutBlocked,
         },
         "FINANCIAL.GATES.1 organization financial gates changed",
       );
@@ -91,7 +93,7 @@ export async function registerFinancialGatesRoutes(app: FastifyInstance) {
     const status =
       result.code === "invalid_request" ? 400
         : result.code === "org_not_found" ? 404
-          : result.code === "revision_conflict" ? 409
+          : result.code === "revision_conflict" || result.code === "version1_restore_refused" ? 409
             : 503;
     reply.code(status);
     return result;

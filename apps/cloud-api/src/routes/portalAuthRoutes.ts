@@ -17,6 +17,10 @@ import {
 } from "../lib/emailVerification.js";
 import { ENV } from "../config/env.js";
 import { recordInitialOrganizationOwner } from "../lib/employees/organizationOwnership.js";
+import {
+  createOrganizationWithFinancialDefaults,
+  isFinancialOnboardingError,
+} from "../lib/organizationOnboarding.js";
 
 function makeSlug(name: string): string {
   const base = name
@@ -114,12 +118,18 @@ export async function registerPortalAuthRoutes(app: FastifyInstance) {
       return response;
     }
 
-    // Org anlegen
+    // Org anlegen — TAX.1: together with its financial configuration (VAT
+    // version 2 before the first sale), in one transaction; fails closed.
     const slug = makeSlug(name);
-    const [org] = await db
-      .insert(orgs)
-      .values({ name, slug })
-      .returning();
+    let org: typeof orgs.$inferSelect;
+    try {
+      ({ org } = await createOrganizationWithFinancialDefaults({ name, slug }));
+    } catch (err) {
+      if (!isFinancialOnboardingError(err)) throw err;
+      request.log.error({ code: err.code }, "TAX.1 organization financial configuration unavailable; registration refused");
+      reply.code(503);
+      return { ok: false, reason: "onboarding_unavailable" as const };
+    }
 
     // Passwort hashen
     const passwordHash = await bcrypt.hash(password, 10);

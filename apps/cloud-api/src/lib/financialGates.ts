@@ -15,6 +15,7 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "../db/client.js";
+import { FINANCIAL_STORAGE_PROBE } from "./financialStorageProbe.js";
 
 /** How long a device may use a received configuration before it must refresh it. */
 export const FINANCIAL_GATE_MAX_AGE_SECONDS = 24 * 60 * 60;
@@ -23,6 +24,14 @@ export type OrgFinancialGates = {
   orgId: string;
   checkoutInclusiveVatReady: boolean;
   cloudPosRefundReady: boolean;
+  /**
+   * TAX.1 policy (057): superadmin switch for a legacy organization (version 2
+   * off). When true, POS registers block NEW sales instead of recording them
+   * with the legacy VAT. Default false; always false without 057.
+   */
+  legacyCheckoutBlocked: boolean;
+  /** Who wrote the current revision: "admin" (superadmin) or "onboarding" (server-side org creation). */
+  changeSource: "admin" | "onboarding" | null;
   /** 0 = never configured (default). */
   revision: number;
   updatedAt: string | null;
@@ -36,13 +45,17 @@ export type OrgFinancialGateEvent = {
   cloudPosRefundReady: boolean;
   previousCheckoutInclusiveVatReady: boolean;
   previousCloudPosRefundReady: boolean;
+  legacyCheckoutBlocked: boolean;
+  previousLegacyCheckoutBlocked: boolean;
+  changeSource: "admin" | "onboarding";
   changeReason: string;
   updatedByAdminUserId: string;
   updatedAt: string;
 };
 
 const RECHECK_MS = 60_000;
-let availability: { value: boolean; checkedAt: number } | null = null;
+/** value = 052 tables present; policy = 057 columns present. */
+let availability: { value: boolean; policy: boolean; checkedAt: number } | null = null;
 
 type Exec = (query: ReturnType<typeof sql>) => Promise<unknown>;
 let exec: Exec = (query) => db.execute(query);
@@ -73,47 +86,71 @@ export function defaultFinancialGates(
     orgId,
     checkoutInclusiveVatReady: false,
     cloudPosRefundReady: false,
+    legacyCheckoutBlocked: false,
+    changeSource: null,
     revision: 0,
     updatedAt: null,
     source,
   };
 }
 
-export async function financialGatesStorageAvailable(): Promise<boolean> {
+export { FINANCIAL_STORAGE_PROBE };
+
+async function probeStorage(): Promise<{ value: boolean; policy: boolean }> {
   const now = Date.now();
-  if (availability && (availability.value || now - availability.checkedAt < RECHECK_MS)) {
-    return availability.value;
+  if (
+    availability &&
+    ((availability.value && availability.policy) || now - availability.checkedAt < RECHECK_MS)
+  ) {
+    return availability;
   }
-  let ok = false;
+  let value = false;
+  let policy = false;
   try {
-    const rows = rowsOf<{ ok: boolean }>(
-      await exec(sql`
-        SELECT (to_regclass('public.org_financial_gates') IS NOT NULL
-            AND to_regclass('public.org_financial_gate_events') IS NOT NULL) AS ok`),
-    );
-    ok = rows[0]?.ok === true;
+    const rows = rowsOf<{ ok: boolean; policy?: boolean }>(await exec(FINANCIAL_STORAGE_PROBE));
+    value = rows[0]?.ok === true;
+    policy = value && rows[0]?.policy === true;
   } catch {
-    ok = false;
+    value = false;
   }
-  availability = { value: ok, checkedAt: now };
-  return ok;
+  availability = { value, policy, checkedAt: now };
+  return availability;
+}
+
+export async function financialGatesStorageAvailable(): Promise<boolean> {
+  return (await probeStorage()).value;
+}
+
+/** Migration 057 (TAX.1 policy columns) present. */
+export async function financialPolicyStorageAvailable(): Promise<boolean> {
+  return (await probeStorage()).policy;
 }
 
 /** Current gates of exactly this organization. Never throws; fails closed. */
 export async function loadOrgFinancialGates(orgId: string): Promise<OrgFinancialGates> {
   if (!orgId) return defaultFinancialGates("", "unavailable");
-  if (!(await financialGatesStorageAvailable())) return defaultFinancialGates(orgId, "unavailable");
+  const storage = await probeStorage();
+  if (!storage.value) return defaultFinancialGates(orgId, "unavailable");
   try {
     const rows = rowsOf<{
       org_id: string;
       checkout_inclusive_vat_ready: boolean;
       cloud_pos_refund_ready: boolean;
+      legacy_checkout_blocked?: boolean;
+      change_source?: string;
       revision: number;
       updated_at: unknown;
     }>(
-      await exec(sql`
+      await exec(
+        storage.policy
+          ? sql`
+        SELECT org_id, checkout_inclusive_vat_ready, cloud_pos_refund_ready, revision, updated_at,
+               legacy_checkout_blocked, change_source
+        FROM org_financial_gates WHERE org_id = ${orgId} LIMIT 1`
+          : sql`
         SELECT org_id, checkout_inclusive_vat_ready, cloud_pos_refund_ready, revision, updated_at
-        FROM org_financial_gates WHERE org_id = ${orgId} LIMIT 1`),
+        FROM org_financial_gates WHERE org_id = ${orgId} LIMIT 1`,
+      ),
     );
     const row = rows[0];
     if (!row) return defaultFinancialGates(orgId, "default");
@@ -122,6 +159,8 @@ export async function loadOrgFinancialGates(orgId: string): Promise<OrgFinancial
       orgId,
       checkoutInclusiveVatReady: row.checkout_inclusive_vat_ready === true,
       cloudPosRefundReady: row.cloud_pos_refund_ready === true,
+      legacyCheckoutBlocked: storage.policy && row.legacy_checkout_blocked === true,
+      changeSource: row.change_source === "onboarding" ? "onboarding" : "admin",
       revision: Number(row.revision) || 0,
       updatedAt: iso(row.updated_at),
       source: "server",
@@ -132,14 +171,25 @@ export async function loadOrgFinancialGates(orgId: string): Promise<OrgFinancial
 }
 
 export async function listOrgFinancialGateEvents(orgId: string): Promise<OrgFinancialGateEvent[]> {
-  if (!(await financialGatesStorageAvailable())) return [];
+  const storage = await probeStorage();
+  if (!storage.value) return [];
   const rows = rowsOf<Record<string, unknown>>(
-    await exec(sql`
+    await exec(
+      storage.policy
+        ? sql`
+      SELECT revision, checkout_inclusive_vat_ready, cloud_pos_refund_ready,
+             previous_checkout_inclusive_vat_ready, previous_cloud_pos_refund_ready,
+             legacy_checkout_blocked, previous_legacy_checkout_blocked, change_source,
+             change_reason, updated_by_admin_user_id, updated_at
+      FROM org_financial_gate_events WHERE org_id = ${orgId}
+      ORDER BY revision DESC LIMIT 100`
+        : sql`
       SELECT revision, checkout_inclusive_vat_ready, cloud_pos_refund_ready,
              previous_checkout_inclusive_vat_ready, previous_cloud_pos_refund_ready,
              change_reason, updated_by_admin_user_id, updated_at
       FROM org_financial_gate_events WHERE org_id = ${orgId}
-      ORDER BY revision DESC LIMIT 100`),
+      ORDER BY revision DESC LIMIT 100`,
+    ),
   );
   return rows.map((r) => ({
     revision: Number(r.revision),
@@ -147,6 +197,9 @@ export async function listOrgFinancialGateEvents(orgId: string): Promise<OrgFina
     cloudPosRefundReady: r.cloud_pos_refund_ready === true,
     previousCheckoutInclusiveVatReady: r.previous_checkout_inclusive_vat_ready === true,
     previousCloudPosRefundReady: r.previous_cloud_pos_refund_ready === true,
+    legacyCheckoutBlocked: r.legacy_checkout_blocked === true,
+    previousLegacyCheckoutBlocked: r.previous_legacy_checkout_blocked === true,
+    changeSource: r.change_source === "onboarding" ? ("onboarding" as const) : ("admin" as const),
     changeReason: String(r.change_reason ?? ""),
     updatedByAdminUserId: String(r.updated_by_admin_user_id ?? ""),
     updatedAt: iso(r.updated_at) ?? "",
@@ -160,6 +213,11 @@ export type SaveOrgFinancialGatesInput = {
   expectedRevision: unknown;
   checkoutInclusiveVatReady: unknown;
   cloudPosRefundReady: unknown;
+  /**
+   * TAX.1 policy (057), optional: omitted = keep the current value. true =
+   * block new POS sales while version 2 is off (legacy organization switch).
+   */
+  legacyCheckoutBlocked?: unknown;
   reason: unknown;
 };
 
@@ -168,12 +226,25 @@ export type SaveOrgFinancialGatesResult =
   | { ok: false; code: "invalid_request"; message: string }
   | { ok: false; code: "org_not_found" }
   | { ok: false; code: "revision_conflict"; current: OrgFinancialGates }
+  | { ok: false; code: "version1_restore_refused"; message: string }
+  | { ok: false; code: "policy_unavailable"; message: string }
   | { ok: false; code: "unavailable" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const VERSION1_RESTORE_MESSAGE =
+  "Version 1 checkout is never restored: disabling version 2 requires legacyCheckoutBlocked: true (new sales are blocked instead).";
+
 export function validateFinancialGatesChange(input: SaveOrgFinancialGatesInput):
-  | { ok: true; expectedRevision: number; checkout: boolean; refund: boolean; reason: string }
+  | {
+      ok: true;
+      expectedRevision: number;
+      checkout: boolean;
+      refund: boolean;
+      /** null = keep the current value. */
+      legacyCheckoutBlocked: boolean | null;
+      reason: string;
+    }
   | { ok: false; message: string } {
   if (!UUID.test(String(input.orgId || ""))) return { ok: false, message: "orgId must be a UUID." };
   if (!UUID.test(String(input.adminUserId || ""))) return { ok: false, message: "Administrator required." };
@@ -188,11 +259,16 @@ export function validateFinancialGatesChange(input: SaveOrgFinancialGatesInput):
   if (reason.length < 10 || reason.length > 500) {
     return { ok: false, message: "A reason of 10 to 500 characters is required." };
   }
+  if (input.legacyCheckoutBlocked !== undefined && typeof input.legacyCheckoutBlocked !== "boolean") {
+    return { ok: false, message: "legacyCheckoutBlocked must be true or false when given." };
+  }
   return {
     ok: true,
     expectedRevision: expected,
     checkout: input.checkoutInclusiveVatReady,
     refund: input.cloudPosRefundReady,
+    legacyCheckoutBlocked:
+      typeof input.legacyCheckoutBlocked === "boolean" ? input.legacyCheckoutBlocked : null,
     reason,
   };
 }
@@ -203,35 +279,85 @@ export async function saveOrgFinancialGates(
 ): Promise<SaveOrgFinancialGatesResult> {
   const valid = validateFinancialGatesChange(input);
   if (!valid.ok) return { ok: false, code: "invalid_request", message: valid.message };
-  if (!(await financialGatesStorageAvailable())) return { ok: false, code: "unavailable" };
+  const storage = await probeStorage();
+  if (!storage.value) return { ok: false, code: "unavailable" };
 
   const org = rowsOf<{ id: string }>(await exec(sql`SELECT id FROM orgs WHERE id = ${input.orgId} LIMIT 1`));
   if (!org[0]) return { ok: false, code: "org_not_found" };
 
+  // TAX.1 policy: version 1 is never restored. The database (057) enforces the
+  // same rule including the audit history; this check gives a clear answer.
+  const before = await loadOrgFinancialGates(input.orgId);
+  if (before.source === "unavailable") return { ok: false, code: "unavailable" };
+  if (before.revision !== valid.expectedRevision) {
+    return { ok: false, code: "revision_conflict", current: before };
+  }
+  const blocked = valid.legacyCheckoutBlocked ?? before.legacyCheckoutBlocked;
+  if (!storage.policy && valid.legacyCheckoutBlocked === true) {
+    return {
+      ok: false,
+      code: "policy_unavailable",
+      message: "The legacy checkout block needs migration 057.",
+    };
+  }
+  if (before.checkoutInclusiveVatReady && !valid.checkout && !blocked) {
+    return { ok: false, code: "version1_restore_refused", message: VERSION1_RESTORE_MESSAGE };
+  }
+
   let written: unknown[] = [];
   try {
-    written =
-      valid.expectedRevision === 0
-        ? rowsOf(
-            await exec(sql`
-              INSERT INTO org_financial_gates (org_id, checkout_inclusive_vat_ready, cloud_pos_refund_ready,
-                revision, change_reason, updated_by_admin_user_id)
-              VALUES (${input.orgId}, ${valid.checkout}, ${valid.refund}, 1, ${valid.reason}, ${input.adminUserId})
-              ON CONFLICT (org_id) DO NOTHING
-              RETURNING org_id`),
-          )
-        : rowsOf(
-            await exec(sql`
-              UPDATE org_financial_gates
-              SET checkout_inclusive_vat_ready = ${valid.checkout},
-                  cloud_pos_refund_ready = ${valid.refund},
-                  revision = revision + 1,
-                  change_reason = ${valid.reason},
-                  updated_by_admin_user_id = ${input.adminUserId}
-              WHERE org_id = ${input.orgId} AND revision = ${valid.expectedRevision}
-              RETURNING org_id`),
-          );
-  } catch {
+    if (storage.policy) {
+      written =
+        valid.expectedRevision === 0
+          ? rowsOf(
+              await exec(sql`
+                INSERT INTO org_financial_gates (org_id, checkout_inclusive_vat_ready, cloud_pos_refund_ready,
+                  revision, change_reason, updated_by_admin_user_id, legacy_checkout_blocked, change_source)
+                VALUES (${input.orgId}, ${valid.checkout}, ${valid.refund}, 1, ${valid.reason}, ${input.adminUserId},
+                  ${blocked}, 'admin')
+                ON CONFLICT (org_id) DO NOTHING
+                RETURNING org_id`),
+            )
+          : rowsOf(
+              await exec(sql`
+                UPDATE org_financial_gates
+                SET checkout_inclusive_vat_ready = ${valid.checkout},
+                    cloud_pos_refund_ready = ${valid.refund},
+                    revision = revision + 1,
+                    change_reason = ${valid.reason},
+                    updated_by_admin_user_id = ${input.adminUserId},
+                    legacy_checkout_blocked = ${blocked},
+                    change_source = 'admin'
+                WHERE org_id = ${input.orgId} AND revision = ${valid.expectedRevision}
+                RETURNING org_id`),
+            );
+    } else {
+      written =
+        valid.expectedRevision === 0
+          ? rowsOf(
+              await exec(sql`
+                INSERT INTO org_financial_gates (org_id, checkout_inclusive_vat_ready, cloud_pos_refund_ready,
+                  revision, change_reason, updated_by_admin_user_id)
+                VALUES (${input.orgId}, ${valid.checkout}, ${valid.refund}, 1, ${valid.reason}, ${input.adminUserId})
+                ON CONFLICT (org_id) DO NOTHING
+                RETURNING org_id`),
+            )
+          : rowsOf(
+              await exec(sql`
+                UPDATE org_financial_gates
+                SET checkout_inclusive_vat_ready = ${valid.checkout},
+                    cloud_pos_refund_ready = ${valid.refund},
+                    revision = revision + 1,
+                    change_reason = ${valid.reason},
+                    updated_by_admin_user_id = ${input.adminUserId}
+                WHERE org_id = ${input.orgId} AND revision = ${valid.expectedRevision}
+                RETURNING org_id`),
+            );
+    }
+  } catch (err) {
+    if (String((err as { message?: unknown })?.message ?? "").includes("financial policy:")) {
+      return { ok: false, code: "version1_restore_refused", message: VERSION1_RESTORE_MESSAGE };
+    }
     return { ok: false, code: "unavailable" };
   }
   const current = await loadOrgFinancialGates(input.orgId);
@@ -270,6 +396,9 @@ export function posFinancialGatesPayload(
     gates: {
       checkoutInclusiveVatReady: gates.orgId === device.orgId && gates.checkoutInclusiveVatReady,
       cloudPosRefundReady: gates.orgId === device.orgId && gates.cloudPosRefundReady,
+      // TAX.1 policy: a legacy organization switched by the superadmin blocks
+      // new sales (POS) instead of recording them with the legacy VAT.
+      legacyCheckoutBlocked: gates.orgId === device.orgId && gates.legacyCheckoutBlocked,
     },
     revision: gates.revision,
     source: gates.source,

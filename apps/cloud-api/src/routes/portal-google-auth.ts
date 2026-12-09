@@ -3,11 +3,14 @@ import type { FastifyInstance } from "fastify";
 import { eq, and } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { customers } from "../db/schema/customers.js";
-import { orgs } from "../db/schema/orgs.js";
 import { customerAuthProviders } from "../db/schema/customerAuthProviders.js";
 import { signPortalToken } from "../lib/portalJwt.js";
 import { ENV } from "../config/env.js";
 import { recordInitialOrganizationOwner } from "../lib/employees/organizationOwnership.js";
+import {
+  createOrganizationWithFinancialDefaults,
+  isFinancialOnboardingError,
+} from "../lib/organizationOnboarding.js";
 
 // Helper: Slug aus Name generieren
 function makeSlug(name: string): string {
@@ -309,10 +312,9 @@ export async function registerPortalGoogleAuthRoutes(app: FastifyInstance) {
       const orgName = googleUser.name || email.split("@")[0];
       const slug = makeSlug(orgName);
 
-      const [org] = await db
-        .insert(orgs)
-        .values({ name: orgName, slug })
-        .returning();
+      // TAX.1: organization + financial configuration (VAT version 2) in one
+      // transaction; on failure nothing is created (error redirect below).
+      const { org } = await createOrganizationWithFinancialDefaults({ name: orgName, slug });
 
       const [customer] = await db
         .insert(customers)
@@ -375,7 +377,9 @@ export async function registerPortalGoogleAuthRoutes(app: FastifyInstance) {
 
       // Spezifische Fehlermeldungen für häufige Probleme
       let errorParam = "oauth_error";
-      if (err instanceof Error) {
+      if (isFinancialOnboardingError(err)) {
+        errorParam = "onboarding_unavailable";
+      } else if (err instanceof Error) {
         if (err.message.includes("relation") && err.message.includes("customer_auth_providers")) {
           errorParam = "db_migration_required";
           app.log.error("❌ Tabelle 'customer_auth_providers' fehlt! Führe die Migration aus: drizzle/007_add_customer_auth_providers.sql");
