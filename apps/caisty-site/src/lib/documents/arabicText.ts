@@ -76,6 +76,15 @@ export function logicalRuns(input: string, paragraphRtl: boolean): BidiRun[] {
       types[i] = "D";
     }
   }
+  // "1 / 3" (page counters, ratios) stays one number.
+  for (let i = 2; i < chars.length - 2; i += 1) {
+    const isSpace = (c: string | undefined) => c === " " || c === " " || c === " ";
+    if (chars[i] === "/" && isSpace(chars[i - 1]) && isSpace(chars[i + 1]) && types[i - 2] === "D" && types[i + 2] === "D") {
+      types[i - 1] = "D";
+      types[i] = "D";
+      types[i + 1] = "D";
+    }
+  }
   // Numbers (Unicode bidi W7 / N1): a number after Latin text — or, at the start, before
   // Latin text ("21.300 TND") — is Latin ("l"); otherwise it is a left-to-right number
   // inside right-to-left text ("n"), which neighbours treat as right-to-left.

@@ -38,6 +38,8 @@ describe("Arabic bidi runs", () => {
     expect(visual("9 ديسمبر 2026، 05:32 ص")).toBe("ص |05:32| ،|2026| ربمسيد |9");
     // Percentages stay with their number, also with a space ("0 %").
     expect(visual("0 %")).toBe("0 %");
+    // Page counters keep their order next to Arabic text.
+    expect(visual("الصفحة 1 / 3")).toBe("1 / 3| ةحفصلا");
     expect(visual("ضريبة 19% على 7.300 TND")).toBe("TND| |7.300| ىلع |19%| ةبيرض");
     // Latin product names with digits stay intact.
     expect(visual("QA Couscous 19%")).toBe("QA Couscous 19%");
