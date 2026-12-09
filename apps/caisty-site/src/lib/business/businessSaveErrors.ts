@@ -4,6 +4,7 @@ import type { PortalTranslations } from "../translations/portal";
 export function businessSaveErrorMessage(
   err: unknown,
   b: PortalTranslations["business"],
+  ci?: PortalTranslations["currencyIntl"],
 ): string | null {
   const code = (err as { code?: unknown } | null)?.code;
   switch (code) {
@@ -15,6 +16,8 @@ export function businessSaveErrorMessage(
       return b.errorInvalidCurrency;
     case "invalid_country":
       return b.errorInvalidCountry;
+    case "invalid_timezone":
+      return ci?.errorInvalidTimezone ?? null;
     default:
       return null;
   }

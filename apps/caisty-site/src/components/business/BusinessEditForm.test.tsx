@@ -69,3 +69,44 @@ describe("BUSINESS.PROFILE.FIX.1 business form lock", () => {
     expect(businessSaveErrorMessage(new Error("x"), portalDe.business)).toBeNull();
   });
 });
+
+describe("CURRENCY.INTL.2 business form", () => {
+  it("shows a locked-currency banner after activation, in every language", () => {
+    const html = render(profile());
+    expect(html).toContain('data-testid="business-currency-locked-banner"');
+    expect(html).toContain(portalEn.currencyIntl.lockedBanner.replace("{currency}", "TND"));
+    for (const t of [portalEn, portalDe, portalFr, portalAr]) {
+      expect(t.currencyIntl.lockedBanner).toContain("{currency}");
+      expect(t.currencyIntl.timezoneSuggestion).toContain("{timezone}");
+    }
+  });
+
+  it("shows no locked banner before activation", () => {
+    expect(render(profile({ currencyLockedAt: null }))).not.toContain("business-currency-locked-banner");
+  });
+
+  it("suggests a timezone for a single-zone country but never applies it", () => {
+    const html = render(profile({ currencyLockedAt: null, timezone: null }));
+    expect(html).toContain('data-testid="business-timezone-suggestion"');
+    expect(html).toContain("Africa/Tunis");
+    // Not selected: the select keeps the explicit 'not set' value.
+    expect(html).not.toMatch(/<option[^>]*selected[^>]*value="Africa\/Tunis"/);
+  });
+
+  it("does not suggest a timezone for a multi-zone country", () => {
+    const html = render(profile({ country: "US", currency: "USD", currencyLockedAt: null, timezone: null }));
+    expect(html).not.toContain("business-timezone-suggestion");
+  });
+
+  it("maps invalid_timezone to a translated message", () => {
+    for (const t of [portalEn, portalDe, portalFr, portalAr]) {
+      const msg = businessSaveErrorMessage(
+        Object.assign(new Error("x"), { code: "invalid_timezone" }),
+        t.business,
+        t.currencyIntl,
+      );
+      expect(msg).toBe(t.currencyIntl.errorInvalidTimezone);
+    }
+  });
+});
+

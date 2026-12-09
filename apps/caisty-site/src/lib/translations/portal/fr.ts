@@ -2588,4 +2588,11 @@ export const portalFr: PortalTranslations = {
     reportingLabel: "Fuseau horaire des rapports : {{timezone}}",
     legacyDefaultNote: "Aucun fuseau horaire configuré — les rapports utilisent Europe/Berlin.",
   },
+  currencyIntl: {
+    lockedBanner: "Devise verrouillée : {currency}. Tous les appareils utilisent la devise de l'organisation.",
+    timezoneSuggestion: "Fuseau horaire suggéré : {timezone} (simple suggestion ; le fuseau configuré détermine les rapports).",
+    timezoneUseSuggested: "Utiliser le fuseau suggéré",
+    errorInvalidTimezone: "Ce fuseau horaire n'est pas valide. Choisissez-en un dans la liste.",
+    currencyRequired: "Choisissez une devise avant d'enregistrer.",
+  },
 };
