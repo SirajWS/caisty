@@ -4,7 +4,8 @@ export type PosSyncEventType =
   | "payment"
   | "receipt_event"
   | "shift"
-  | "channel";
+  | "channel"
+  | "payment_method_correction";
 
 export type PosSyncBatchMeta = {
   batchId: string;
@@ -111,6 +112,25 @@ export type PosSyncPaymentPayload = {
   paidAt: string;
 };
 
+/**
+ * PROVIDER.PAYMENT.METHOD.SYNC.1 — audited cash/card correction of an already
+ * recorded manual provider-order settlement. Never changes amount, currency,
+ * paid_at or identity of the payment; only its method, with an audit record.
+ * The correction id is the sync event id.
+ */
+export type PosSyncPaymentMethodCorrectionPayload = {
+  localPaymentId: string;
+  localOrderId: string;
+  previousMethod: "cash" | "card";
+  newMethod: "cash" | "card";
+  amountCents: number;
+  currency?: string;
+  correctedAt: string;
+  reasonCode: string;
+  /** Optional employee-session attestation (verified by Cloud). */
+  correctedBy?: { sessionId: string; proof: string };
+};
+
 export type PosSyncReceiptEventPayload = {
   eventId: string;
   eventType: "created" | "printed" | "reprinted";
@@ -171,6 +191,7 @@ export type PosSyncEvent = {
     | PosSyncReceiptEventPayload
     | PosSyncShiftPayload
     | PosSyncChannelPayload
+    | PosSyncPaymentMethodCorrectionPayload
     | Record<string, unknown>;
   ingestError?: PosSyncEventIngestError;
 };

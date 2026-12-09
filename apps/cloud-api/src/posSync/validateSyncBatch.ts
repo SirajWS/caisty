@@ -11,6 +11,7 @@ import type {
   PosSyncEventType,
   PosSyncOrderLinePayload,
   PosSyncOrderPayload,
+  PosSyncPaymentMethodCorrectionPayload,
   PosSyncPaymentPayload,
   PosSyncReceiptEventPayload,
   PosSyncReceiptOriginalLinePayload,
@@ -20,6 +21,7 @@ import type {
 } from "./types.js";
 import { parseOrderCancelAttestation } from "./orderCancelAuthorization.js";
 import { parseSaleAttestation } from "./saleAttribution.js";
+import { parsePaymentMethodCorrectionPayload } from "./paymentMethodCorrection.js";
 import {
   isPosSyncReceiptEventType,
   isSupportedReceiptEventSchemaVersion,
@@ -207,7 +209,8 @@ function validateSyncEvent(
     type !== "payment" &&
     type !== "receipt_event" &&
     type !== "shift" &&
-    type !== "channel"
+    type !== "channel" &&
+    type !== "payment_method_correction"
   ) {
     return {
       ok: true,
@@ -217,7 +220,7 @@ function validateSyncEvent(
         payload: {},
         ingestError: {
           code: "invalid_payload",
-          error: `events[${index}].type must be order, receipt, payment, receipt_event, shift, or channel.`,
+          error: `events[${index}].type must be order, receipt, payment, receipt_event, shift, channel, or payment_method_correction.`,
         },
       },
     };
@@ -266,7 +269,8 @@ function validateEventPayload(
         | PosSyncPaymentPayload
         | PosSyncReceiptEventPayload
         | PosSyncShiftPayload
-        | PosSyncChannelPayload;
+        | PosSyncChannelPayload
+        | PosSyncPaymentMethodCorrectionPayload;
     }
   | { ok: false; error: SyncBatchValidationError } {
   if (!payload || typeof payload !== "object") {
@@ -788,6 +792,12 @@ function validateEventPayload(
           : {}),
       },
     };
+  }
+
+  if (type === "payment_method_correction") {
+    const parsed = parsePaymentMethodCorrectionPayload(payloadObj);
+    if (!parsed.ok) return invalidPayload(index, parsed.message);
+    return { ok: true, payload: parsed.payload };
   }
 
   if (type !== "payment") {
