@@ -7,8 +7,12 @@ import { subscriptions } from "./schema/subscriptions";
 import { invoices } from "./schema/invoices";
 import { devices } from "./schema/devices";
 import { hashPassword } from "../lib/passwords";
+import { assertSeedTargetDisposable, defaultDisposableProbe } from "./seedGuard";
 
 async function main() {
+  // DB.TEST.SAFETY.1 - refuse before anything is deleted unless the DB is declared disposable.
+  await assertSeedTargetDisposable(process.env, defaultDisposableProbe);
+
   console.log("Seeding database…");
 
   // Reihenfolge wegen Foreign Keys: erst Kinder löschen, dann Eltern

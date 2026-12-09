@@ -131,7 +131,7 @@ export type ReportsDocumentLabels = PdfDocumentLabels & {
   incompleteTax: string;
   paymentNotCashDrawer: string;
   bucket: string;
-  originalSales: string;
+  periodOrders: string;
   adjustedNet: string;
   adjustedVat: string;
   adjustedGross: string;

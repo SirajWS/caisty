@@ -1390,3 +1390,13 @@ describe("buildReportsPdfModel", () => {
     ).not.toBe("—");
   });
 });
+
+describe("REPORTS.COUNT.1 period table order-count label", () => {
+  it.each(["en", "de", "fr", "ar"] as const)("labels the count column as orders (%s)", (lang) => {
+    const t = getPortalTranslations(lang);
+    const labels = buildReportsDocumentLabels(t);
+    expect(labels.periodOrders).toBe(t.reports.colOrders);
+    expect(labels.periodOrders).not.toBe(t.dashboard.live.financeOriginalSales);
+    expect(labels.periodOrders).not.toMatch(/POS/);
+  });
+});

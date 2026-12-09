@@ -67,7 +67,7 @@ function toFinanceLabels(labels: ReportsDocumentLabels): FinancialExportLabels {
     incompleteTax: labels.incompleteTax,
     paymentNotCashDrawer: labels.paymentNotCashDrawer,
     bucket: labels.bucket,
-    originalSales: labels.originalSales,
+    periodOrders: labels.periodOrders,
     adjustedNet: labels.adjustedNet,
     adjustedVat: labels.adjustedVat,
     adjustedGross: labels.adjustedGross,

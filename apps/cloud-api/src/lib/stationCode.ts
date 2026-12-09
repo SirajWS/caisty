@@ -10,19 +10,27 @@ type Tx = {
   update: typeof db.update;
 };
 
+/**
+ * STATION.CODE.K100.1 - the ONE station code rule, mirrored in the POS
+ * (src/lib/stationCode.js): "K" + 2 to 4 digits. K01..K99 keep their zero-padded
+ * form; K100..K9999 are accepted. Keep both sides identical.
+ */
+export const STATION_CODE_RE = /^K\d{2,4}$/;
+export const MAX_STATION_SEQUENCE = 9999;
+
 export const STATION_RECEIPT_NUMBER_RE =
-  /^R(\d{8})-(K\d{2,})-(\d{4})$/;
+  /^R(\d{8})-(K\d{2,4})-(\d{4})$/;
 
 export function formatStationCode(n: number): string {
-  if (!Number.isInteger(n) || n < 1) {
-    throw new Error("station sequence must be a positive integer");
+  if (!Number.isInteger(n) || n < 1 || n > MAX_STATION_SEQUENCE) {
+    throw new Error("station sequence must be an integer between 1 and 9999");
   }
   return `K${String(n).padStart(2, "0")}`;
 }
 
 export function parseStationSequence(code: string | null | undefined): number | null {
   if (!code) return null;
-  const match = /^K(\d{2,})$/.exec(code.trim());
+  const match = /^K(\d{2,4})$/.exec(code.trim());
   if (!match) return null;
   const n = Number(match[1]);
   return Number.isInteger(n) && n >= 1 ? n : null;
