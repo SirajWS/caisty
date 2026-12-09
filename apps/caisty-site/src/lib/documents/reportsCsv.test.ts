@@ -267,11 +267,11 @@ describe("reportsCsv", () => {
     expect(csv).toContain("period_bucket");
     expect(csv).toContain("product");
     expect(csv).toContain("'=CMD");
-    expect(csv).toMatch(/financial_summary,online_revenue,,,,0,/);
+    expect(csv).toMatch(/financial_summary,online_revenue,,,,0.000,/);
     // Machine-readable majors — no currency symbols / NBSP grouping in money cells.
     expect(csv).not.toContain("\u00a0");
     expect(csv).not.toMatch(/\d,\d{3}\s*TND/);
-    expect(csv).toContain(",28,");
-    expect(csv).toContain(",7,");
+    expect(csv).toContain(",28.000,");
+    expect(csv).toContain(",7.000,");
   });
 });

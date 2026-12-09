@@ -174,8 +174,8 @@ describe("TAX.LEGACY.1a reports PDF and CSV", () => {
     const legacyRow = model.taxMatrix.body.find((r) => /as recorded/i.test(String(r[0])))!;
     expect(legacyRow.slice(1).map((c) => String(c).replace(/\s/g, " "))).toEqual(["TND 84.930", "TND 9.120", "TND 75.810"]);
     const csv = buildReportsCsvContent(docInput("en"));
-    expect(csv).toMatch(/tax_matrix,VAT_LEGACY,,84\.93,9\.12,75\.81/);
-    expect(csv).toMatch(/tax_matrix,VAT_INCLUSIVE,,12\.07,5\.588,6\.482/);
+    expect(csv).toMatch(/tax_matrix,VAT_LEGACY,,84\.930,9\.120,75\.810/);
+    expect(csv).toMatch(/tax_matrix,VAT_INCLUSIVE,,12\.070,5\.588,6\.482/);
     expect(csv).toMatch(/original_receipt_count_legacy,,31/);
     expect(csv).toMatch(/original_receipt_count_inclusive,,6/);
     expect(12070 + 84930).toBe(97000);
