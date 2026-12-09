@@ -48,6 +48,7 @@ import PortalLicensesPage from "../pages/Licenses/PortalLicensesPage";
 import NotificationsPage from "../pages/Notifications/NotificationsPage";
 import AnalyticsPage from "../pages/AnalyticsPage";
 import FiscalCompliancePage from "../pages/Fiscal/FiscalCompliancePage";
+import PosReleasesPage from "../pages/Releases/PosReleasesPage";
 import NotificationBell from "../components/NotificationBell";
 const ADMIN_MARK_LIGHT_SRC = "/branding/caisty-company-mark-tight.png";
 const ADMIN_MARK_DARK_SRC = "/branding/caisty-company-mark-dark-tight.png";
@@ -106,6 +107,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/fiscal", label: "Fiscal / Compliance", icon: <ShieldCheck size={18} /> },
   { to: "/licenses", label: "Licenses", icon: <KeyRound size={18} /> },
   { to: "/devices", label: "Devices", icon: <HardDrive size={18} /> },
+  { to: "/pos-releases", label: "POS releases", icon: <HardDrive size={18} /> },
   { to: "/subscriptions", label: "Billing · Subscriptions", icon: <CreditCard size={18} /> },
   { to: "/invoices", label: "Billing · Invoices", icon: <Receipt size={18} /> },
   { to: "/payments", label: "Billing · Payments", icon: <CreditCard size={18} /> },
@@ -285,6 +287,7 @@ function AppRoutes() {
       <Route path="/invoices" element={<ProtectedPage><InvoicesListPage /></ProtectedPage>} />
       <Route path="/invoices/:id" element={<ProtectedPage><InvoiceDetailPage /></ProtectedPage>} />
       <Route path="/devices" element={<ProtectedPage><DevicesListPage /></ProtectedPage>} />
+      <Route path="/pos-releases" element={<ProtectedPage><PosReleasesPage /></ProtectedPage>} />
       <Route path="/payments" element={<ProtectedPage><PaymentsListPage /></ProtectedPage>} />
       <Route path="/webhooks" element={<ProtectedPage><WebhooksListPage /></ProtectedPage>} />
       <Route path="/licenses" element={<ProtectedPage><LicensesListPage /></ProtectedPage>} />

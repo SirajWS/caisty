@@ -4,7 +4,8 @@ import { useTheme } from "../lib/theme";
 import { useLanguage } from "../lib/LanguageContext";
 import { getPortalTranslations } from "../lib/translations";
 import { portalLocaleTag } from "../lib/portalLocale";
-import { getPosReleaseConfig } from "../config/posConfig";
+import { usePosRelease } from "../lib/posHub/posReleaseCloud";
+import { PosDownloadDetails } from "../components/posHub/PosDownloadDetails";
 import { derivePosHubState } from "../lib/posHub/derivePosHubState";
 import { usePortalPosHubData } from "../lib/posHub/usePortalPosHubData";
 import { PosHubNotifications } from "../components/posHub/PosHubPanels";
@@ -25,7 +26,8 @@ const PortalPosPage: React.FC = () => {
   const isLight = theme === "light";
   const dash = t.labels.dash;
 
-  const release = React.useMemo(() => getPosReleaseConfig(), []);
+  const releaseView = usePosRelease();
+  const release = releaseView.release;
   const hubData = usePortalPosHubData(customer);
 
   const hub = React.useMemo(
@@ -76,6 +78,8 @@ const PortalPosPage: React.FC = () => {
       <PosMainActions release={release} p={p} />
 
       <PosVersionUpdates hub={hub} release={release} p={p} locale={locale} />
+
+      <PosDownloadDetails view={releaseView} language={language} />
 
       <PosLaunchChecklist
         hub={hub}
