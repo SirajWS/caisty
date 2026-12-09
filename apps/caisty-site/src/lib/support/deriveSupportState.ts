@@ -1,6 +1,7 @@
 import { pickPrimaryPortalLicense } from "../portalLicensePick";
 import { PORTAL_LEGAL_DOCUMENTS } from "../../config/portalLegalDocuments";
 import { formatPortalDateTime } from "../formatLatin";
+import { formatProviderLabel } from "../caistyTerminology";
 import type {
   DeriveSupportInput,
   ServiceStatusItem,
@@ -169,10 +170,12 @@ function deriveSystemStatus(input: DeriveSupportInput): ServiceStatusItem[] {
   let fiscalTone: ServiceStatusTone = "not_configured";
   let fiscalValue = notConfigured(input);
   if (!input.businessLoading && input.business) {
-    const provider =
-      input.business.providerLabel?.trim() ||
-      input.business.fiscalConfigurationLabel?.trim() ||
-      input.business.fiscalProvider?.trim();
+    // FISCAL.WORDING.1 — translated provider label (Cloud labels are English-only).
+    const provider = formatProviderLabel(
+      input.business.fiscalProvider,
+      input.business.providerLabel ?? input.business.fiscalConfigurationLabel,
+      { none: input.t.business.providerNone, fiskaly: input.t.business.providerGermanyFiskaly },
+    );
     if (provider) {
       fiscalValue = provider;
       fiscalTone =

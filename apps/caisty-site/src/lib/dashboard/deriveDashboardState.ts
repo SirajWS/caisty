@@ -597,10 +597,15 @@ function deriveSnapshot(
   const profileDone = isStepCompanyDone(data.business);
   const cloudConnected = !data.error && !data.loading;
 
+  // FISCAL.WORDING.1 — translated provider labels.
+  const providerLabels = {
+    none: input.t.business.providerNone,
+    fiskaly: input.t.business.providerGermanyFiskaly,
+  };
   const fiscalProvider = data.business?.fiscalProviderDisplayKey
-    ? formatProviderLabel(data.business.fiscalProviderDisplayKey)
-    : data.business?.fiscalProvider
-      ? formatProviderLabel(data.business.fiscalProvider)
+    ? formatProviderLabel(data.business.fiscalProviderDisplayKey, null, providerLabels)
+    : data.business
+      ? formatProviderLabel(data.business.fiscalProvider, null, providerLabels)
       : dash;
 
   return {

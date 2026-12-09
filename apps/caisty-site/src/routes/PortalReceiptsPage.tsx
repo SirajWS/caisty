@@ -28,6 +28,7 @@ import { PosPaymentOverview } from "../components/dashboard/PosPaymentOverview";
 import { readPortalPosFinancial } from "../lib/portal/posFinancial";
 import { formatCurrencyExclusionBanner } from "../lib/portal/financialCurrencyScope";
 import { ReceiptPortalDetailDrawer } from "../components/receipts/ReceiptPortalDetailDrawer";
+import { useOrgFiscalConfig } from "../lib/fiscal/useOrgFiscalConfig";
 import { ReceiptCorrectionsSection } from "../components/receipts/ReceiptCorrectionsSection";
 import { CorrectionReceiptDetailDrawer } from "../components/receipts/CorrectionReceiptDetailDrawer";
 import { usePortalReceiptCorrections } from "../lib/receipts/usePortalReceiptCorrections";
@@ -47,6 +48,8 @@ import {
 } from "../lib/portalUi";
 
 const PortalReceiptsPage: React.FC = () => {
+  // FISCAL.WORDING.1 — authoritative organization fiscal configuration for the receipt panel.
+  const fiscalConfig = useOrgFiscalConfig();
   const { customer } = usePortalOutlet();
   const { theme } = useTheme();
   const { language } = useLanguage();
@@ -599,6 +602,7 @@ const PortalReceiptsPage: React.FC = () => {
 
       <ReceiptPortalDetailDrawer
         open={data.detailReceiptId !== null}
+        fiscalConfig={fiscalConfig}
         detail={data.detail}
         detailLoading={data.detailLoading}
         events={receipts.events}

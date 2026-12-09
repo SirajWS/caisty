@@ -28,7 +28,15 @@ function fiscalStatusLabel(
   return t.business.statusFiscal[key] ?? status;
 }
 
-function receiptModeLabel(mode: string | null | undefined, t: DeriveBusinessInput["t"]): string {
+function receiptModeLabel(
+  mode: string | null | undefined,
+  t: DeriveBusinessInput["t"],
+  fiscalStatus?: string | null,
+): string {
+  // FISCAL.WORDING.1 — certified receipts only while the fiscal module is active.
+  if ((mode === "certified" || mode === "certified_germany") && fiscalStatus !== "active") {
+    return t.business.receiptModeStandardUntilCertified;
+  }
   switch (mode) {
     case "standard":
       return t.business.receiptModeStandard;
@@ -121,6 +129,7 @@ function deriveFiscalSummary(input: DeriveBusinessInput): BusinessField[] {
   const provider = formatProviderLabel(
     business.fiscalProvider,
     business.providerLabel ?? business.fiscalConfigurationLabel,
+    { none: input.t.business.providerNone, fiskaly: input.t.business.providerGermanyFiskaly },
   );
 
   const vatStatus = business.vatId?.trim()
@@ -131,7 +140,7 @@ function deriveFiscalSummary(input: DeriveBusinessInput): BusinessField[] {
     field("country", c.fieldCountry, countryLabel(business.country, input.t)),
     field("provider", c.fieldFiscalProvider, provider),
     field("status", c.fieldFiscalStatus, fiscalStatusLabel(business.fiscalStatus, input.t)),
-    field("receipt_mode", c.fieldReceiptMode, receiptModeLabel(business.receiptMode, input.t)),
+    field("receipt_mode", c.fieldReceiptMode, receiptModeLabel(business.receiptMode, input.t, business.fiscalStatus)),
     field("vat_status", c.fieldVatStatus, vatStatus),
   ];
 

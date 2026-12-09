@@ -83,18 +83,18 @@ export const portalEn = {
   },
   fiscal: {
     autoSetupMessage:
-      "Compliant receipts are included and being set up automatically — you don't need to do anything.",
+      "The fiscal module is being set up. Receipts are not fiscally signed until setup is complete.",
     autoSetupBadge: "Being set up automatically",
-    activeMessage: "Compliant receipts are active — included with your plan.",
+    activeMessage: "Fiscal module active — receipts are signed by the connected fiscal provider.",
     activeBadge: "Included",
     standardReceiptsMessage:
-      "Standard receipts included — no fiscal pack required.",
+      "Standard receipts — no fiscal module is activated for this business.",
     standardBadge: "Standard receipts",
     fiscalRequiredMessage:
       "Complete your Fiscal Pack to activate your POS.",
     fiscalRequiredBadge: "Fiscal pack",
     countryNote:
-      "We set up compliant receipts automatically for your country.",
+      "Where Caisty offers a fiscal module for your country, Caisty sets it up.",
     businessIncompleteHint: "Please complete your company details",
     tillReadyLabel: "Till",
     tillReadyValue: "Ready to install",
@@ -2062,7 +2062,7 @@ export const portalEn = {
     statusIncomplete: "Incomplete",
     statusActive: "Active",
     statusPending: "Pending setup",
-    statusNotRequired: "Not required",
+    statusNotRequired: "Not activated",
     statusNotConfigured: "Not configured",
     statusNoLicense: "No license",
     statusConnected: "Connected",
@@ -2310,7 +2310,7 @@ export const portalEn = {
     fiscalProviderLabel: "Fiscal provider",
     complianceStatusLabel: "Compliance status",
     providerGermanyFiskaly: "Caisty Fiscal Germany powered by Fiskaly",
-    providerNone: "Not applicable",
+    providerNone: "No fiscal provider connected",
     posTitle: "POS configuration",
     posHint:
       "Cloud fiscal configuration is applied automatically. Download one Caisty POS installer — country behavior is controlled by Caisty Cloud.",
@@ -2327,11 +2327,11 @@ export const portalEn = {
     downloadPosUnavailable: "Download currently unavailable",
     fiscalInfoTitle: "Fiscal information",
     fiscalExplainerNoCountry:
-      "Select your business country to see whether certified fiscalization is required.",
+      "Select your business country to see which fiscal modules Caisty offers.",
     fiscalExplainerGermany:
       "Germany requires certified fiscalization. Caisty will manage the fiscal setup for your POS. No manual technical configuration is required.",
     fiscalExplainerGeneric:
-      "Certified fiscalization is currently not required for this country. Caisty will use standard receipt mode.",
+      "No fiscal module is activated for this business. Caisty issues standard receipts.",
     fiscalExplainerEuSoon:
       "Certified fiscalization will be required in this country. Caisty is preparing country-specific fiscal support — standard receipt mode applies until then.",
     fiscalPendingNote:
@@ -2342,10 +2342,10 @@ export const portalEn = {
     receiptModeStandard: "Standard receipts",
     receiptModeCertified: "Certified receipts",
     receiptModeStandardUntilCertified:
-      "Standard receipts until certified fiscalization is available",
+      "Standard receipts until the fiscal module is active",
     receiptModeCertifiedGermany: "Certified receipts",
     statusFiscal: {
-      not_required: "Not required",
+      not_required: "Fiscal module not activated",
       required: "Required",
       required_coming_soon: "Required — coming soon",
       pending_setup: "Pending setup",
@@ -2396,9 +2396,9 @@ export const portalEn = {
       setupMissingProfile: "Business profile",
       setupMissingFiscal: "Fiscal activation",
       sectionFiscalSummary: "Fiscal summary",
-      fieldVatStatus: "VAT status",
-      vatStatusConfigured: "Configured",
-      vatStatusNotConfigured: "Not configured",
+      fieldVatStatus: "VAT ID",
+      vatStatusConfigured: "Provided",
+      vatStatusNotConfigured: "Not provided",
       footerLicenses: "Licenses",
       footerDevices: "Devices",
       footerSupport: "Support",
@@ -2544,15 +2544,17 @@ export const portalEn = {
     paginationShowing: "Showing {{from}}–{{to}} of {{total}} events",
   },
   fiscalStatus: {
-    nonFiscal: "No fiscal signature — not used in this edition",
-    nonFiscalNote: "No fiscal integration is configured or required for this edition. This receipt is not fiscally signed.",
-    requiredUnavailable: "Fiscal integration required — not available",
-    requiredUnavailableNote: "A fiscal integration is required for this business but is not available yet. This receipt is not fiscally signed.",
+    nonFiscal: "Not fiscally signed — no fiscal module activated",
+    nonFiscalNote: "No fiscal provider is connected for this business. This receipt is a standard receipt and is not fiscally signed.",
+    requiredUnavailable: "Fiscal module required — not yet available",
+    requiredUnavailableNote: "This business is configured for a fiscal module that is not available yet. This receipt is not fiscally signed.",
     setupPending: "Fiscal setup pending",
     setupPendingNote: "The fiscal integration is still being set up. This receipt is not fiscally signed.",
     activePending: "Awaiting fiscal signature",
     activeSigned: "Signed",
     activeFailed: "Signature failed",
+    unavailable: "Fiscal status unavailable",
+    unavailableNote: "The organization's fiscal configuration could not be loaded. The stored receipt is unchanged.",
   },
   deviceSeats: {
     approveNotice: "Currently {{used}} of {{max}} seats occupied. After approval: {{usedAfter}} of {{max}} occupied · {{remaining}} available.",

@@ -82,21 +82,21 @@ export const portalFr: PortalTranslations = {
   },
   fiscal: {
     autoSetupMessage:
-      "Compliant receipts are included and being set up automatically — you don't need to do anything.",
-    autoSetupBadge: "Being set up automatically",
-    activeMessage: "Compliant receipts are active — included with your plan.",
-    activeBadge: "Included",
+      "Le module fiscal est en cours de configuration. Les tickets ne sont pas signés fiscalement tant que la configuration n'est pas terminée.",
+    autoSetupBadge: "Configuration en cours",
+    activeMessage: "Module fiscal actif — les tickets sont signés par le fournisseur fiscal connecté.",
+    activeBadge: "Inclus",
     standardReceiptsMessage:
-      "Standard receipts included — no fiscal pack required.",
-    standardBadge: "Standard receipts",
+      "Tickets standard — aucun module fiscal n'est activé pour cette entreprise.",
+    standardBadge: "Tickets standard",
     fiscalRequiredMessage:
       "Complétez votre pack fiscal pour activer votre POS.",
-    fiscalRequiredBadge: "Fiscal pack",
+    fiscalRequiredBadge: "Pack fiscal",
     countryNote:
-      "We set up compliant receipts automatically for your country.",
-    businessIncompleteHint: "Please complete your company details",
-    tillReadyLabel: "Till",
-    tillReadyValue: "Ready to install",
+      "Lorsque Caisty propose un module fiscal pour votre pays, Caisty le configure.",
+    businessIncompleteHint: "Veuillez compléter les informations de votre entreprise",
+    tillReadyLabel: "Caisse",
+    tillReadyValue: "Prête à installer",
   },
   dashboard: {
     welcome: "Bienvenue, {{name}}",
@@ -2078,7 +2078,7 @@ export const portalFr: PortalTranslations = {
     statusIncomplete: "Incomplet",
     statusActive: "Actif",
     statusPending: "Configuration en attente",
-    statusNotRequired: "Non requis",
+    statusNotRequired: "Non activé",
     statusNotConfigured: "Non configuré",
     statusNoLicense: "Aucune licence",
     statusConnected: "Connecté",
@@ -2330,7 +2330,7 @@ export const portalFr: PortalTranslations = {
     fiscalProviderLabel: "Prestataire fiscal",
     complianceStatusLabel: "Statut de conformité",
     providerGermanyFiskaly: "Caisty Fiscal Germany powered by Fiskaly",
-    providerNone: "Non applicable",
+    providerNone: "Aucun fournisseur fiscal connecté",
     posTitle: "Configuration POS",
     posHint:
       "Votre POS reçoit automatiquement les paramètres spécifiques au pays depuis Caisty Cloud.",
@@ -2347,11 +2347,11 @@ export const portalFr: PortalTranslations = {
     downloadPosUnavailable: "Téléchargement indisponible",
     fiscalInfoTitle: "Informations fiscales",
     fiscalExplainerNoCountry:
-      "Sélectionnez votre pays pour savoir si une fiscalisation certifiée est requise.",
+      "Sélectionnez votre pays pour voir quels modules fiscaux Caisty propose.",
     fiscalExplainerGermany:
       "L’Allemagne exige une fiscalisation certifiée. Caisty gère la configuration fiscale de votre POS. Aucune configuration technique manuelle n’est requise.",
     fiscalExplainerGeneric:
-      "La fiscalisation certifiée n’est pas requise pour ce pays. Caisty utilise le mode ticket standard.",
+      "Aucun module fiscal n'est activé pour cette entreprise. Caisty émet des tickets standard.",
     fiscalExplainerEuSoon:
       "La fiscalisation certifiée sera requise dans ce pays. Caisty prépare une solution fiscale adaptée — le mode ticket standard s’applique en attendant.",
     fiscalPendingNote:
@@ -2362,10 +2362,10 @@ export const portalFr: PortalTranslations = {
     receiptModeStandard: "Tickets standard",
     receiptModeCertified: "Tickets certifiés",
     receiptModeStandardUntilCertified:
-      "Tickets standard jusqu’à la disponibilité de la fiscalisation certifiée",
+      "Tickets standard jusqu'à l'activation du module fiscal",
     receiptModeCertifiedGermany: "Tickets certifiés",
     statusFiscal: {
-      not_required: "Non requis",
+      not_required: "Module fiscal non activé",
       required: "Requis",
       required_coming_soon: "Requis — bientôt",
       pending_setup: "Configuration en attente",
@@ -2416,9 +2416,9 @@ export const portalFr: PortalTranslations = {
       setupMissingProfile: "Profil entreprise",
       setupMissingFiscal: "Activation fiscale",
       sectionFiscalSummary: "Résumé fiscal",
-      fieldVatStatus: "Statut TVA",
-      vatStatusConfigured: "Configuré",
-      vatStatusNotConfigured: "Non configuré",
+      fieldVatStatus: "N° de TVA",
+      vatStatusConfigured: "Renseigné",
+      vatStatusNotConfigured: "Non renseigné",
       footerLicenses: "Licences",
       footerDevices: "Appareils",
       footerSupport: "Support",
@@ -2564,15 +2564,17 @@ export const portalFr: PortalTranslations = {
     paginationShowing: "{{from}}–{{to}} sur {{total}} événements",
   },
   fiscalStatus: {
-    nonFiscal: "Aucune signature fiscale — non utilisée dans cette édition",
-    nonFiscalNote: "Aucune intégration fiscale n'est configurée ou requise pour cette édition. Ce ticket n'est pas signé fiscalement.",
-    requiredUnavailable: "Intégration fiscale requise — indisponible",
-    requiredUnavailableNote: "Une intégration fiscale est requise pour cette entreprise mais n'est pas encore disponible. Ce ticket n'est pas signé fiscalement.",
+    nonFiscal: "Non signé fiscalement — aucun module fiscal activé",
+    nonFiscalNote: "Aucun fournisseur fiscal n'est connecté pour cette entreprise. Ce ticket est un ticket standard et n'est pas signé fiscalement.",
+    requiredUnavailable: "Module fiscal requis — pas encore disponible",
+    requiredUnavailableNote: "Cette entreprise est configurée pour un module fiscal qui n'est pas encore disponible. Ce ticket n'est pas signé fiscalement.",
     setupPending: "Configuration fiscale en attente",
     setupPendingNote: "L'intégration fiscale est encore en cours de configuration. Ce ticket n'est pas signé fiscalement.",
     activePending: "En attente de signature fiscale",
     activeSigned: "Signé",
     activeFailed: "Échec de la signature",
+    unavailable: "Statut fiscal indisponible",
+    unavailableNote: "La configuration fiscale de l'entreprise n'a pas pu être chargée. Le ticket enregistré reste inchangé.",
   },
   deviceSeats: {
     approveNotice: "Actuellement {{used}} places sur {{max}} occupées. Après approbation : {{usedAfter}} sur {{max}} occupées · {{remaining}} disponible(s).",

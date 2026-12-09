@@ -82,19 +82,19 @@ export const portalDe: PortalTranslations = {
   },
   fiscal: {
     autoSetupMessage:
-      "Gesetzeskonforme Belege sind inklusive und werden automatisch eingerichtet — du musst nichts tun.",
+      "Das Fiskalmodul wird eingerichtet. Belege sind bis zum Abschluss der Einrichtung nicht fiskalisch signiert.",
     autoSetupBadge: "Wird automatisch eingerichtet",
     activeMessage:
-      "Gesetzeskonforme Belege sind aktiv — inklusive in deinem Plan.",
+      "Fiskalmodul aktiv — Belege werden vom verbundenen Fiskalanbieter signiert.",
     activeBadge: "Inklusive",
     standardReceiptsMessage:
-      "Standardbelege inklusive — kein Fiskal-Paket erforderlich.",
+      "Standardbelege — für dieses Unternehmen ist kein Fiskalmodul aktiviert.",
     standardBadge: "Standardbelege",
     fiscalRequiredMessage:
       "Schließe dein Fiskal-Paket ab, um deine POS zu aktivieren.",
     fiscalRequiredBadge: "Fiskal-Paket",
     countryNote:
-      "In Deutschland richten wir gesetzeskonforme Belege automatisch ein.",
+      "Wenn Caisty für dein Land ein Fiskalmodul anbietet, richtet Caisty es ein.",
     businessIncompleteHint: "Firmendaten: bitte vervollständigen",
     tillReadyLabel: "Kasse",
     tillReadyValue: "Download bereit",
@@ -2078,7 +2078,7 @@ export const portalDe: PortalTranslations = {
     statusIncomplete: "Unvollständig",
     statusActive: "Aktiv",
     statusPending: "Einrichtung ausstehend",
-    statusNotRequired: "Nicht erforderlich",
+    statusNotRequired: "Nicht aktiviert",
     statusNotConfigured: "Nicht konfiguriert",
     statusNoLicense: "Keine Lizenz",
     statusConnected: "Verbunden",
@@ -2331,7 +2331,7 @@ export const portalDe: PortalTranslations = {
     fiscalProviderLabel: "Fiskalanbieter",
     complianceStatusLabel: "Compliance-Status",
     providerGermanyFiskaly: "Caisty Fiscal Germany powered by Fiskaly",
-    providerNone: "Nicht zutreffend",
+    providerNone: "Kein Fiskalanbieter verbunden",
     posTitle: "POS-Konfiguration",
     posHint:
       "Dein POS erhält länderspezifische Einstellungen automatisch von Caisty Cloud.",
@@ -2348,11 +2348,11 @@ export const portalDe: PortalTranslations = {
     downloadPosUnavailable: "Download derzeit nicht verfügbar",
     fiscalInfoTitle: "Fiskalinformationen",
     fiscalExplainerNoCountry:
-      "Wähle dein Geschäftsland, um zu sehen, ob zertifizierte Fiskalisierung erforderlich ist.",
+      "Wähle dein Geschäftsland, um zu sehen, welche Fiskalmodule Caisty anbietet.",
     fiscalExplainerGermany:
       "Deutschland erfordert zertifizierte Fiskalisierung. Caisty übernimmt die Fiskaleinrichtung für dein POS. Keine manuelle technische Konfiguration nötig.",
     fiscalExplainerGeneric:
-      "Für dieses Land ist derzeit keine zertifizierte Fiskalisierung erforderlich. Caisty verwendet den Standard-Belegmodus.",
+      "Für dieses Unternehmen ist kein Fiskalmodul aktiviert. Caisty erstellt Standardbelege.",
     fiscalExplainerEuSoon:
       "In diesem Land wird zertifizierte Fiskalisierung vorgeschrieben. Caisty bereitet die länderspezifische Fiskallösung vor — bis dahin gilt der Standard-Belegmodus.",
     fiscalPendingNote:
@@ -2363,10 +2363,10 @@ export const portalDe: PortalTranslations = {
     receiptModeStandard: "Standardbelege",
     receiptModeCertified: "Zertifizierte Belege",
     receiptModeStandardUntilCertified:
-      "Standardbelege bis zertifizierte Fiskalisierung verfügbar ist",
+      "Standardbelege, bis das Fiskalmodul aktiv ist",
     receiptModeCertifiedGermany: "Zertifizierte Belege",
     statusFiscal: {
-      not_required: "Nicht erforderlich",
+      not_required: "Fiskalmodul nicht aktiviert",
       required: "Erforderlich",
       required_coming_soon: "Erforderlich — demnächst",
       pending_setup: "Einrichtung ausstehend",
@@ -2417,9 +2417,9 @@ export const portalDe: PortalTranslations = {
       setupMissingProfile: "Unternehmensprofil",
       setupMissingFiscal: "Fiskalaktivierung",
       sectionFiscalSummary: "Fiskalübersicht",
-      fieldVatStatus: "MwSt.-Status",
-      vatStatusConfigured: "Konfiguriert",
-      vatStatusNotConfigured: "Nicht konfiguriert",
+      fieldVatStatus: "USt-IdNr.",
+      vatStatusConfigured: "Hinterlegt",
+      vatStatusNotConfigured: "Nicht hinterlegt",
       footerLicenses: "Lizenzen",
       footerDevices: "Geräte",
       footerSupport: "Support",
@@ -2565,15 +2565,17 @@ export const portalDe: PortalTranslations = {
     paginationShowing: "{{from}}–{{to}} von {{total}} Ereignissen",
   },
   fiscalStatus: {
-    nonFiscal: "Keine Fiskalsignatur — in dieser Edition nicht verwendet",
-    nonFiscalNote: "Für diese Edition ist keine Fiskalintegration eingerichtet oder erforderlich. Dieser Beleg ist nicht fiskalisch signiert.",
-    requiredUnavailable: "Fiskalintegration erforderlich — nicht verfügbar",
-    requiredUnavailableNote: "Für dieses Unternehmen ist eine Fiskalintegration erforderlich, aber noch nicht verfügbar. Dieser Beleg ist nicht fiskalisch signiert.",
+    nonFiscal: "Nicht fiskalisch signiert — kein Fiskalmodul aktiviert",
+    nonFiscalNote: "Für dieses Unternehmen ist kein Fiskalanbieter verbunden. Dieser Beleg ist ein Standardbeleg und nicht fiskalisch signiert.",
+    requiredUnavailable: "Fiskalmodul erforderlich — noch nicht verfügbar",
+    requiredUnavailableNote: "Dieses Unternehmen ist für ein Fiskalmodul eingerichtet, das noch nicht verfügbar ist. Dieser Beleg ist nicht fiskalisch signiert.",
     setupPending: "Fiskaleinrichtung ausstehend",
     setupPendingNote: "Die Fiskalintegration wird noch eingerichtet. Dieser Beleg ist nicht fiskalisch signiert.",
     activePending: "Fiskalsignatur ausstehend",
     activeSigned: "Signiert",
     activeFailed: "Signatur fehlgeschlagen",
+    unavailable: "Fiskalstatus nicht verfügbar",
+    unavailableNote: "Die Fiskalkonfiguration des Unternehmens konnte nicht geladen werden. Der gespeicherte Beleg bleibt unverändert.",
   },
   deviceSeats: {
     approveNotice: "Aktuell {{used}} von {{max}} Plätzen belegt. Nach der Freigabe: {{usedAfter}} von {{max}} belegt · {{remaining}} verfügbar.",

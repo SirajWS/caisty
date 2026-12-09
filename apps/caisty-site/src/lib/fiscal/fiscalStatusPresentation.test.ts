@@ -72,7 +72,7 @@ describe("FISCAL.STATUS.1 presentation of the stored pending status", () => {
   it("International Edition (no integration): neutral wording, never 'pending'", () => {
     const p = present(null, "pending");
     expect(p.state).toBe("non_fiscal");
-    expect(p.label).toBe("No fiscal signature — not used in this edition");
+    expect(p.label).toBe("Not fiscally signed — no fiscal module activated");
     expect(p.label.toLowerCase()).not.toContain("pending");
     expect(p.tone).toBe("neutral");
     expect(p.storedStatus).toBe("pending"); // stored value is untouched

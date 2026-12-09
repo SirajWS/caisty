@@ -40,10 +40,20 @@ export function formatReceiptMode(mode: string | null | undefined): string {
   }
 }
 
+/** FISCAL.WORDING.1 — translated labels for the known provider keys. */
+export type ProviderLabels = { none: string; fiskaly: string };
+
 export function formatProviderLabel(
   providerKey: string | null | undefined,
   providerLabel?: string | null,
+  labels?: ProviderLabels,
 ): string {
+  const key = (providerKey ?? "").trim().toLowerCase();
+  // Known keys use the translated label; the Cloud label is English-only.
+  if (labels) {
+    if (!key || key === "none") return labels.none;
+    if (key === "fiskaly") return labels.fiskaly;
+  }
   if (providerLabel?.trim()) return providerLabel;
   if (providerKey === "fiskaly") {
     return "Caisty Fiscal Germany powered by Fiskaly";

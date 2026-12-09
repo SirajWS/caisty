@@ -76,7 +76,7 @@ describe("deriveFiscalVisibility", () => {
       }),
     );
     expect(copy?.message).toBe(
-      "Standard receipts included — no fiscal pack required.",
+      "Standard receipts — no fiscal module is activated for this business.",
     );
   });
 

@@ -61,7 +61,7 @@ describe("deriveBusinessState", () => {
     expect(state.hasProfile).toBe(true);
     expect(state.fiscalSummary.find((f) => f.id === "country")?.value).toBe("Germany");
     expect(state.fiscalSummary.find((f) => f.id === "provider")?.value).toContain("Fiskaly");
-    expect(state.fiscalSummary.find((f) => f.id === "vat_status")?.value).toBe("Configured");
+    expect(state.fiscalSummary.find((f) => f.id === "vat_status")?.value).toBe("Provided");
   });
 
   it("shows not configured fiscal summary when profile is missing", () => {

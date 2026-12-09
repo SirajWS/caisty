@@ -10,6 +10,8 @@
 //   required_unavailable a fiscal integration is required but cannot be used
 //                        (not available yet, coming soon, or in error)
 //   setup_pending        a fiscal integration is required and being set up
+//   unavailable          the organization configuration could not be loaded
+//                        (FISCAL.WORDING.1: never guess non-fiscal then)
 //   active               an active integration exists: the real stored status
 //                        (signed / failed / awaiting signature) is shown
 //
@@ -20,6 +22,7 @@ export type FiscalPresentationState =
   | "non_fiscal"
   | "required_unavailable"
   | "setup_pending"
+  | "unavailable"
   | "active";
 
 /** Subset of the organization fiscal configuration the presentation needs. */
@@ -31,6 +34,8 @@ export type FiscalConfigInput = {
   providerType?: string | null;
   /** none | fiskaly (display key). */
   provider?: string | null;
+  /** FISCAL.WORDING.1 — true when the organization configuration could not be loaded. */
+  unavailable?: boolean | null;
 };
 
 /** Derive-state inputs may carry the organization fiscal configuration (optional). */
@@ -46,6 +51,8 @@ export type FiscalStatusLabels = {
   activePending: string;
   activeSigned: string;
   activeFailed: string;
+  unavailable: string;
+  unavailableNote: string;
 };
 
 export type FiscalTone = "neutral" | "attention" | "danger" | "success";
@@ -83,6 +90,7 @@ export function resolveFiscalPresentationState(
   config: FiscalConfigInput | null | undefined,
 ): FiscalPresentationState {
   if (!config) return "non_fiscal";
+  if (config.unavailable === true) return "unavailable";
   const status = norm(config.fiscalStatus);
   const required = config.fiscalRequired === true;
 
@@ -146,6 +154,15 @@ export function presentFiscalStatus(input: {
         label: labels.setupPending,
         note: labels.setupPendingNote,
         tone: "attention",
+        storedStatus: stored,
+        showsStoredStatus: false,
+      };
+    case "unavailable":
+      return {
+        state,
+        label: labels.unavailable,
+        note: labels.unavailableNote,
+        tone: "neutral",
         storedStatus: stored,
         showsStoredStatus: false,
       };

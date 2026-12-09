@@ -4,6 +4,7 @@ import { useTheme } from "../lib/theme";
 import { useLanguage } from "../lib/LanguageContext";
 import { getPortalTranslations } from "../lib/translations";
 import { portalLocaleTag } from "../lib/portalLocale";
+import { useOrgFiscalConfig } from "../lib/fiscal/useOrgFiscalConfig";
 import { getPosReleaseConfig } from "../config/posConfig";
 import { deriveOrdersState } from "../lib/orders/deriveOrdersState";
 import { usePortalOrdersData } from "../lib/orders/usePortalOrdersData";
@@ -38,6 +39,8 @@ import type { PosOrderRow, PosReceiptRow, ProviderOrderRow } from "../lib/orders
 import { portalPageShell, portalPageSubtitle, portalPageTitle, portalSecondaryCta } from "../lib/portalUi";
 
 const PortalOrdersPage: React.FC = () => {
+  // FISCAL.WORDING.1 — authoritative organization fiscal configuration for the receipt panel.
+  const fiscalConfig = useOrgFiscalConfig();
   const { customer } = usePortalOutlet();
   const { theme } = useTheme();
   const { language } = useLanguage();
@@ -546,6 +549,7 @@ const PortalOrdersPage: React.FC = () => {
       />
       <ReceiptDetailDrawer
         open={selectedReceipt !== null}
+        fiscalConfig={fiscalConfig}
         receipt={selectedReceipt}
         identity={receiptIdentity}
         labels={receiptDrawerLabels}
