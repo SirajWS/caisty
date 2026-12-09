@@ -29,6 +29,7 @@ import { sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { orgs } from "../db/schema/orgs.js";
 import { FINANCIAL_STORAGE_PROBE } from "./financialStorageProbe.js";
+import { currentGlobalMinimumPosVersion, POS_VERSION_POLICY_STORAGE_PROBE } from "./posVersionPolicy.js";
 
 export const NEW_ORGANIZATION_DEFAULT_REASON = "new organization default";
 
@@ -151,6 +152,52 @@ export async function initializeNewOrganizationFinancialConfiguration(
   };
 }
 
+export type NewOrganizationPosVersionPolicy = {
+  /** true = the organization enforces the global minimum POS version from creation. */
+  minVersionEnforced: boolean;
+  /** Global minimum at creation; null = none set (nothing written, nothing enforced). */
+  globalMinimumVersion: string | null;
+  created: boolean;
+};
+
+export function newOrganizationPosVersionReason(globalMinimum: string): string {
+  return `${NEW_ORGANIZATION_DEFAULT_REASON}: minimum POS version enforced (global minimum ${globalMinimum})`;
+}
+
+/**
+ * TAX.1 R2 — minimum POS version for a NEW organization (same transaction).
+ * No global minimum → nothing is written and nothing is enforced (default).
+ * With a global minimum the organization opts in from creation; if the
+ * setting cannot be stored (migration 059 missing, database error) the
+ * creation fails closed like the financial configuration.
+ */
+export async function initializeNewOrganizationPosVersionPolicy(
+  execute: Execute,
+  orgId: string,
+  globalMinimum: string | null,
+): Promise<NewOrganizationPosVersionPolicy> {
+  if (!globalMinimum) return { minVersionEnforced: false, globalMinimumVersion: null, created: false };
+  const storage = rowsOf<{ ok?: boolean }>(await execute(POS_VERSION_POLICY_STORAGE_PROBE))[0];
+  if (storage?.ok !== true) {
+    throw new FinancialOnboardingError("minimum POS version storage (migration 059) unavailable");
+  }
+  const inserted = rowsOf<{ org_id: string }>(
+    await execute(sql`
+      INSERT INTO org_pos_version_policy (org_id, min_version_enforced, revision, change_source,
+        change_reason, updated_by_admin_user_id)
+      VALUES (${orgId}, TRUE, 1, 'onboarding', ${newOrganizationPosVersionReason(globalMinimum)}, NULL)
+      ON CONFLICT (org_id) DO NOTHING
+      RETURNING org_id`),
+  );
+  const stored = rowsOf<{ min_version_enforced: boolean }>(
+    await execute(sql`SELECT min_version_enforced FROM org_pos_version_policy WHERE org_id = ${orgId} LIMIT 1`),
+  )[0];
+  if (!stored || stored.min_version_enforced !== true) {
+    throw new FinancialOnboardingError("organization minimum POS version setting was not stored");
+  }
+  return { minVersionEnforced: true, globalMinimumVersion: globalMinimum, created: inserted.length > 0 };
+}
+
 type OrgRow = typeof orgs.$inferSelect;
 
 export type OrganizationCreationDeps = {
@@ -158,6 +205,8 @@ export type OrganizationCreationDeps = {
   transaction: <T>(
     fn: (tx: { insertOrg: (v: { name: string; slug: string }) => Promise<OrgRow>; execute: Execute }) => Promise<T>,
   ) => Promise<T>;
+  /** TAX.1 R2: global minimum POS version (default: CAISTY_POS_MIN_SUPPORTED_VERSION). */
+  globalMinimumPosVersion?: () => string | null;
 };
 
 const defaultDeps: OrganizationCreationDeps = {
@@ -180,11 +229,17 @@ const defaultDeps: OrganizationCreationDeps = {
 export async function createOrganizationWithFinancialDefaults(
   values: { name: string; slug: string },
   deps: OrganizationCreationDeps = defaultDeps,
-): Promise<{ org: OrgRow; financial: NewOrganizationFinancialConfiguration }> {
+): Promise<{
+  org: OrgRow;
+  financial: NewOrganizationFinancialConfiguration;
+  posVersion: NewOrganizationPosVersionPolicy;
+}> {
+  const globalMinimum = (deps.globalMinimumPosVersion ?? currentGlobalMinimumPosVersion)();
   return deps.transaction(async (tx) => {
     const org = await tx.insertOrg(values);
     if (!org?.id) throw new FinancialOnboardingError("organization was not created");
     const financial = await initializeNewOrganizationFinancialConfiguration(tx.execute, org.id);
-    return { org, financial };
+    const posVersion = await initializeNewOrganizationPosVersionPolicy(tx.execute, org.id, globalMinimum);
+    return { org, financial, posVersion };
   });
 }

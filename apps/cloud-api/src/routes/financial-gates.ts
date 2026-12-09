@@ -1,7 +1,9 @@
 /**
  * FINANCIAL.GATES.1 — organization financial readiness gates.
  *
- *   GET /pos/financial-gates               device credentials; own organization only
+ *   GET /pos/financial-gates               device credentials; own organization only;
+ *                                          426 pos_version_unsupported below the
+ *                                          minimum POS version (TAX.1 R2)
  *   GET /admin/orgs/:orgId/financial-gates platform superadmin; current + audit trail
  *   PUT /admin/orgs/:orgId/financial-gates platform superadmin; reason + expectedRevision
  */
@@ -14,6 +16,11 @@ import {
   saveOrgFinancialGates,
 } from "../lib/financialGates.js";
 import { assertPlatformSuperadmin } from "../lib/platformAdminAuth.js";
+import {
+  checkPosVersionForOrg,
+  posVersionUnsupportedPayload,
+  readClientPosVersion,
+} from "../lib/posVersionPolicy.js";
 import { formatPosDeviceAuthFailure } from "../lib/posDeviceAuth.js";
 import { authenticatePosDeviceRequest } from "../lib/posDeviceCredentials.js";
 
@@ -28,8 +35,38 @@ export async function registerFinancialGatesRoutes(app: FastifyInstance) {
       reply.code(auth.statusCode);
       return formatPosDeviceAuthFailure(auth);
     }
-    const gates = await loadOrgFinancialGates(auth.context.orgId);
     reply.header("Cache-Control", "no-store");
+    // TAX.1 R2: a register below the minimum POS version (or not reporting one)
+    // never receives a checkout configuration once its organization enforces
+    // the minimum. Sync, history and recovery routes are not affected.
+    const device = { orgId: auth.context.orgId, deviceId: auth.context.deviceId };
+    const versionCheck = await checkPosVersionForOrg(
+      auth.context.orgId,
+      readClientPosVersion(request.headers as Record<string, unknown>),
+    );
+    if (versionCheck.status === "unavailable") {
+      reply.code(503);
+      return {
+        ok: false,
+        code: "pos_version_policy_unavailable",
+        message: "Minimum POS version configuration is temporarily unavailable.",
+      };
+    }
+    if (!versionCheck.decision.supported) {
+      request.log.info(
+        {
+          orgId: device.orgId,
+          deviceId: device.deviceId,
+          reason: versionCheck.decision.code,
+          clientVersion: versionCheck.decision.clientVersion,
+          minimumVersion: versionCheck.decision.minimumVersion,
+        },
+        "TAX.1 R2 POS version below minimum: no checkout configuration issued",
+      );
+      reply.code(426);
+      return posVersionUnsupportedPayload(versionCheck.decision, device);
+    }
+    const gates = await loadOrgFinancialGates(auth.context.orgId);
     // Unreadable configuration is NOT "disabled": answering false would make an
     // enabled register fall back to the version 1 calculation. Devices keep
     // their last configuration (which ages out into a blocked state) instead.
@@ -41,10 +78,13 @@ export async function registerFinancialGatesRoutes(app: FastifyInstance) {
         message: "Financial gate configuration is temporarily unavailable.",
       };
     }
-    return posFinancialGatesPayload(gates, {
-      orgId: auth.context.orgId,
-      deviceId: auth.context.deviceId,
-    });
+    return {
+      ...posFinancialGatesPayload(gates, device),
+      posVersionPolicy: {
+        enforced: versionCheck.decision.enforced,
+        minimumVersion: versionCheck.decision.enforced ? versionCheck.decision.minimumVersion : null,
+      },
+    };
   });
 
   app.get("/admin/orgs/:orgId/financial-gates", async (request, reply) => {
