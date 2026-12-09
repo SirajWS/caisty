@@ -2595,4 +2595,8 @@ export const portalFr: PortalTranslations = {
     errorInvalidTimezone: "Ce fuseau horaire n'est pas valide. Choisissez-en un dans la liste.",
     currencyRequired: "Choisissez une devise avant d'enregistrer.",
   },
+  countryPicker: {
+    otherCountriesGroup: "Autres pays",
+    genericNotice: "Aucune règle fiscale spécifique ne s'applique à ce pays. Caisty utilise l'édition internationale standard (tickets standard, sans adaptateur fiscal).",
+  },
 };

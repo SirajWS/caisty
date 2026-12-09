@@ -1,6 +1,10 @@
 // Country rules and derived fields for org business profiles (portal + admin).
 // Fiscal/currency rules are loaded from country_config via CountryConfigService.
 
+import {
+  ISO_3166_COUNTRIES,
+  suggestCurrencyForCountry,
+} from "../../../../packages/business-currency/src/index.ts";
 import { countryConfigService } from "../countryConfig/CountryConfigService.js";
 import {
   initialFiscalEnvironmentFromConfig,
@@ -97,12 +101,33 @@ export function normalizeCountryCode(
   if (countryConfigService.isKnownCode(upper)) {
     return upper as BusinessCountryCode;
   }
+  // COUNTRY.PICKER.1 — any other valid ISO 3166 country is accepted and stored as selected.
+  // It has no country_config row, so every country-specific lookup falls back to the generic
+  // International Edition defaults (no fiscal adapter, standard receipts), exactly like "OTHER".
+  if (isGenericIsoCountry(upper)) {
+    return upper as BusinessCountryCode;
+  }
   return null;
+}
+
+/** Valid ISO 3166 code without a country_config row (generic International Edition behaviour). */
+export function isGenericIsoCountry(code: string | null | undefined): boolean {
+  if (!code) return false;
+  const upper = code.trim().toUpperCase();
+  return (
+    !countryConfigService.isKnownCode(upper) &&
+    ISO_3166_COUNTRIES.includes(upper)
+  );
 }
 
 export function defaultCurrencyForCountry(
   country: BusinessCountryCode | null,
 ): BusinessCurrency {
+  // Country only suggests a currency; unlisted ISO countries use the shared ISO table.
+  if (country && isGenericIsoCountry(country)) {
+    const suggested = suggestCurrencyForCountry(country);
+    if (suggested) return suggested as BusinessCurrency;
+  }
   return countryConfigService.getCurrency(country) as BusinessCurrency;
 }
 

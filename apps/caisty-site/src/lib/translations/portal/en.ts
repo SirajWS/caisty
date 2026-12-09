@@ -2575,6 +2575,10 @@ export const portalEn = {
     errorInvalidTimezone: "This timezone is not valid. Choose a timezone from the list.",
     currencyRequired: "Choose a currency before saving.",
   },
+  countryPicker: {
+    otherCountriesGroup: "Other countries",
+    genericNotice: "No country-specific fiscal rules apply to this country. Caisty uses the standard International Edition (standard receipts, no fiscal adapter).",
+  },
 };
 
 export type PortalTranslations = TranslationSchema<typeof portalEn>;

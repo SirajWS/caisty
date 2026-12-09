@@ -2571,4 +2571,8 @@ export const portalAr: PortalTranslations = {
     errorInvalidTimezone: "هذه المنطقة الزمنية غير صالحة. اختر منطقة من القائمة.",
     currencyRequired: "اختر عملة قبل الحفظ.",
   },
+  countryPicker: {
+    otherCountriesGroup: "دول أخرى",
+    genericNotice: "لا تنطبق قواعد ضريبية خاصة بهذا البلد. تستخدم Caisty النسخة الدولية القياسية (إيصالات قياسية، دون محوّل ضريبي).",
+  },
 };

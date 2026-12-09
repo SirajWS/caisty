@@ -13,10 +13,25 @@ function notConfigured(t: DeriveBusinessInput["t"]): string {
   return t.business.center.notConfigured;
 }
 
-function countryLabel(code: string | null | undefined, t: DeriveBusinessInput["t"]): string {
+function countryLabel(
+  code: string | null | undefined,
+  t: DeriveBusinessInput["t"],
+  locale?: string,
+): string {
   if (!code?.trim()) return notConfigured(t);
   const key = code.trim() as keyof typeof t.business.countries;
-  return t.business.countries[key] ?? code;
+  const translated = t.business.countries[key];
+  if (translated) return translated;
+  // COUNTRY.PICKER.1 — any other ISO country is named via Intl.DisplayNames.
+  try {
+    const name = new Intl.DisplayNames([locale || "en"], { type: "region" }).of(
+      code.trim().toUpperCase(),
+    );
+    if (name && name !== code.trim().toUpperCase()) return name;
+  } catch {
+    /* fall through */
+  }
+  return code;
 }
 
 function fiscalStatusLabel(
@@ -137,7 +152,7 @@ function deriveFiscalSummary(input: DeriveBusinessInput): BusinessField[] {
     : c.vatStatusNotConfigured;
 
   const fields: BusinessField[] = [
-    field("country", c.fieldCountry, countryLabel(business.country, input.t)),
+    field("country", c.fieldCountry, countryLabel(business.country, input.t, input.locale)),
     field("provider", c.fieldFiscalProvider, provider),
     field("status", c.fieldFiscalStatus, fiscalStatusLabel(business.fiscalStatus, input.t)),
     field("receipt_mode", c.fieldReceiptMode, receiptModeLabel(business.receiptMode, input.t, business.fiscalStatus)),
