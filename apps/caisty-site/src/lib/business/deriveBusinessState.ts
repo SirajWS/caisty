@@ -1,4 +1,4 @@
-import { currenciesForCountry } from "../../config/businessCountries";
+import { isSupportedBusinessCurrency } from "@caisty/business-currency";
 import { formatProviderLabel } from "../caistyTerminology";
 import { deriveFiscalVisibility } from "../useFiscalVisibility";
 import type {
@@ -87,9 +87,9 @@ function deriveSetup(data: BusinessData, t: DeriveBusinessInput["t"]): BusinessS
   const country = business.country?.trim() || "";
   const currency = business.currency?.trim().toUpperCase() || "";
   // BUSINESS.PROFILE.FIX.1 — mirror the Cloud profile requirements: legal name
-  // is required and the currency must be allowed for the country.
-  const currencyValid =
-    Boolean(currency) && (!country || currenciesForCountry(country).includes(currency));
+  // is required and the currency must be a supported ISO 4217 code. The country
+  // only suggests a currency (CURRENCY.INTL.2), it never restricts it.
+  const currencyValid = Boolean(currency) && isSupportedBusinessCurrency(currency);
 
   const checks: Array<{ label: string; done: boolean }> = [
     { label: c.fieldCompanyName, done: Boolean(business.companyName?.trim()) },

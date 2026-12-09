@@ -117,7 +117,7 @@ export function buildReportsDocumentLabels(
     incompleteTax: t.dashboard.live.taxIncomplete,
     paymentNotCashDrawer: t.dashboard.live.financeCashNotVerified,
     bucket: pdf.bucket,
-    originalSales: t.dashboard.live.financeOriginalSales,
+    periodOrders: r.colOrders,
     adjustedNet: r.taxNetRevenue,
     adjustedVat: r.taxVat,
     adjustedGross: o.kpiAdjustedPosRevenue,

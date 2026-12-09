@@ -51,7 +51,7 @@ export type FinancialExportLabels = {
   incompleteTax: string;
   paymentNotCashDrawer: string;
   bucket: string;
-  originalSales: string;
+  periodOrders: string;
   adjustedNet: string;
   adjustedVat: string;
   adjustedGross: string;
@@ -300,7 +300,7 @@ export function buildPeriodBucketTable(input: {
   const currency = finance?.currency || "";
   const head = [
     labels.bucket,
-    labels.originalSales,
+    labels.periodOrders,
     labels.financeOriginal,
     labels.financeRefunded,
     labels.financeAdjusted,

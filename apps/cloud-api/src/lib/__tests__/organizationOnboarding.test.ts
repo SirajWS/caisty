@@ -1,6 +1,6 @@
 // TAX.1 VAT policy: new organizations get VAT version 2 in the same transaction
 // as the organization; refunds only with every prerequisite; fail closed.
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -135,8 +135,31 @@ describe("TAX.1 onboarding: financial configuration of a new organization", () =
       expect(src, rel).toMatch(/createOrganizationWithFinancialDefaults\(/);
       expect(src, rel).not.toMatch(/\.insert\(orgs\)/);
     }
-    // The legacy duplicate src/routes/portal-auth.ts is not registered by the server.
+    // The legacy duplicate src/routes/portal-auth.ts was dead code and has been deleted.
+    expect(existsSync(join(root, "src/routes/portal-auth.ts"))).toBe(false);
     expect(read("src/server.ts")).not.toMatch(/routes\/portal-auth\.js/);
+  });
+
+  it("no source file other than the onboarding module and the guarded seed inserts into orgs", () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src");
+    const allowed = new Set(["lib/organizationOnboarding.ts", "db/seed.ts"]);
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const full = join(dir, name);
+        if (statSync(full).isDirectory()) {
+          if (name !== "__tests__" && name !== "node_modules") walk(full);
+        } else if (/\.(ts|tsx|js|mjs)$/.test(name)) {
+          const rel = full.slice(root.length + 1).split("\\").join("/");
+          const src = readFileSync(full, "utf8");
+          if (/\.insert\(\s*(?:schema\.)?orgs\s*\)|insert\s+into\s+"?orgs"?/i.test(src) && !allowed.has(rel)) {
+            offenders.push(rel);
+          }
+        }
+      }
+    };
+    walk(root);
+    expect(offenders).toEqual([]);
   });
 
   it("reason text stays within the audited 10..500 characters", () => {

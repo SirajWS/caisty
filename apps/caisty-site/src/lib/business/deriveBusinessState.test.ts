@@ -152,8 +152,15 @@ describe("BUSINESS.PROFILE.FIX.1 completeness follows Cloud profile requirements
     expect(setup.complete).toBe(true);
   });
 
-  it("counts a currency that is not allowed for the country as missing", () => {
-    const setup = derive(tn({ legalName: "Caisty SARL", country: "DE", complianceStatus: "ready" }));
+  it("accepts any supported ISO 4217 currency regardless of country (DE + JPY)", () => {
+    const setup = derive(tn({ legalName: "Caisty SARL", country: "DE", currency: "JPY", complianceStatus: "ready" }));
+    expect(setup.missingItems).not.toContain("Currency");
+    const tnInDe = derive(tn({ legalName: "Caisty SARL", country: "DE", complianceStatus: "ready" }));
+    expect(tnInDe.missingItems).not.toContain("Currency");
+  });
+
+  it("counts an unsupported currency code as missing", () => {
+    const setup = derive(tn({ legalName: "Caisty SARL", country: "DE", currency: "ZZZ", complianceStatus: "ready" }));
     expect(setup.missingItems).toContain("Currency");
     expect(setup.complete).toBe(false);
   });
