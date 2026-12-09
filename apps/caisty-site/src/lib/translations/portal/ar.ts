@@ -2564,4 +2564,11 @@ export const portalAr: PortalTranslations = {
     reportingLabel: "المنطقة الزمنية للتقارير: {{timezone}}",
     legacyDefaultNote: "لم يتم تعيين منطقة زمنية — تستخدم التقارير Europe/Berlin.",
   },
+  currencyIntl: {
+    lockedBanner: "العملة مقفلة: {currency}. تستخدم جميع الأجهزة عملة المؤسسة.",
+    timezoneSuggestion: "المنطقة الزمنية المقترحة: {timezone} (اقتراح فقط؛ المنطقة الزمنية المُعدّة تحدد التقارير).",
+    timezoneUseSuggested: "استخدام المنطقة الزمنية المقترحة",
+    errorInvalidTimezone: "هذه المنطقة الزمنية غير صالحة. اختر منطقة من القائمة.",
+    currencyRequired: "اختر عملة قبل الحفظ.",
+  },
 };

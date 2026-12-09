@@ -2589,4 +2589,11 @@ export const portalDe: PortalTranslations = {
     reportingLabel: "Berichtszeitzone: {{timezone}}",
     legacyDefaultNote: "Keine Zeitzone festgelegt — Berichte verwenden Europe/Berlin.",
   },
+  currencyIntl: {
+    lockedBanner: "Währung gesperrt: {currency}. Alle Geräte verwenden diese Organisationswährung.",
+    timezoneSuggestion: "Vorgeschlagene Zeitzone: {timezone} (nur ein Vorschlag; die konfigurierte Zeitzone bestimmt die Berichte).",
+    timezoneUseSuggested: "Vorgeschlagene Zeitzone übernehmen",
+    errorInvalidTimezone: "Diese Zeitzone ist ungültig. Wählen Sie eine Zeitzone aus der Liste.",
+    currencyRequired: "Wählen Sie vor dem Speichern eine Währung.",
+  },
 };

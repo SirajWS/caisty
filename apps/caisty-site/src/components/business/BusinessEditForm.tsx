@@ -21,6 +21,7 @@ import { businessSaveErrorMessage } from "../../lib/business/businessSaveErrors"
 import {
   deriveFiscalVisibility,
 } from "../../lib/useFiscalVisibility";
+import { isSupportedBusinessCurrency, suggestTimeZoneForCountry } from "@caisty/business-currency";
 import {
   formatMinorUnits,
   getCurrencyMinorUnitFactor,
@@ -64,6 +65,7 @@ export function BusinessEditForm({
   formId: string;
 }) {
   const b = t.business;
+  const ci = t.currencyIntl;
   const c = b.center;
 
   const [saving, setSaving] = React.useState(false);
@@ -115,6 +117,8 @@ export function BusinessEditForm({
   const currencyOptions = businessCurrencyOptions(suggestedCurrencies, currency);
   const suggestedCurrency = suggestedCurrencies[0] ?? null;
   const timeZoneOptions = businessTimeZoneOptions(timezone);
+  // Suggestion only: the configured organization timezone is authoritative.
+  const suggestedTimeZone = suggestTimeZoneForCountry(effectiveCountry);
 
   const fiscalVisibility = deriveFiscalVisibility({
     fiscalRequired: profile?.fiscalRequired,
@@ -126,6 +130,10 @@ export function BusinessEditForm({
     e.preventDefault();
     setError(null);
     setSuccess(null);
+    if (!currencyLocked && !isSupportedBusinessCurrency(currency)) {
+      setError(currency ? b.errorInvalidCurrency : ci.currencyRequired);
+      return;
+    }
     setSaving(true);
     try {
       await updatePortalBusiness({
@@ -147,7 +155,7 @@ export function BusinessEditForm({
       onSaved();
     } catch (err) {
       setError(
-        businessSaveErrorMessage(err, b) ??
+        businessSaveErrorMessage(err, b, ci) ??
           mapPortalApiError(err, { default: b.saveError }),
       );
     } finally {
@@ -262,7 +270,12 @@ export function BusinessEditForm({
               ))}
             </select>
             {currencyLocked ? (
-              <p className="business-form-hint mb-0 mt-1">{b.currencyLockedHint}</p>
+              <>
+                <p className="business-form-hint mb-0 mt-1" data-testid="business-currency-locked-banner">
+                  {ci.lockedBanner.replace("{currency}", profile.currency)}
+                </p>
+                <p className="business-form-hint mb-0 mt-1">{b.currencyLockedHint}</p>
+              </>
             ) : suggestedCurrency && suggestedCurrency !== currency ? (
               <p className="business-form-hint mb-0 mt-1" data-testid="business-currency-suggestion">
                 {b.currencySuggestion.replace("{currency}", suggestedCurrency)}
@@ -300,6 +313,18 @@ export function BusinessEditForm({
               ))}
             </select>
             <p className="business-form-hint mb-0 mt-1">{b.timezoneHint}</p>
+            {suggestedTimeZone && suggestedTimeZone !== timezone ? (
+              <p className="business-form-hint mb-0 mt-1" data-testid="business-timezone-suggestion">
+                {ci.timezoneSuggestion.replace("{timezone}", suggestedTimeZone)}{" "}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => setTimezone(suggestedTimeZone)}
+                >
+                  {ci.timezoneUseSuggested}
+                </button>
+              </p>
+            ) : null}
           </FormField>
           <FormField label={b.defaultLanguage}>
             <select

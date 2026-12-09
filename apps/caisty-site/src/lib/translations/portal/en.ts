@@ -2568,6 +2568,13 @@ export const portalEn = {
     reportingLabel: "Reporting timezone: {{timezone}}",
     legacyDefaultNote: "No timezone is configured — reports use Europe/Berlin.",
   },
+  currencyIntl: {
+    lockedBanner: "Currency locked: {currency}. All devices use this organization currency.",
+    timezoneSuggestion: "Suggested timezone: {timezone} (suggestion only; your configured timezone decides the reports).",
+    timezoneUseSuggested: "Use suggested timezone",
+    errorInvalidTimezone: "This timezone is not valid. Choose a timezone from the list.",
+    currencyRequired: "Choose a currency before saving.",
+  },
 };
 
 export type PortalTranslations = TranslationSchema<typeof portalEn>;
