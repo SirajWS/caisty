@@ -1,5 +1,6 @@
 // Hauptdatei für alle Übersetzungen - führt alle Module zusammen
-import type { Language, TranslationSchema } from "./types";
+import type { Language, BaseLanguage, TranslationSchema } from "./types";
+import { buildAuthIntl } from "./intl";
 import { isLanguage } from "./types";
 import type { CommonTranslations } from "./common";
 import type { LandingCopy } from "./landing";
@@ -32,8 +33,8 @@ export type { Language, TranslationSchema };
 export { languages } from "./types";
 
 // Kombiniere alle Übersetzungen
-export const translations: Record<
-  Language,
+const baseTranslations: Record<
+  BaseLanguage,
   {
     common: CommonTranslations;
     landing: LandingCopy;
@@ -130,6 +131,27 @@ export const translations: Record<
       subprocessors: subprocessors.ar,
     },
   },
+};
+
+type SiteTranslations = (typeof baseTranslations)["en"];
+
+/**
+ * I18N.INTL.1: it/es/pt. Portal UI and auth are translated (English fallback per missing key);
+ * marketing, company, contact and legal copy fall back to English until reviewed by native speakers/legal.
+ */
+function intlSite(lang: "it" | "es" | "pt"): SiteTranslations {
+  return {
+    ...baseTranslations.en,
+    auth: buildAuthIntl<AuthTranslations>(lang),
+    portal: portal[lang],
+  };
+}
+
+export const translations: Record<Language, SiteTranslations> = {
+  ...baseTranslations,
+  it: intlSite("it"),
+  es: intlSite("es"),
+  pt: intlSite("pt"),
 };
 
 /** Portal copy; falls back to English if `language` is unknown or `portal` is missing (stale cache / HMR). */

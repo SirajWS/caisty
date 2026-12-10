@@ -1,4 +1,4 @@
-import type { Language } from "./types";
+import type { BaseLanguage } from "./types";
 import type { TranslationSchema } from "./types";
 
 const authLocales = {
@@ -472,4 +472,4 @@ const authLocales = {
 };
 
 export type AuthTranslations = TranslationSchema<(typeof authLocales)["en"]>;
-export const auth: Record<Language, AuthTranslations> = authLocales;
+export const auth: Record<BaseLanguage, AuthTranslations> = authLocales;

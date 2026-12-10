@@ -18,6 +18,15 @@ export function portalLocaleTag(language: Language): string {
     case "ar":
       base = "ar-SA";
       break;
+    case "it":
+      base = "it-IT";
+      break;
+    case "es":
+      base = "es-ES";
+      break;
+    case "pt":
+      base = "pt-PT";
+      break;
     default:
       base = "en-GB";
   }

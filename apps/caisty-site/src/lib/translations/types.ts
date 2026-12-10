@@ -1,16 +1,26 @@
 // Type definitions für Übersetzungen
 // Reihenfolge UI: English, Français, Deutsch, العربية
 
-export type Language = "en" | "fr" | "de" | "ar";
+/** Languages with complete hand-written site copy (marketing + legal + portal). */
+export type BaseLanguage = "en" | "fr" | "de" | "ar";
+
+/**
+ * I18N.INTL.1: it/es/pt cover the portal application UI and auth screens.
+ * Marketing and legal copy fall back to English until natively reviewed.
+ */
+export type Language = BaseLanguage | "it" | "es" | "pt";
 
 export const languages: { code: Language; name: string; nativeName: string }[] = [
   { code: "en", name: "English", nativeName: "English" },
   { code: "fr", name: "French", nativeName: "Français" },
   { code: "de", name: "German", nativeName: "Deutsch" },
   { code: "ar", name: "Arabic", nativeName: "العربية" },
+  { code: "it", name: "Italian", nativeName: "Italiano" },
+  { code: "es", name: "Spanish", nativeName: "Español" },
+  { code: "pt", name: "Portuguese", nativeName: "Português" },
 ];
 
-const LANGUAGE_CODES: Language[] = ["en", "fr", "de", "ar"];
+const LANGUAGE_CODES: Language[] = ["en", "fr", "de", "ar", "it", "es", "pt"];
 
 export function isLanguage(code: string): code is Language {
   return LANGUAGE_CODES.includes(code as Language);

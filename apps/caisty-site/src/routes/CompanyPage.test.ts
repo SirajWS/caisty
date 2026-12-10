@@ -6,7 +6,7 @@ import { company } from "../lib/translations/company";
 import { companyTn } from "../lib/translations/companyTn";
 import { common } from "../lib/translations/common";
 import type { CompanyCopy } from "../lib/translations/company";
-import type { Language } from "../lib/translations/types";
+import type { BaseLanguage as Language } from "../lib/translations/types";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const companyPageSource = readFileSync(join(__dirname, "CompanyPage.tsx"), "utf8");

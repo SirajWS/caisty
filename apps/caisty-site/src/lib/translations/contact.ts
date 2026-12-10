@@ -1,4 +1,4 @@
-import type { Language } from "./types";
+import type { BaseLanguage } from "./types";
 import type { TranslationSchema } from "./types";
 
 const contactLocales = {
@@ -156,4 +156,4 @@ const contactLocales = {
 };
 
 export type ContactCopy = TranslationSchema<(typeof contactLocales)["en"]>;
-export const contact: Record<Language, ContactCopy> = contactLocales;
+export const contact: Record<BaseLanguage, ContactCopy> = contactLocales;

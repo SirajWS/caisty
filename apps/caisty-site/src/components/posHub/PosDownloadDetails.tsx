@@ -1,9 +1,9 @@
 // POS.RELEASE.1 — Caisty Business: installer requirements, integrity check and
 // data-preservation note next to the Caisty POS download.
-import type { Language } from "../../lib/translations/types";
+import type { Language, BaseLanguage } from "../../lib/translations/types";
 import type { PosReleaseView } from "../../lib/posHub/posReleaseCloud";
 
-export const RELEASE_DOWNLOAD_TRANSLATIONS: Record<Language, {
+export const RELEASE_DOWNLOAD_TRANSLATIONS: Record<BaseLanguage, {
   title: string;
   minimumOs: string;
   defaultMinimumOs: string;
@@ -51,7 +51,7 @@ export const RELEASE_DOWNLOAD_TRANSLATIONS: Record<Language, {
 };
 
 export function PosDownloadDetails({ view, language }: { view: PosReleaseView; language: Language }) {
-  const r = RELEASE_DOWNLOAD_TRANSLATIONS[language] ?? RELEASE_DOWNLOAD_TRANSLATIONS.en;
+  const r = RELEASE_DOWNLOAD_TRANSLATIONS[language as BaseLanguage] ?? RELEASE_DOWNLOAD_TRANSLATIONS.en;
   const sha = view.release.installer.sha256;
   return (
     <section id="pos-download-details" className="dashboard-panel dashboard-panel--wide scroll-mt-20">

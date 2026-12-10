@@ -1,5 +1,5 @@
 // Pricing Page Übersetzungen
-import type { Language } from "./types";
+import type { BaseLanguage } from "./types";
 import type { TranslationSchema } from "./types";
 
 const pricingLocales = {
@@ -366,5 +366,5 @@ const pricingLocales = {
 };
 
 export type PricingTranslations = TranslationSchema<(typeof pricingLocales)["en"]>;
-export const pricing: Record<Language, PricingTranslations> = pricingLocales;
+export const pricing: Record<BaseLanguage, PricingTranslations> = pricingLocales;
 
