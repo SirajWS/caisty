@@ -1,6 +1,7 @@
 // apps/cloud-admin/src/pages/Customers/CustomerDetailPage.tsx
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
+import { PaymentCorrectionsPanel, PosVersionPolicyPanel } from "../../components/OrgPoliciesPanels";
 import {
   apiArchiveDevice,
   apiDeleteDevice,
@@ -1112,6 +1113,12 @@ export default function CustomerDetailPage() {
               </tbody>
             </DataTable>
           </Card>
+          {customer.orgId ? (
+            <>
+              <PosVersionPolicyPanel orgId={customer.orgId} />
+              <PaymentCorrectionsPanel orgId={customer.orgId} />
+            </>
+          ) : null}
         </>
       )}
     </div>

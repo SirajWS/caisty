@@ -4,6 +4,7 @@
 
 import type { PortalRefundsResponse } from "../portalApi";
 import { csvSafeCell } from "./reportsCsv";
+import { formatMinorAsMajor } from "./csvMoney";
 import { sanitizeFilenamePart } from "./formatters";
 import type { DocumentMeta } from "./types";
 
@@ -18,10 +19,8 @@ function csvEscape(value: unknown): string {
 function majorFromMinor(
   minor: number | null | undefined,
   precision: number,
-): number | "" {
-  if (minor == null || !Number.isFinite(minor)) return "";
-  const p = Number.isInteger(precision) ? precision : 3;
-  return Number((minor / 10 ** p).toFixed(p));
+): string {
+  return formatMinorAsMajor(minor, precision);
 }
 
 export type RefundsCsvInput = {
@@ -136,7 +135,7 @@ export function buildRefundsCsvContent(input: RefundsCsvInput): string {
 
   // Keep summary rows aligned: use a dedicated trailing value column via field/value pattern
   // Compatible machine-readable: put amounts in original_gross column for summary.
-  const pushMetric = (field: string, amount: number | "") => {
+  const pushMetric = (field: string, amount: string | number | "") => {
     rows.push([
       "summary",
       field,

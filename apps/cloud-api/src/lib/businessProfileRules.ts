@@ -131,19 +131,6 @@ export function defaultCurrencyForCountry(
   return countryConfigService.getCurrency(country) as BusinessCurrency;
 }
 
-export function allowedCurrenciesForCountry(
-  country: BusinessCountryCode | null,
-): BusinessCurrency[] {
-  return countryConfigService.getAllowedCurrencies(country) as BusinessCurrency[];
-}
-
-export function isCurrencyAllowedForCountry(
-  country: BusinessCountryCode | null,
-  currency: string,
-): boolean {
-  return countryConfigService.isCurrencyAllowed(country, currency);
-}
-
 export function applyCountryFiscalRules(country: BusinessCountryCode | null): {
   fiscalStatus: FiscalStatusInternal;
   fiscalProvider: FiscalProviderInternal;

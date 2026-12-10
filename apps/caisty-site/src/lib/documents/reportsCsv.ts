@@ -6,6 +6,7 @@
 
 import { vatCalculationSplit } from "../reports/vatCalculationSplit";
 import { readPortalPosFinancial } from "../portal/posFinancial";
+import { formatMinorAsMajor } from "./csvMoney";
 import { sanitizeFilenamePart } from "./formatters";
 import type { ReportsDocumentInput } from "./types";
 
@@ -37,10 +38,8 @@ function csvEscape(value: unknown): string {
 function majorFromMinor(
   minor: number | null | undefined,
   precision: number,
-): number | "" {
-  if (minor == null || !Number.isFinite(minor)) return "";
-  const p = Number.isInteger(precision) ? precision : 3;
-  return Number((minor / 10 ** p).toFixed(p));
+): string {
+  return formatMinorAsMajor(minor, precision);
 }
 
 export function buildReportsCsvFilename(
@@ -103,9 +102,9 @@ export function buildReportsCsvContent(input: ReportsDocumentInput): string {
 
   const pushSummary = (
     field: string,
-    original: number | "" | null,
-    refunded: number | "" | null,
-    adjusted: number | "" | null,
+    original: string | number | "" | null,
+    refunded: string | number | "" | null,
+    adjusted: string | number | "" | null,
   ) => {
     rows.push([
       "financial_summary",

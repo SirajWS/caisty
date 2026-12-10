@@ -195,6 +195,10 @@ export function apiPatch<TReq, TRes>(
   });
 }
 
+export function apiPut<TReq, TRes>(path: string, body: TReq): Promise<TRes> {
+  return request<TRes>(path, { method: "PUT", body: JSON.stringify(body) });
+}
+
 export function apiDelete<T = any>(path: string): Promise<T> {
   return request<T>(path, { method: "DELETE" });
 }
