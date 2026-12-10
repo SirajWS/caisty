@@ -51,6 +51,7 @@ import {
   providerTypeLabel,
 } from "../../lib/caistyTerminology";
 import type { AdminFiscalOverviewItem } from "../../lib/fiscalApi";
+import { SubscriptionLifecycleCard } from "./SubscriptionLifecycleCard";
 
 type CloudCustomerProfile = {
   accountName?: string;
@@ -933,6 +934,9 @@ export default function CustomerDetailPage() {
             </DataTable>
             </Card>
           </div>
+
+          {/* WAVE2-A: subscription lifecycle (read-only) */}
+          <SubscriptionLifecycleCard orgId={customer?.orgId} />
 
           {/* Licenses-Table */}
           <div style={{ marginBottom: 24 }}>

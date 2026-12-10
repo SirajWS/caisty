@@ -66,6 +66,15 @@ export const MIGRATION_052_MATRIX: Record<string, Priv[]> = {
 };
 
 /**
+ * WAVE2-A — tables of migration 058 (subscription lifecycle: no DELETE; events
+ * written by a SECURITY DEFINER trigger, read-only for the API). Both or neither.
+ */
+export const MIGRATION_058_MATRIX: Record<string, Priv[]> = {
+  org_subscription_lifecycle: SIU,
+  org_subscription_lifecycle_events: S,
+};
+
+/**
  * RECEIPT.IMMUTABILITY.DB.1 — migration 054 replaces the runtime role's
  * table-level UPDATE on receipts and payments with column-level grants
  * (detected by its trigger on pos_receipts): table level becomes SELECT/INSERT.
@@ -141,11 +150,14 @@ describe.skipIf(!LIVE)("AUDIT.DBROLE.1 runtime role", () => {
     expect([0, Object.keys(MIGRATION_050_MATRIX).length]).toContain(present050.length);
     const present052 = Object.keys(MIGRATION_052_MATRIX).filter((name) => names.includes(name));
     expect([0, Object.keys(MIGRATION_052_MATRIX).length]).toContain(present052.length);
+    const present058 = Object.keys(MIGRATION_058_MATRIX).filter((name) => names.includes(name));
+    expect([0, Object.keys(MIGRATION_058_MATRIX).length]).toContain(present058.length);
     const matrix = {
       ...DBROLE1_MATRIX,
       ...(present049.length ? MIGRATION_049_MATRIX : {}),
       ...(present050.length ? MIGRATION_050_MATRIX : {}),
       ...(present052.length ? MIGRATION_052_MATRIX : {}),
+      ...(present058.length ? MIGRATION_058_MATRIX : {}),
       ...(has054 ? MIGRATION_054_TABLE_OVERRIDES : {}),
     };
     expect(names.sort()).toEqual(Object.keys(matrix).sort());

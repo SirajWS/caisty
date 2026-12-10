@@ -10,6 +10,11 @@ import { notificationService } from "../billing/NotificationService.js";
 import { generateLicenseKey } from "../lib/licenseKey.js";
 import { hasUsablePaidLicenseForCustomer } from "../lib/hasUsablePaidLicense.js";
 import { verifyPortalToken } from "../lib/portalJwt.js";
+import {
+  insertSelfServiceTrialLifecycle,
+  isSelfServiceLifecycleTrialEnabled,
+  subscriptionLifecycleStorageReady,
+} from "../lib/orgSubscriptionLifecycle.js";
 
 const TRIAL_DAYS = Number(process.env.TRIAL_DAYS || "3");
 
@@ -97,7 +102,75 @@ export async function registerPortalTrialLicenseRoutes(app: FastifyInstance) {
         };
       }
 
-      // 3) Trial-Lizenz anlegen
+      // WAVE2-A: 30-day Free Trial via the subscription lifecycle (058), only
+      // when CAISTY_SUBSCRIPTION_LIFECYCLE=on. The lifecycle (enforced) decides
+      // when new sales stop; the licence gets no valid_until, so an ended trial
+      // never hard-locks the register or pauses sync of completed sales.
+      // Switch on but lifecycle storage missing/unreadable → refuse (no silent
+      // fallback to the legacy short trial).
+      if (isSelfServiceLifecycleTrialEnabled()) {
+        const ready = await subscriptionLifecycleStorageReady();
+        if (ready !== true) {
+          reply.code(503);
+          return {
+            ok: false,
+            reason: "trial_unavailable",
+            message: "The free trial is temporarily unavailable.",
+          };
+        }
+        const outcome = await db.transaction(async (tx) => {
+          const lifecycle = await insertSelfServiceTrialLifecycle(
+            (q) => tx.execute(q),
+            String(orgId),
+          );
+          if (lifecycle === "exists") return { exists: true as const };
+          const [row] = await tx
+            .insert(licenses)
+            .values({
+              orgId,
+              customerId,
+              subscriptionId: null,
+              key: generateLicenseKey("CSTY"),
+              plan: "trial",
+              maxDevices: 1,
+              status: "active",
+              validFrom: new Date(),
+              validUntil: null,
+            })
+            .returning();
+          await tx.insert(licenseEvents).values({
+            orgId,
+            licenseId: row.id,
+            type: "created",
+            metadata: { source: "portal_trial", customerId, lifecycle: "trial_30_days" },
+          });
+          return { exists: false as const, license: row };
+        });
+        if (outcome.exists) {
+          reply.code(409);
+          return {
+            ok: false,
+            reason: "trial_already_used",
+            message: "Für dieses Konto wurde bereits eine Testlizenz angelegt.",
+          };
+        }
+        const [lcCustomer] = await db
+          .select()
+          .from(customers)
+          .where(eq(customers.id, customerId))
+          .limit(1);
+        await notificationService.notifyTrialLicenseCreated({
+          orgId,
+          customerId,
+          customerName: lcCustomer?.name || lcCustomer?.email || undefined,
+          licenseId: outcome.license.id,
+          licenseKey: outcome.license.key,
+        });
+        reply.code(201);
+        return { ok: true, license: outcome.license };
+      }
+
+      // 3) Trial-Lizenz anlegen (legacy path, unchanged)
       const now = new Date();
       const validFrom = now;
       const validUntil = new Date(
