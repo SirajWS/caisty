@@ -3,6 +3,7 @@ import { translations } from "../index";
 import { languages, isLanguage } from "../types";
 import { INTL_ROWS, INTL_LANGUAGES } from "./index";
 import { portalLocaleTag } from "../../portalLocale";
+import { subscriptionLifecycleCopy } from "../portal/subscriptionLifecycle";
 
 type Tree = Record<string, unknown>;
 function flat(o: unknown, p = "", out: Record<string, string> = {}): Record<string, string> {
@@ -84,6 +85,14 @@ describe("I18N.INTL.1 portal language parity (7 languages)", () => {
       const tr = flat(translations[lang].auth);
       const missing = Object.keys(en).filter((k) => tr[k] === en[k] && !SAME_IN_ALL.has(`auth.${k}`));
       expect(missing, `auth ${lang} still English`).toEqual([]);
+    }
+  });
+  it("subscriptionLifecycle (Group A block) has all seven languages with intact placeholders", () => {
+    const en = flat(subscriptionLifecycleCopy.en);
+    for (const lang of ALL) {
+      const tr = flat(subscriptionLifecycleCopy[lang]);
+      expect(Object.keys(tr).sort(), lang).toEqual(Object.keys(en).sort());
+      for (const [k, v] of Object.entries(en)) expect(placeholders(tr[k]), `${lang}.${k}`).toBe(placeholders(v));
     }
   });
 });
