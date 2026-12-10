@@ -52,6 +52,7 @@ import { registerReceiptAssetRoutes } from "./routes/receipt-assets.js";
 import { registerReceiptBrandingRoutes } from "./routes/receipt-branding.js";
 import { registerFinancialGatesRoutes } from "./routes/financial-gates.js";
 import { registerPosVersionPolicyRoutes } from "./routes/pos-version-policy.js";
+import { registerSubscriptionLifecycleRoutes } from "./routes/subscription-lifecycle.js";
 import { registerPosReleaseRoutes } from "./routes/pos-releases.js";
 import { registerPosConfigRoutes } from "./routes/pos-config.js";
 import { registerPosCatalogRoutes } from "./routes/pos-catalog.js";
@@ -210,6 +211,7 @@ export async function buildServer() {
   await registerReceiptBrandingRoutes(app);
   await registerFinancialGatesRoutes(app); // FINANCIAL.GATES.1
   await registerPosVersionPolicyRoutes(app); // TAX.1 R2 minimum POS version (admin)
+  await registerSubscriptionLifecycleRoutes(app); // WAVE2-A subscription lifecycle + 30-day trial (058)
   await registerPosReleaseRoutes(app); // POS.UPDATE.1 / POS.RELEASE.1 (feed, portal download, admin releases)
   await registerPosReportsRoutes(app);
   await registerPosEmployeeRoutes(app);

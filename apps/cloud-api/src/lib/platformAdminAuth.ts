@@ -63,6 +63,8 @@ export function isPublicUnauthenticatedRoute(
   if (url === "/pos/receipt-branding" && m === "GET") return true;
   // FINANCIAL.GATES.1: device credentials (own organization only), not a platform JWT.
   if (url === "/pos/financial-gates" && m === "GET") return true;
+  // WAVE2-A: subscription entitlement; device credentials (own organization only).
+  if (url === "/pos/entitlement" && m === "GET") return true;
   // REFUND.4c.4 / REFUND.4c.5: device+licenseKey POS financial reports (read-only).
   if (url === "/pos/reports/daily" && m === "GET") return true;
   if (url === "/pos/reports/summary" && m === "GET") return true;

@@ -1225,6 +1225,11 @@ export async function fetchPortalLicenses(): Promise<PortalLicense[]> {
   return authGet<PortalLicense[]>("/portal/licenses");
 }
 
+/** WAVE2-A — subscription lifecycle / 30-day trial status (read-only). */
+export async function fetchPortalSubscriptionStatus<T>(): Promise<T> {
+  return authGet<T>("/portal/subscription-status");
+}
+
 export async function fetchPortalDevices(): Promise<PortalDevice[]> {
   const raw = await authGet<PortalDevice[]>("/portal/devices");
   return Array.isArray(raw) ? raw.map(normalizePortalDevice) : [];

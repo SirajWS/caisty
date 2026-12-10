@@ -9,6 +9,7 @@ import { useCurrency } from "../lib/useCurrency";
 import { usePortalBillingData } from "../lib/billing/usePortalBillingData";
 import { deriveBillingState, pickBillingPrimaryLicense } from "../lib/billing/deriveBillingState";
 import { SubscriptionSummary } from "../components/billing/SubscriptionSummary";
+import { SubscriptionLifecycleStatus } from "../components/billing/SubscriptionLifecycleStatus";
 import { BillingPlansPanel } from "../components/billing/BillingPlansPanel";
 import { InvoicesSection } from "../components/billing/InvoicesSection";
 import { BillingFooter } from "../components/billing/BillingFooter";
@@ -141,6 +142,13 @@ const PortalPlanBillingPage: React.FC = () => {
         onManageSubscription={handleManageSubscription}
         onManageBilling={handleManageBilling}
         onUpgrade={scrollToPlans}
+      />
+
+      <SubscriptionLifecycleStatus
+        language={language}
+        locale={locale}
+        timeZone={data.business?.timezone ?? null}
+        isLight={isLight}
       />
 
       <InvoicesSection
