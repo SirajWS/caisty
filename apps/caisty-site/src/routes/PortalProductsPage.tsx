@@ -37,6 +37,9 @@ const PORTAL_INTL_LOCALE: Record<Language, string> = {
   de: "de-DE",
   fr: "fr-FR",
   ar: "ar",
+  it: "it-IT",
+  es: "es-ES",
+  pt: "pt-PT",
 };
 
 function mapCatalogError(

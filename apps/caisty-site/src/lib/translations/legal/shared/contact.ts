@@ -1,4 +1,4 @@
-import type { Language } from "../../types";
+import type { BaseLanguage } from "../../types";
 import type { LegalContactCopy } from "./types";
 
 const contactDe: LegalContactCopy = {
@@ -61,7 +61,7 @@ const contactAr: LegalContactCopy = {
   imprintNote: "تتوفر معلومات إضافية في {{imprint}}.",
 };
 
-export const legalContact: Record<Language, LegalContactCopy> = {
+export const legalContact: Record<BaseLanguage, LegalContactCopy> = {
   de: contactDe,
   en: contactEn,
   fr: contactFr,

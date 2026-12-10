@@ -1,5 +1,5 @@
 // Landing Page Übersetzungen — Reihenfolge Sprachen: en, fr, de, ar
-import type { Language } from "./types";
+import type { BaseLanguage } from "./types";
 import type { TranslationSchema } from "./types";
 
 const landingLocales = {
@@ -1557,4 +1557,4 @@ const landingLocales = {
 };
 
 export type LandingCopy = TranslationSchema<(typeof landingLocales)["en"]>;
-export const landing: Record<Language, LandingCopy> = landingLocales;
+export const landing: Record<BaseLanguage, LandingCopy> = landingLocales;

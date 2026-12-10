@@ -1,4 +1,4 @@
-import type { Language } from "./types";
+import type { BaseLanguage } from "./types";
 import type { TranslationSchema } from "./types";
 
 const worktrackLocales = {
@@ -117,4 +117,4 @@ const worktrackLocales = {
 };
 
 export type WorkTrackPageCopy = TranslationSchema<(typeof worktrackLocales)["en"]>;
-export const worktrackPage: Record<Language, WorkTrackPageCopy> = worktrackLocales;
+export const worktrackPage: Record<BaseLanguage, WorkTrackPageCopy> = worktrackLocales;

@@ -13,7 +13,7 @@ import { sanitizeFilenamePart } from "../documents/formatters";
  * REPORTS.PDF.ARABIC.1 embeds Noto Sans Arabic with RTL layout, so every Portal language is supported.
  */
 export function isPortalCorrectionPdfLocaleSupported(language: string): boolean {
-  return ["en", "de", "fr", "ar"].includes(language);
+  return ["en", "de", "fr", "ar", "it", "es", "pt"].includes(language);
 }
 
 export function compactCorrectionReference(eventId: string): string {

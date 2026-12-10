@@ -1,4 +1,4 @@
-import type { Language } from "../../types";
+import type { BaseLanguage } from "../../types";
 import type { LegalLinkLabels, LegalRelatedLabels } from "./types";
 
 const linkLabelsDe: LegalLinkLabels = {
@@ -41,7 +41,7 @@ const linkLabelsAr: LegalLinkLabels = {
   subprocessors: "المعالجون الفرعيون",
 };
 
-export const legalLinkLabels: Record<Language, LegalLinkLabels> = {
+export const legalLinkLabels: Record<BaseLanguage, LegalLinkLabels> = {
   de: linkLabelsDe,
   en: linkLabelsEn,
   fr: linkLabelsFr,
@@ -92,7 +92,7 @@ const relatedAr: LegalRelatedLabels = {
   subprocessors: "المعالجون الفرعيون",
 };
 
-export const legalRelatedLabels: Record<Language, LegalRelatedLabels> = {
+export const legalRelatedLabels: Record<BaseLanguage, LegalRelatedLabels> = {
   de: relatedDe,
   en: relatedEn,
   fr: relatedFr,

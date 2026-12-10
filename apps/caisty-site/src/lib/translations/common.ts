@@ -1,5 +1,5 @@
 // Gemeinsame Übersetzungen (Buttons, Labels, etc.)
-import type { Language } from "./types";
+import type { BaseLanguage } from "./types";
 import type { TranslationSchema } from "./types";
 
 /** Full Caisty engineering stack (Simple Icons slugs). */
@@ -773,4 +773,4 @@ const commonLocales = {
 };
 
 export type CommonTranslations = TranslationSchema<(typeof commonLocales)["en"]>;
-export const common: Record<Language, CommonTranslations> = commonLocales;
+export const common: Record<BaseLanguage, CommonTranslations> = commonLocales;

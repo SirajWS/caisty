@@ -1,4 +1,4 @@
-import type { Language } from "../../types";
+import type { BaseLanguage } from "../../types";
 import type { EulaCopy } from "./types";
 import { eulaDe } from "./de";
 import { eulaEn } from "./en";
@@ -7,7 +7,7 @@ import { eulaAr } from "./ar";
 
 export type { EulaCopy } from "./types";
 
-export const eula: Record<Language, EulaCopy> = {
+export const eula: Record<BaseLanguage, EulaCopy> = {
   de: eulaDe,
   en: eulaEn,
   fr: eulaFr,

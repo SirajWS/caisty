@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { common } from "../lib/translations/common";
 import { worktrackPage } from "../lib/translations/worktrackPage";
-import type { Language } from "../lib/translations/types";
+import type { BaseLanguage as Language } from "../lib/translations/types";
 import {
   COMPANY_HOME,
   CONTACT_PATH,

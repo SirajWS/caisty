@@ -1,4 +1,4 @@
-import type { Language } from "../../types";
+import type { BaseLanguage } from "../../types";
 import type { SubprocessorsCopy } from "./types";
 import { subprocessorsDe } from "./de";
 import { subprocessorsEn } from "./en";
@@ -7,7 +7,7 @@ import { subprocessorsAr } from "./ar";
 
 export type { SubprocessorsCopy } from "./types";
 
-export const subprocessors: Record<Language, SubprocessorsCopy> = {
+export const subprocessors: Record<BaseLanguage, SubprocessorsCopy> = {
   de: subprocessorsDe,
   en: subprocessorsEn,
   fr: subprocessorsFr,

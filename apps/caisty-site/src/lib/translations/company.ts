@@ -1,5 +1,5 @@
 // Company page — en, fr, de, ar
-import type { Language } from "./types";
+import type { BaseLanguage } from "./types";
 import type { TranslationSchema } from "./types";
 
 const companyLocales = {
@@ -361,4 +361,4 @@ const companyLocales = {
 };
 
 export type CompanyCopy = TranslationSchema<(typeof companyLocales)["en"]>;
-export const company: Record<Language, CompanyCopy> = companyLocales;
+export const company: Record<BaseLanguage, CompanyCopy> = companyLocales;

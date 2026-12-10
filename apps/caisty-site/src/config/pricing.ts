@@ -123,7 +123,7 @@ export function formatPrice(amount: number, currency: Currency): string {
   return `${amount} ${symbol}`;
 }
 
-type DisplayLanguage = "en" | "fr" | "de" | "ar";
+type DisplayLanguage = "en" | "fr" | "de" | "ar" | "it" | "es" | "pt";
 
 export function formatPlanDisplayAmount(
   amount: number,
@@ -134,7 +134,7 @@ export function formatPlanDisplayAmount(
   if (wholeNumber) {
     return String(Math.round(amount));
   }
-  const useComma = language === "de" || language === "fr";
+  const useComma = language === "de" || language === "fr" || language === "it" || language === "es" || language === "pt";
   const fixed = amount.toFixed(2);
   return useComma ? fixed.replace(".", ",") : fixed;
 }

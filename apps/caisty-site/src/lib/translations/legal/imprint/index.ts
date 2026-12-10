@@ -1,4 +1,4 @@
-import type { Language } from "../../types";
+import type { BaseLanguage } from "../../types";
 import type { ImprintCopy } from "./types";
 import { imprintDe } from "./de";
 import { imprintEn } from "./en";
@@ -7,7 +7,7 @@ import { imprintAr } from "./ar";
 
 export type { ImprintCopy } from "./types";
 
-export const imprint: Record<Language, ImprintCopy> = {
+export const imprint: Record<BaseLanguage, ImprintCopy> = {
   de: imprintDe,
   en: imprintEn,
   fr: imprintFr,
