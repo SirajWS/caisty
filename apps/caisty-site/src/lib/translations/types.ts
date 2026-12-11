@@ -17,13 +17,25 @@ export const languages: { code: Language; name: string; nativeName: string }[] =
   { code: "ar", name: "Arabic", nativeName: "العربية" },
   { code: "it", name: "Italian", nativeName: "Italiano" },
   { code: "es", name: "Spanish", nativeName: "Español" },
-  { code: "pt", name: "Portuguese", nativeName: "Português" },
+  { code: "pt", name: "Portuguese", nativeName: "Português (Portugal)" },
 ];
 
-const LANGUAGE_CODES: Language[] = ["en", "fr", "de", "ar", "it", "es", "pt"];
-
 export function isLanguage(code: string): code is Language {
-  return LANGUAGE_CODES.includes(code as Language);
+  return languages.some(language => language.code === code);
+}
+
+export function personalLanguage(value: string | null): Language {
+  const base = value?.trim().toLowerCase().split(/[-_]/)[0];
+  return base && isLanguage(base) ? base : "en";
+}
+
+export const selectLanguageLabel: Record<Language, string> = {
+  en: "Select language", de: "Sprache auswählen", fr: "Choisir la langue", ar: "اختر اللغة",
+  it: "Seleziona lingua", es: "Seleccionar idioma", pt: "Selecionar idioma",
+};
+
+export function languageTag(language: Language) {
+  return language === "pt" ? "pt-PT" : language;
 }
 
 /**

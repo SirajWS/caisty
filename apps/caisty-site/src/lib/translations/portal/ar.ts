@@ -2359,6 +2359,9 @@ export const portalAr: PortalTranslations = {
       ready: "جاهز",
     },
     languages: {
+      it: "الإيطالية",
+      es: "الإسبانية",
+      pt: "البرتغالية (البرتغال)",
       en: "الإنجليزية",
       de: "الألمانية",
       fr: "الفرنسية",

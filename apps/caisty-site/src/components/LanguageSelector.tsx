@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import { ChevronDown, Globe } from "lucide-react";
 import { useLanguage } from "../lib/LanguageContext";
 import { useTheme } from "../lib/theme";
+import { languageTag, selectLanguageLabel } from "../lib/translations/types";
 import { languages } from "../lib/translations/index";
 
 export type LanguageSelectorVariant = "default" | "compact";
@@ -32,7 +33,7 @@ export default function LanguageSelector({
   }, []);
 
   const currentLang = languages.find((l) => l.code === language);
-  const codeLabel = (language || "en").toUpperCase();
+  const codeLabel = languageTag(language).toUpperCase();
 
   if (variant === "compact") {
     const trigger = isLight
@@ -45,7 +46,7 @@ export default function LanguageSelector({
           type="button"
           onClick={() => setIsOpen(!isOpen)}
           className={trigger}
-          aria-label="Select language"
+          aria-label={selectLanguageLabel[language]}
           aria-expanded={isOpen}
           aria-haspopup="listbox"
         >
@@ -114,7 +115,7 @@ export default function LanguageSelector({
             ? "border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
             : "border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300"
         }`}
-        aria-label="Select language"
+        aria-label={selectLanguageLabel[language]}
         aria-expanded={isOpen}
       >
         <svg

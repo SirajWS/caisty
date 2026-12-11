@@ -32,7 +32,7 @@ import {
   normalizeCountryCode,
   resolveFiscalFields,
   sanitizeBusinessAddress,
-  SUPPORTED_LANGUAGES,
+  normalizeDefaultLanguage,
   type BusinessAddress,
   type BusinessCountryCode,
   type DefaultLanguage,
@@ -73,11 +73,7 @@ function profileFromCustomerJson(
   if (!profile || typeof profile !== "object") return {};
   const p = profile as CloudCustomerProfile;
   const country = normalizeCountryCode(p.address?.country ?? null);
-  const lang = p.language?.trim().toLowerCase();
-  const defaultLanguage =
-    lang && (SUPPORTED_LANGUAGES as string[]).includes(lang)
-      ? (lang as DefaultLanguage)
-      : undefined;
+  const defaultLanguage = normalizeDefaultLanguage(p.language) ?? undefined;
 
   return {
     companyName: p.accountName?.trim() || undefined,
@@ -126,7 +122,7 @@ function buildPortalBusinessResponse(
       // Organization timezone (null = not configured: legacy Europe/Berlin reporting).
       timezone: timeZoneSetting,
       reportingTimezone: resolveReportingTimeZone(timeZoneSetting),
-      defaultLanguage: row.defaultLanguage ?? "en",
+      defaultLanguage: normalizeDefaultLanguage(row.defaultLanguage) ?? "en",
       businessAddress,
       vatId: row.vatId ?? "",
       taxId: row.taxId ?? "",
@@ -469,9 +465,9 @@ export async function registerPortalBusinessRoutes(app: FastifyInstance) {
         }
       }
 
-      if (typeof body.defaultLanguage === "string") {
-        const lang = body.defaultLanguage.trim().toLowerCase();
-        if (!(SUPPORTED_LANGUAGES as string[]).includes(lang)) {
+      if (body.defaultLanguage !== undefined) {
+        const lang = normalizeDefaultLanguage(body.defaultLanguage);
+        if (!lang) {
           reply.code(400);
           return { ok: false, error: "invalid_language" };
         }

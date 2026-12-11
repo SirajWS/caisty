@@ -1,3 +1,4 @@
+import { languages, languageTag } from "../lib/translations/types";
 import {
   BUSINESS_CURRENCIES,
   ISO_3166_COUNTRIES,
@@ -101,12 +102,10 @@ export function businessTimeZoneOptions(current?: string | null): string[] {
   return zones;
 }
 
-export const BUSINESS_LANGUAGE_OPTIONS = [
-  { code: "en", labelKey: "en" as const },
-  { code: "de", labelKey: "de" as const },
-  { code: "fr", labelKey: "fr" as const },
-  { code: "ar", labelKey: "ar" as const },
-];
+export const BUSINESS_LANGUAGE_OPTIONS = languages.map(({ code }) => ({
+  code: languageTag(code),
+  labelKey: code,
+}));
 
 export {
   getPosLatestVersion,

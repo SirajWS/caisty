@@ -2383,6 +2383,9 @@ export const portalFr: PortalTranslations = {
       ready: "Prêt",
     },
     languages: {
+      it: "Italien",
+      es: "Espagnol",
+      pt: "Portugais (Portugal)",
       en: "Anglais",
       de: "Allemand",
       fr: "Français",

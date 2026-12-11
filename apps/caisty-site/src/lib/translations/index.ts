@@ -1,7 +1,8 @@
 // Hauptdatei für alle Übersetzungen - führt alle Module zusammen
 import type { Language, BaseLanguage, TranslationSchema } from "./types";
 import { buildAuthIntl } from "./intl";
-import { isLanguage } from "./types";
+import { siteNavigation } from "./intl/siteNavigation";
+import { personalLanguage } from "./types";
 import type { CommonTranslations } from "./common";
 import type { LandingCopy } from "./landing";
 import type { PricingTranslations } from "./pricing";
@@ -142,6 +143,7 @@ type SiteTranslations = (typeof baseTranslations)["en"];
 function intlSite(lang: "it" | "es" | "pt"): SiteTranslations {
   return {
     ...baseTranslations.en,
+    common: { ...baseTranslations.en.common, ...siteNavigation[lang] },
     auth: buildAuthIntl<AuthTranslations>(lang),
     portal: portal[lang],
   };
@@ -156,7 +158,7 @@ export const translations: Record<Language, SiteTranslations> = {
 
 /** Portal copy; falls back to English if `language` is unknown or `portal` is missing (stale cache / HMR). */
 export function getPortalTranslations(language: string): PortalTranslations {
-  const lang: Language = isLanguage(language) ? language : "en";
+  const lang = personalLanguage(language);
   return translations[lang]?.portal ?? translations.en.portal;
 }
 

@@ -77,19 +77,20 @@ export type BusinessAddress = {
   country?: string;
 };
 
-export type DefaultLanguage = "en" | "de" | "fr" | "ar";
+export const SUPPORTED_LANGUAGES = ["en", "de", "fr", "ar", "it", "es", "pt-PT"] as const;
+export type DefaultLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+
+export function normalizeDefaultLanguage(value: unknown): DefaultLanguage | null {
+  if (typeof value !== "string") return null;
+  const tag = value.trim().replace(/_/g, "-").toLowerCase();
+  if (tag === "pt") return "pt-PT";
+  return SUPPORTED_LANGUAGES.find(code => code.toLowerCase() === tag) ?? null;
+}
 
 /** Display order from country_config.sort_order (Europe → MENA → Other). */
 export function getSupportedCountries(): BusinessCountryCode[] {
   return countryConfigService.getSupportedCodes() as BusinessCountryCode[];
 }
-
-export const SUPPORTED_LANGUAGES: DefaultLanguage[] = [
-  "en",
-  "de",
-  "fr",
-  "ar",
-];
 
 export function normalizeCountryCode(
   value: string | null | undefined,

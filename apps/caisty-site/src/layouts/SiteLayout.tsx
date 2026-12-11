@@ -149,7 +149,7 @@ export default function SiteLayout() {
               <Link to="/register" className="mkt-btn-primary !min-h-[2.25rem] !px-4 !text-xs !shadow-none">
                 {t.buttons.register}
               </Link>
-              {!isTN && <LanguageSelector />}
+              <LanguageSelector />
               <ThemeToggle />
               {isTN && waUrl && (
                 <a href={waUrl} target="_blank" rel="noopener noreferrer" className="mkt-nav-link text-xs">
@@ -223,7 +223,7 @@ export default function SiteLayout() {
                 className="flex flex-wrap items-center gap-3 pt-3 border-t"
                 style={{ borderColor: "var(--mkt-border)" }}
               >
-                {!isTN && <LanguageSelector />}
+                <LanguageSelector />
                 <ThemeToggle />
               </div>
             </div>

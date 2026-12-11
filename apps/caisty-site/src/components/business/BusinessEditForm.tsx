@@ -150,7 +150,7 @@ export function BusinessEditForm({
         companyName: companyName.trim(),
         legalName: legalName.trim(),
         ...(currencyLocked ? {} : { country: country || null, currency }),
-        defaultLanguage,
+        ...(defaultLanguage !== profile?.defaultLanguage ? { defaultLanguage } : {}),
         timezone: timezone || null,
         businessAddress: {
           street: street.trim(),
