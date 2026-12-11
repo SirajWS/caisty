@@ -24,6 +24,9 @@ import {
 import { formatPosDeviceAuthFailure } from "../lib/posDeviceAuth.js";
 import { authenticatePosDeviceRequest } from "../lib/posDeviceCredentials.js";
 
+import { isSelfServiceLifecycleTrialEnabled, loadOrgEntitlement } from "../lib/orgSubscriptionLifecycle.js";
+import { posEntitlementPayload } from "./subscription-lifecycle.js";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function registerFinancialGatesRoutes(app: FastifyInstance) {
@@ -78,7 +81,16 @@ export async function registerFinancialGatesRoutes(app: FastifyInstance) {
         message: "Financial gate configuration is temporarily unavailable.",
       };
     }
+    let subscriptionEntitlement;
+    if (isSelfServiceLifecycleTrialEnabled()) {
+      const check = await loadOrgEntitlement(device.orgId);
+      if (check.status === "unavailable") {
+        return reply.code(503).send({ ok: false, code: "entitlement_unavailable" });
+      }
+      subscriptionEntitlement = posEntitlementPayload(check.entitlement, device);
+    }
     return {
+      ...(subscriptionEntitlement && { subscriptionEntitlement }),
       ...posFinancialGatesPayload(gates, device),
       posVersionPolicy: {
         enforced: versionCheck.decision.enforced,

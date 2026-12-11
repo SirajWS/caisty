@@ -122,7 +122,7 @@ export async function registerPosReportsRoutes(app: FastifyInstance) {
       const { date: dateRaw } = request.query;
 
       // OPS.LOG.1: headers first; conflicting header/query credentials are rejected.
-      const auth = await authenticatePosDeviceRequest(request);
+      const auth = await authenticatePosDeviceRequest(request, true);
       if (!auth.ok) {
         reply.code(auth.statusCode);
         return formatPosDeviceAuthFailure(auth);
@@ -197,7 +197,7 @@ export async function registerPosReportsRoutes(app: FastifyInstance) {
     "/pos/reports/summary",
     async (request, reply) => {
       // OPS.LOG.1: headers first; conflicting header/query credentials are rejected.
-      const auth = await authenticatePosDeviceRequest(request);
+      const auth = await authenticatePosDeviceRequest(request, true);
       if (!auth.ok) {
         reply.code(auth.statusCode);
         return formatPosDeviceAuthFailure(auth);

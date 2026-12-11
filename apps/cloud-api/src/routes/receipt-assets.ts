@@ -21,7 +21,7 @@ const SHA256_HEX = /^[0-9a-f]{64}$/;
 const IMMUTABLE = "private, max-age=31536000, immutable";
 
 async function requireDevice(request: FastifyRequest, reply: { code: (n: number) => unknown }) {
-  const auth = await authenticatePosDeviceRequest(request as Parameters<typeof authenticatePosDeviceRequest>[0]);
+  const auth = await authenticatePosDeviceRequest(request as Parameters<typeof authenticatePosDeviceRequest>[0], true);
   if (!auth.ok) {
     reply.code(auth.statusCode);
     return { ok: false as const, failure: formatPosDeviceAuthFailure(auth) };

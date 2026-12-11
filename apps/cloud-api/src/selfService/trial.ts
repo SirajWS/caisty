@@ -6,7 +6,7 @@ import { db } from "../../db/client";   // ⬅️ HIER angepasst
 import { licenses } from "../../db/schema";
 import { createLicenseKey } from "../../lib/licenseKey";
 
-const TRIAL_DAYS = 3;
+import { TRIAL_DAYS } from "../lib/subscriptionLifecycle.js";
 
 export async function selfServiceTrialRoutes(app: FastifyInstance) {
   app.post("/self-service/trial", async (request, reply) => {

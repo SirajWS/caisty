@@ -14,7 +14,7 @@ export const LICENSE_PLANS: Record<LicensePlanId, LicensePlanConfig> = {
   trial: {
     id: "trial",
     label: "Trial",
-    description: "3 Tage Test mit 1 POS-Gerät",
+    description: "30 Tage Test mit 1 POS-Gerät",
     maxDevices: 1,
   },
   starter: {

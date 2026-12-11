@@ -81,6 +81,7 @@ describe("POST /portal/trial-license", () => {
     expect(mocks.insertLifecycle).not.toHaveBeenCalled();
     const lic = mocks.inserts.find((i) => i.table === "licenses");
     expect(lic?.values.validUntil).toBeInstanceOf(Date);
+    expect(Number(lic?.values.validUntil) - Number(lic?.values.validFrom)).toBe(30 * 24 * 3600000);
   });
 
   it("switch on: lifecycle trial + licence without valid_until", async () => {

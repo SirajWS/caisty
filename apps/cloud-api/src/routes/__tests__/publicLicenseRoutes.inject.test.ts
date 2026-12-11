@@ -114,6 +114,16 @@ describe("public license routes (Fastify inject)", () => {
   });
 
   describe("POST /devices/bind", () => {
+    it("confirms expiry only for the matching bound device and tenant", async () => {
+      mocks.findLicenseByKey.mockResolvedValue(activeLicense({ validUntil: new Date(0) }));
+      mocks.findDeviceById.mockResolvedValue(activeDevice());
+      const verify = () => app.inject({ method: "POST", url: "/licenses/verify", payload: { key: "TEST-KEY", deviceId: DEVICE_ID } });
+      expect((await verify()).json()).toMatchObject({ ok: false, code: "LICENSE_EXPIRED", orgId: ORG_A, device: { id: DEVICE_ID } });
+      mocks.findDeviceById.mockResolvedValue(activeDevice({ orgId: ORG_B }));
+      expect((await verify()).json()).toMatchObject({ ok: false, code: "DEVICE_ORG_MISMATCH" });
+      expect(mocks.dbUpdate).not.toHaveBeenCalled();
+    });
+
     it("returns top-level orgId on active bind success", async () => {
       mocks.bindDeviceRequest.mockResolvedValue({
         kind: "active",

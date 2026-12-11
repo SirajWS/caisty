@@ -95,7 +95,7 @@ export async function registerReceiptBrandingRoutes(app: FastifyInstance) {
   });
 
   app.get("/pos/receipt-branding", async (request, reply) => {
-    const auth = await authenticatePosDeviceRequest(request as Parameters<typeof authenticatePosDeviceRequest>[0]);
+    const auth = await authenticatePosDeviceRequest(request as Parameters<typeof authenticatePosDeviceRequest>[0], true);
     if (!auth.ok) {
       reply.code(auth.statusCode);
       return formatPosDeviceAuthFailure(auth);

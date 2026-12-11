@@ -10,8 +10,13 @@ const DEV = "22222222-2222-4222-8222-222222222222";
 const mocks = vi.hoisted(() => ({
   authenticatePosDeviceRequest: vi.fn(),
   loadOrgFinancialGates: vi.fn(),
+  enabled: vi.fn(),
+  entitlement: vi.fn(),
 }));
 
+vi.mock("../../lib/orgSubscriptionLifecycle.js", () => ({
+  isSelfServiceLifecycleTrialEnabled: mocks.enabled, loadOrgEntitlement: mocks.entitlement,
+}));
 vi.mock("../../lib/posDeviceCredentials.js", () => ({
   authenticatePosDeviceRequest: mocks.authenticatePosDeviceRequest,
 }));
@@ -34,12 +39,25 @@ beforeAll(async () => {
 afterAll(() => app.close());
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.enabled.mockReturnValue(false);
   mocks.authenticatePosDeviceRequest.mockResolvedValue({ ok: true, context: { orgId: ORG, deviceId: DEV } });
 });
 
 const base = { checkoutInclusiveVatReady: false, cloudPosRefundReady: false, revision: 0, updatedAt: null, updatedByAdminId: null, reason: null };
 
 describe("GET /pos/financial-gates", () => {
+  it("returns a device-scoped blocked decision without changing financial gates", async () => {
+    mocks.enabled.mockReturnValue(true);
+    mocks.loadOrgFinancialGates.mockResolvedValue({ ...base, orgId: ORG, source: "default" });
+    mocks.entitlement.mockResolvedValue({ status: "ok", entitlement: { enforced: true, newSalesAllowed: false } });
+    const res = await app.inject({ method: "GET", url: "/pos/financial-gates" });
+    expect(res.json()).toMatchObject({ subscriptionEntitlement: { orgId: ORG, deviceId: DEV, newSalesAllowed: false },
+      gates: { checkoutInclusiveVatReady: false } });
+    expect(mocks.entitlement).toHaveBeenCalledWith(ORG);
+    mocks.entitlement.mockResolvedValue({ status: "unavailable" });
+    expect((await app.inject({ method: "GET", url: "/pos/financial-gates" })).statusCode).toBe(503);
+  });
+
   it("storage unavailable → 503, no gate values in the answer", async () => {
     mocks.loadOrgFinancialGates.mockResolvedValue({ ...base, orgId: ORG, source: "unavailable" });
     const res = await app.inject({ method: "GET", url: "/pos/financial-gates" });

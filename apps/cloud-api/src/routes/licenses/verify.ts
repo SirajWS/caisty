@@ -94,7 +94,7 @@ export async function registerLicenseVerifyRoute(app: FastifyInstance) {
 
         return reply.send({
           ok: false,
-          code: errorCode,
+          code: errorCode === "EXPIRED" ? "LICENSE_EXPIRED" : errorCode,
           reason,
           message,
           offlineGraceDays: effectiveOfflineGraceDays,

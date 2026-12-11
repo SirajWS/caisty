@@ -44,10 +44,12 @@ type DeviceBody = {
 async function requirePosDevice(
   input: { deviceId?: string; licenseKey?: string },
   reply: { code: (n: number) => unknown },
+  allowExpired = false,
 ) {
   const auth = await authenticatePosDevice({
     deviceId: input.deviceId,
     licenseKey: input.licenseKey,
+    ...(allowExpired ? { allowExpired } : {}),
   });
   if (!auth.ok) {
     reply.code(auth.statusCode);
@@ -60,8 +62,9 @@ async function requirePosDevice(
 async function requirePosDeviceFromRequest(
   request: Parameters<typeof authenticatePosDeviceRequest>[0],
   reply: { code: (n: number) => unknown },
+  allowExpired = false,
 ) {
-  const auth = await authenticatePosDeviceRequest(request);
+  const auth = await authenticatePosDeviceRequest(request, allowExpired);
   if (!auth.ok) {
     reply.code(auth.statusCode);
     return { ok: false as const, failure: formatPosDeviceAuthFailure(auth) };
@@ -86,7 +89,7 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
    * Registered before /pos/receipts/:receiptId/* so "history" is not treated as an id.
    */
   app.get("/pos/receipts/history", async (request, reply) => {
-    const auth = await requirePosDeviceFromRequest(request, reply);
+    const auth = await requirePosDeviceFromRequest(request, reply, true);
     if (!auth.ok) return auth.failure;
 
     const query = (request.query || {}) as DeviceBody & {
@@ -137,7 +140,7 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
       receiptId?: unknown;
       cloudReceiptId?: unknown;
     };
-    const auth = await requirePosDevice(body, reply);
+    const auth = await requirePosDevice(body, reply, true);
     if (!auth.ok) return auth.failure;
 
     const receiptId = String(
@@ -182,7 +185,7 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
   app.get("/pos/receipts/:receiptId/snapshot", async (request, reply) => {
     const query = (request.query || {}) as DeviceBody;
     const params = request.params as { receiptId: string };
-    const auth = await requirePosDeviceFromRequest(request, reply);
+    const auth = await requirePosDeviceFromRequest(request, reply, true);
     if (!auth.ok) return auth.failure;
 
     try {
@@ -209,7 +212,7 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
       offset?: unknown;
     };
     const params = request.params as { receiptId: string };
-    const auth = await requirePosDeviceFromRequest(request, reply);
+    const auth = await requirePosDeviceFromRequest(request, reply, true);
     if (!auth.ok) return auth.failure;
 
     try {
@@ -235,7 +238,7 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
   app.get("/pos/corrections/:eventId", async (request, reply) => {
     const query = (request.query || {}) as DeviceBody;
     const params = request.params as { eventId: string };
-    const auth = await requirePosDeviceFromRequest(request, reply);
+    const auth = await requirePosDeviceFromRequest(request, reply, true);
     if (!auth.ok) return auth.failure;
 
     try {

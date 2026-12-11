@@ -137,6 +137,7 @@ export function resolveHeartbeatLicenseKey(request: {
  */
 export async function authenticatePosDeviceRequest(
   request: RequestLike,
+  allowExpired = false,
 ): Promise<PosDeviceAuthResult> {
   const creds = resolvePosDeviceCredentials(request);
   if (!creds.ok) {
@@ -144,5 +145,5 @@ export async function authenticatePosDeviceRequest(
       ? { ok: false, error: "conflicting_credentials", statusCode: 400 }
       : { ok: false, error: "invalid_request", statusCode: 400 };
   }
-  return authenticatePosDevice({ deviceId: creds.deviceId, licenseKey: creds.licenseKey });
+  return authenticatePosDevice({ deviceId: creds.deviceId, licenseKey: creds.licenseKey, ...(allowExpired ? { allowExpired } : {}) });
 }

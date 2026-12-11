@@ -26,6 +26,7 @@ export type PosDeviceAuthError =
   | "invalid_request"
   | "conflicting_credentials"
   | "invalid_license"
+  | "license_expired"
   | "license_key_required"
   | "device_not_found";
 
@@ -79,6 +80,7 @@ function buildAuthContext(
 export async function authenticatePosDevice(input: {
   deviceId?: string;
   licenseKey?: string;
+  allowExpired?: boolean;
 }): Promise<PosDeviceAuthResult> {
   const deviceId = input.deviceId?.trim();
   const licenseKey = input.licenseKey?.trim();
@@ -103,7 +105,7 @@ export async function authenticatePosDevice(input: {
     .where(eq(licenses.key, licenseKey))
     .limit(1);
 
-  if (!license || license.status !== "active") {
+  if (!license || !["active", "expired"].includes(license.status) || (license.validFrom && license.validFrom > new Date())) {
     return { ok: false, error: "invalid_license", statusCode: 403 };
   }
 
@@ -123,6 +125,9 @@ export async function authenticatePosDevice(input: {
     return policyDenialToAuthResult(access);
   }
 
+  if (!input.allowExpired && (license.status === "expired" || (license.validUntil && license.validUntil.getTime() <= Date.now()))) {
+    return { ok: false, error: "license_expired", statusCode: 403 };
+  }
   return buildAuthContext(device, license);
 }
 
@@ -185,7 +190,7 @@ export async function authenticateDeviceHeartbeat(
     .where(eq(licenses.id, device.licenseId!))
     .limit(1);
 
-  if (!license || license.status !== "active" || !licenseKeyMatches(presentedKey, license.key)) {
+  if (!license || !["active", "expired"].includes(license.status) || (license.validFrom && license.validFrom > new Date()) || !licenseKeyMatches(presentedKey, license.key)) {
     return { ok: false, error: "invalid_license", statusCode: 403 };
   }
 

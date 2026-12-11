@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => {
   const mockSelect = vi.fn();
   const mockUpdate = vi.fn();
   const mockInsert = vi.fn();
-  return { mockSelect, mockUpdate, mockInsert };
+  return { mockSelect, mockUpdate, mockInsert, enabled: vi.fn(), entitlement: vi.fn() };
 });
 
 vi.mock("../../db/client.js", () => ({
@@ -13,6 +13,10 @@ vi.mock("../../db/client.js", () => ({
     update: mocks.mockUpdate,
     insert: mocks.mockInsert,
   },
+}));
+
+vi.mock("../orgSubscriptionLifecycle.js", () => ({
+  isSelfServiceLifecycleTrialEnabled: mocks.enabled, loadOrgEntitlement: mocks.entitlement,
 }));
 
 vi.mock("../stationCode.js", () => ({
@@ -90,6 +94,7 @@ function chainInsert(returning: unknown[]) {
 describe("bindDeviceRequest", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.enabled.mockReturnValue(false);
   });
 
   function mockLicenseThenFingerprint(
@@ -100,6 +105,19 @@ describe("bindDeviceRequest", () => {
       .mockReturnValueOnce(chainSelect(licenseRows))
       .mockReturnValueOnce(chainSelectAll(fingerprintRows));
   }
+
+  it.each([
+    [{ status: "unavailable" }, 503],
+    [{ status: "ok", entitlement: { newSalesAllowed: false } }, 403],
+  ])("checks subscription before creating a device", async (check, httpStatus) => {
+    mocks.enabled.mockReturnValue(true);
+    mocks.entitlement.mockResolvedValue(check);
+    mockLicenseThenFingerprint([license], []);
+    expect(await bindDeviceRequest({ licenseKey: license.key, deviceName: "Register", fingerprint: "new" }))
+      .toMatchObject({ kind: "error", httpStatus });
+    expect(mocks.entitlement).toHaveBeenCalledWith(license.orgId);
+    expect(mocks.mockInsert).not.toHaveBeenCalled();
+  });
 
   it("creates pending_approval with null license_id and pending_license_id set", async () => {
     mockLicenseThenFingerprint([license], []);
@@ -292,6 +310,7 @@ describe("bindDeviceRequest", () => {
 describe("findDevicesByFingerprintInTenant", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.enabled.mockReturnValue(false);
   });
 
   it("returns empty when customerId is missing", async () => {

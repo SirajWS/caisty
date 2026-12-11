@@ -79,6 +79,18 @@ describe("authenticatePosDevice", () => {
     }
   });
 
+  it.each(["active", "expired"])("restricts expired %s licences to history and completed sync on the bound device", async (status) => {
+    const input = { deviceId: activeDevice.id, licenseKey: license.key };
+    mocks.findDeviceById.mockResolvedValue(activeDevice);
+    chainSelect([{ ...license, status, validUntil: new Date(0) }]);
+    expect(await authenticatePosDevice(input)).toMatchObject({ ok: false, error: "license_expired" });
+    expect(await authenticatePosDevice({ ...input, allowExpired: true })).toMatchObject({ ok: true, context: { orgId: activeDevice.orgId } });
+    mocks.findDeviceById.mockResolvedValue({ ...activeDevice, orgId: "another-org" });
+    expect(await authenticatePosDevice({ ...input, allowExpired: true })).toMatchObject({ ok: false, code: "DEVICE_ORG_MISMATCH" });
+    mocks.findDeviceById.mockResolvedValue({ ...activeDevice, status: "released" });
+    expect(await authenticatePosDevice({ ...input, allowExpired: true })).toMatchObject({ ok: false, code: "DEVICE_RELEASED" });
+  });
+
   it("denies pending_approval", async () => {
     mocks.findDeviceById.mockResolvedValue({
       ...activeDevice,

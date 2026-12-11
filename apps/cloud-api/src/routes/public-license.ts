@@ -394,13 +394,16 @@ export async function registerPublicLicenseRoutes(app: FastifyInstance) {
 
 
 
-    if (license.status !== "active" || notYetValid || expired) {
+    const deviceId = body.deviceId?.trim();
+    const expiryOnly = !notYetValid && (license.status === "expired" || (license.status === "active" && expired));
+    if ((license.status !== "active" || notYetValid || expired) && !(expiryOnly && deviceId)) {
 
       return {
 
         ok: false,
 
         reason: "invalid_or_expired",
+        ...(expiryOnly ? { code: "LICENSE_EXPIRED" } : {}),
 
         message: "License is invalid or expired.",
 
@@ -428,7 +431,7 @@ export async function registerPublicLicenseRoutes(app: FastifyInstance) {
 
 
 
-    const deviceId = body.deviceId?.trim();
+
 
 
 
@@ -563,6 +566,11 @@ export async function registerPublicLicenseRoutes(app: FastifyInstance) {
       }
 
 
+
+      if (expiryOnly) {
+        return { ok: false, code: "LICENSE_EXPIRED", reason: "license_expired", orgId: resolvedOrgId,
+          device: { id: device.id, status: device.status }, message: "License is expired." };
+      }
 
       if (body.cloudCustomer) {
 

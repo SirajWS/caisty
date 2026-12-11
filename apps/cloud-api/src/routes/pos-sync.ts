@@ -29,6 +29,7 @@ export async function registerPosSyncRoutes(app: FastifyInstance) {
     const auth = await authenticatePosDevice({
       deviceId: body.deviceId,
       licenseKey: body.licenseKey,
+      allowExpired: true,
     });
 
     if (!auth.ok) {
@@ -88,6 +89,7 @@ export async function registerPosSyncRoutes(app: FastifyInstance) {
     const auth = await authenticatePosDevice({
       deviceId: body.deviceId,
       licenseKey: body.licenseKey,
+      allowExpired: true,
     });
 
     if (!auth.ok) {

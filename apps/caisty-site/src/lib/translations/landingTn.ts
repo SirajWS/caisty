@@ -9,7 +9,7 @@ export const landingTn: LandingCopy = {
       "Encaissez rapidement, gérez produits, stocks, commandes et tables depuis une interface tactile — avec rapports utiles et un portail cloud pour licences, appareils et facturation.",
     ctaPrimary: "Commencer gratuitement",
     ctaSecondary: "Demander une démo",
-    trialTrust: "Essai gratuit 3 jours. Sans engagement. Passez à Starter ou Pro quand vous êtes prêt.",
+    trialTrust: "Essai gratuit 30 jours. Sans engagement. Passez à Starter ou Pro quand vous êtes prêt.",
     tagline: "Rapide. Moderne. Fiable.",
     taglineLead:
       "La simplicité d’une caisse classique — avec le cloud pour licences, appareils et croissance quand vous en avez besoin.",
@@ -133,7 +133,7 @@ export const landingTn: LandingCopy = {
   },
   cta: {
     headline: "Prêt à moderniser votre caisse ?",
-    subline: "Essai gratuit 3 jours — sans engagement.",
+    subline: "Essai gratuit 30 jours — sans engagement.",
     ctaPrimary: "Commencer gratuitement",
     ctaSecondary: "Demander une démo",
   },
@@ -156,7 +156,7 @@ export const landingTn: LandingCopy = {
       name: "Essai",
       badge: "Gratuit",
       priceLine: "0 TND",
-      subline: "3 jours, 1 appareil",
+      subline: "30 jours, 1 appareil",
       features: [
         "Fonctions Starter complètes",
         "Sans carte bancaire",
@@ -344,7 +344,7 @@ export const landingTn: LandingCopy = {
       },
       {
         q: "Puis-je essayer sans payer ?",
-        a: "Oui : essai gratuit 3 jours avec les fonctions Starter sur un appareil, sans carte bancaire.",
+        a: "Oui : essai gratuit 30 jours avec les fonctions Starter sur un appareil, sans carte bancaire.",
       },
       {
         q: "Le portail sert à quoi ?",

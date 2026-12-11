@@ -90,7 +90,7 @@ export const PRICING: Record<
   },
 };
 
-export const TRIAL_DAYS = 3;
+export const TRIAL_DAYS = 30;
 
 /** Positive integer = hard cap. null = unlimited (Business). */
 export const MAX_DEVICES: Record<

@@ -152,7 +152,7 @@ describe("completed sales always synchronize", () => {
 
   it("sync, pull, receipts and licence routes do not import the lifecycle", () => {
     const here = dirname(fileURLToPath(import.meta.url));
-    for (const f of ["pos-sync.ts", "public-license.ts", "pos-config.ts", "financial-gates.ts", "licenses.ts"]) {
+    for (const f of ["pos-sync.ts", "public-license.ts", "pos-config.ts", "licenses.ts"]) {
       const src = readFileSync(join(here, "..", f), "utf8");
       expect(src, f).not.toMatch(/subscriptionLifecycle|orgSubscriptionLifecycle|subscription-lifecycle/);
     }

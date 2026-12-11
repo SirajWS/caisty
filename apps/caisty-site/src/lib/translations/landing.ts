@@ -11,7 +11,7 @@ const landingLocales = {
         "Run sales, orders, tables, inventory, reporting and staff workflows from one touchscreen-first interface—professional depth without the enterprise stack. Optimised for fast training; plus a clear cloud portal for licenses, devices and invoices when you need them.",
       ctaPrimary: "Start free",
       ctaSecondary: "View pricing",
-      trialTrust: "Start with a free 3-day trial. No payment details required.",
+      trialTrust: "Start with a free 30-day trial. No payment details required.",
       tagline: "Fast. Modern. Reliable.",
       taglineLead:
         "The simplicity of a classic till—with modern cloud tools so you can focus on customers and growth.",
@@ -156,7 +156,7 @@ const landingLocales = {
     },
     cta: {
       headline: "Ready to modernise your checkout?",
-      subline: "Start with a free 3-day trial — no payment details required.",
+      subline: "Start with a free 30-day trial — no payment details required.",
       ctaPrimary: "Start free",
       ctaSecondary: "View pricing",
     },
@@ -179,7 +179,7 @@ const landingLocales = {
         name: "Trial",
         badge: "Try for free",
         priceLine: "0 €",
-        subline: "3 days, 1 device",
+        subline: "30 days, 1 device",
         features: [
           "Full Starter features",
           "No payment details required",
@@ -370,7 +370,7 @@ const landingLocales = {
         },
         {
           q: "Can I start without payment details?",
-          a: "Yes. The trial is free for three days with full Starter functionality on one device.",
+          a: "Yes. The trial is free for 30 days with full Starter functionality on one device.",
         },
         {
           q: "Where do I download the POS app?",
@@ -399,7 +399,7 @@ const landingLocales = {
         "Gérez ventes, commandes, tables, inventaire, rapports et équipes depuis une interface tactile unique—des fonctions pro sans la complexité d’une suite enterprise. Idéal pour une prise en main rapide ; plus un portail cloud clair pour licences, appareils et factures.",
       ctaPrimary: "Commencer gratuitement",
       ctaSecondary: "Voir les tarifs",
-      trialTrust: "Commencez avec un essai gratuit de 3 jours. Aucun moyen de paiement requis.",
+      trialTrust: "Commencez avec un essai gratuit de 30 jours. Aucun moyen de paiement requis.",
       tagline: "Rapide. Moderne. Fiable.",
       taglineLead:
         "La simplicité d’une caisse classique — avec le cloud pour licences, appareils et croissance quand vous en avez besoin.",
@@ -545,7 +545,7 @@ const landingLocales = {
     },
     cta: {
       headline: "Prêt à moderniser votre caisse ?",
-      subline: "Commencez par un essai gratuit de 3 jours — sans moyen de paiement.",
+      subline: "Commencez par un essai gratuit de 30 jours — sans moyen de paiement.",
       ctaPrimary: "Commencer gratuitement",
       ctaSecondary: "Voir les tarifs",
     },
@@ -568,7 +568,7 @@ const landingLocales = {
         name: "Essai",
         badge: "Gratuit",
         priceLine: "0 €",
-        subline: "3 jours, 1 appareil",
+        subline: "30 jours, 1 appareil",
         features: [
           "Fonctionnalités Starter complètes",
           "Aucun moyen de paiement requis",
@@ -760,7 +760,7 @@ const landingLocales = {
         },
         {
           q: "Puis-je commencer sans carte bancaire ?",
-          a: "Oui. L’essai est gratuit 3 jours avec les fonctions Starter sur un appareil.",
+          a: "Oui. L’essai est gratuit 30 jours avec les fonctions Starter sur un appareil.",
         },
         {
           q: "Où télécharger l’application POS ?",
@@ -789,7 +789,7 @@ const landingLocales = {
         "Für Restaurants, Cafés, Fast Food, Bäckereien und den Einzelhandel: Verkauf, Bestellungen, Tische, Inventar und Auswertungen in einer Oberfläche — für Touchscreens optimiert, schnell erlernbar ohne lange Schulungen, dazu Cloud-Portal für Lizenzen, Geräte und Rechnungen.",
       ctaPrimary: "Kostenlos starten",
       ctaSecondary: "Preise ansehen",
-      trialTrust: "Starte mit einer kostenlosen 3-Tage-Testphase. Keine Zahlungsdaten nötig.",
+      trialTrust: "Starte mit einer kostenlosen 30-Tage-Testphase. Keine Zahlungsdaten nötig.",
       tagline: "Schnell. Modern. Zuverlässig.",
       taglineLead:
         "Die Einfachheit einer klassischen Kasse — mit Cloud-Tools für Lizenzen, Geräte und Wachstum, wenn du sie brauchst.",
@@ -936,7 +936,7 @@ const landingLocales = {
     },
     cta: {
       headline: "Bereit, Ihre Kasse zu modernisieren?",
-      subline: "Starten Sie mit einer kostenlosen 3-Tage-Testversion — ohne Zahlungsdaten.",
+      subline: "Starten Sie mit einer kostenlosen 30-Tage-Testversion — ohne Zahlungsdaten.",
       ctaPrimary: "Kostenlos starten",
       ctaSecondary: "Preise ansehen",
     },
@@ -959,7 +959,7 @@ const landingLocales = {
         name: "Trial",
         badge: "Kostenlos testen",
         priceLine: "0 €",
-        subline: "3 Tage, 1 Gerät",
+        subline: "30 Tage, 1 Gerät",
         features: [
           "Voller Starter-Funktionsumfang",
           "Keine Zahlungsdaten erforderlich",
@@ -1151,7 +1151,7 @@ const landingLocales = {
         },
         {
           q: "Kann ich ohne Zahlungsdaten starten?",
-          a: "Ja. Die Testphase ist drei Tage kostenlos mit vollem Starter-Funktionsumfang auf einem Gerät.",
+          a: "Ja. Die Testphase ist 30 Tage kostenlos mit vollem Starter-Funktionsumfang auf einem Gerät.",
         },
         {
           q: "Wo lade ich die POS-App herunter?",
@@ -1180,7 +1180,7 @@ const landingLocales = {
         "أدرِ المبيعات والطلبات والطاولات والمخزون والتقارير وعمليات الموظفين من واجهة واحدة مُحسّنة للمس—بعمق احترافي دون تعقيد حلول المؤسسات. مناسب للتدريب السريع؛ مع بوابة سحابية واضحة للتراخيص والأجهزة والفواتير.",
       ctaPrimary: "ابدأ مجاناً",
       ctaSecondary: "عرض الأسعار",
-      trialTrust: "ابدأ بتجربة مجانية لمدة 3 أيام. دون بيانات دفع.",
+      trialTrust: "ابدأ بتجربة مجانية لمدة 30 يومًا. دون بيانات دفع.",
       tagline: "سريع. حديث. موثوق.",
       taglineLead: "بساطة الصندوق التقليدي—مع أدوات سحابية للتراخيص والأجهزة والنمو عند الحاجة.",
     },
@@ -1321,7 +1321,7 @@ const landingLocales = {
     },
     cta: {
       headline: "مستعد لتحديث الكاشير؟",
-      subline: "ابدأ بتجربة مجانية 3 أيام — دون بيانات دفع.",
+      subline: "ابدأ بتجربة مجانية 30 يومًا — دون بيانات دفع.",
       ctaPrimary: "ابدأ مجاناً",
       ctaSecondary: "عرض الأسعار",
     },
@@ -1344,7 +1344,7 @@ const landingLocales = {
         name: "تجريبي",
         badge: "مجاني",
         priceLine: "0 €",
-        subline: "3 أيام، جهاز واحد",
+        subline: "30 يومًا، جهاز واحد",
         features: [
           "جميع ميزات Starter",
           "دون بيانات دفع",
@@ -1533,7 +1533,7 @@ const landingLocales = {
         },
         {
           q: "هل أبدأ دون بيانات دفع؟",
-          a: "نعم. التجربة مجانية 3 أيام مع ميزات Starter على جهاز واحد.",
+          a: "نعم. التجربة مجانية 30 يومًا مع ميزات Starter على جهاز واحد.",
         },
         {
           q: "أين أحمّل تطبيق نقاط البيع؟",

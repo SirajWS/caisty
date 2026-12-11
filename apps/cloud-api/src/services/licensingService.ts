@@ -109,17 +109,7 @@ export async function verifyLicenseForPos(
   const expired =
     lic.validUntil && lic.validUntil.getTime() < now.getTime();
 
-  if (expired) {
-    if (lic.status !== "expired") {
-      await db
-        .update(licenses)
-        .set({
-          status: "expired",
-          updatedAt: now,
-        } as any)
-        .where(eq(licenses.id, lic.id));
-    }
-
+  if (!notYetValid && (lic.status === "expired" || (lic.status === "active" && expired))) {
     return {
       ok: false,
       errorCode: "EXPIRED",

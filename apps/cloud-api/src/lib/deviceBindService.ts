@@ -5,6 +5,7 @@ import { devices } from "../db/schema/devices.js";
 import { licenses } from "../db/schema/licenses.js";
 import { licenseEvents } from "../db/schema/licenseEvents.js";
 import { DEVICE_STATUS } from "./deviceAccessPolicy.js";
+import { isSelfServiceLifecycleTrialEnabled, loadOrgEntitlement } from "./orgSubscriptionLifecycle.js";
 import { lockBusinessCurrencyIfNeeded } from "./currencyLock.js";
 import { assignStationCodeIfNeeded } from "./stationCode.js";
 import { DEVICE_RELEASED_STATUS } from "./deviceLifecycleService.js";
@@ -201,7 +202,9 @@ export async function bindDeviceRequest(
     return {
       kind: "error",
       httpStatus: 200,
-      reason: "invalid_or_expired",
+      reason: license && (!license.validFrom || license.validFrom <= new Date()) &&
+        (license.status === "expired" || (license.status === "active" && license.validUntil && license.validUntil <= new Date()))
+        ? "license_expired" : "invalid_or_expired",
       message: "License is invalid, revoked or expired.",
     };
   }
@@ -210,6 +213,7 @@ export async function bindDeviceRequest(
   const scope = tenantScope(license);
   const fingerprint = input.fingerprint?.trim();
 
+  let pendingDevice: typeof devices.$inferSelect | undefined;
   if (fingerprint && scope.customerId) {
     const matches = await findDevicesByFingerprintInTenant({
       orgId: scope.orgId,
@@ -251,26 +255,28 @@ export async function bindDeviceRequest(
       };
     }
 
-    const pendingForLicense = matches.find(
+    pendingDevice = matches.find(
       (row) =>
         row.status === DEVICE_STATUS.PENDING_APPROVAL &&
         row.pendingLicenseId != null &&
         String(row.pendingLicenseId) === String(license.id),
     );
 
-    if (pendingForLicense) {
-      const device = await updatePendingDevice(pendingForLicense, input, now);
-      return {
-        kind: "pending",
-        httpStatus: 202,
-        created: false,
-        device,
-      };
-    }
-
-    // released / blocked / rejected / pending-other-license → new row (old credentials stay as-is)
   }
 
+  if (isSelfServiceLifecycleTrialEnabled()) {
+    const check = await loadOrgEntitlement(scope.orgId);
+    if (check.status === "unavailable") {
+      return { kind: "error", httpStatus: 503, reason: "entitlement_unavailable", message: "Subscription status is unavailable." };
+    }
+    if (!check.entitlement.newSalesAllowed) {
+      return { kind: "error", httpStatus: 403, reason: "subscription_new_sales_blocked", message: "Subscription does not allow activating another device." };
+    }
+  }
+  if (pendingDevice) {
+    const device = await updatePendingDevice(pendingDevice, input, now);
+    return { kind: "pending", httpStatus: 202, created: false, device };
+  }
   const device = await insertPendingDevice(license, input, now);
   return {
     kind: "pending",

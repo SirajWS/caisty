@@ -16,7 +16,7 @@ import {
   subscriptionLifecycleStorageReady,
 } from "../lib/orgSubscriptionLifecycle.js";
 
-const TRIAL_DAYS = Number(process.env.TRIAL_DAYS || "3");
+import { TRIAL_DAYS } from "../lib/subscriptionLifecycle.js";
 
 type PortalJwtPayload = {
   orgId?: string;

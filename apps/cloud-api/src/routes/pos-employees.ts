@@ -125,6 +125,7 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
     const auth = await authenticatePosDevice({
       deviceId: body.deviceId,
       licenseKey: body.licenseKey,
+      allowExpired: true,
     });
     if (!auth.ok) {
       reply.code(auth.statusCode);
@@ -166,6 +167,7 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
     const auth = await authenticatePosDevice({
       deviceId: body.deviceId,
       licenseKey: body.licenseKey,
+      allowExpired: true,
     });
     if (!auth.ok) {
       reply.code(auth.statusCode);
@@ -213,7 +215,7 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
    */
   app.get("/pos/employees/directory", async (request, reply) => {
     // OPS.LOG.1: headers first; legacy query credentials still accepted.
-    const auth = await authenticatePosDeviceRequest(request);
+    const auth = await authenticatePosDeviceRequest(request, true);
     if (!auth.ok) {
       reply.code(auth.statusCode);
       return formatPosDeviceAuthFailure(auth);
@@ -247,7 +249,7 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
 
   app.get("/pos/employees/session", async (request, reply) => {
     // OPS.LOG.1: headers first; legacy query credentials still accepted.
-    const auth = await authenticatePosDeviceRequest(request);
+    const auth = await authenticatePosDeviceRequest(request, true);
     if (!auth.ok) {
       reply.code(auth.statusCode);
       return formatPosDeviceAuthFailure(auth);
@@ -295,6 +297,7 @@ export async function registerPosEmployeeRoutes(app: FastifyInstance) {
     const auth = await authenticatePosDevice({
       deviceId: body.deviceId,
       licenseKey: body.licenseKey,
+      allowExpired: true,
     });
     if (!auth.ok) {
       reply.code(auth.statusCode);
