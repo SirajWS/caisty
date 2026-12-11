@@ -418,7 +418,7 @@ export class PosSyncService {
     dbClient: ChannelSyncTx = db,
   ) {
     const [existingEvent] = await dbClient
-      .select({ id: posSyncEvents.id, status: posSyncEvents.status })
+      .select({ id: posSyncEvents.id, status: posSyncEvents.status, deviceId: posSyncEvents.deviceId })
       .from(posSyncEvents)
       .where(
         and(
@@ -527,6 +527,17 @@ export class PosSyncService {
     return { currency: raw };
   }
 
+  private failedRetryOwnerError(
+    existing: { status: string; deviceId: string } | null,
+    deviceId: string,
+  ) {
+    if (existing?.status === "failed" && existing.deviceId !== deviceId) {
+      return { status: "failed" as const, code: "sync_event_device_mismatch",
+        error: "Only the original device may retry this failed event." };
+    }
+    return null;
+  }
+
   private async processEvent(
     event: PosSyncEvent,
     auth: PosDeviceAuthContext,
@@ -545,6 +556,8 @@ export class PosSyncService {
       event.eventId,
     );
 
+    const ownerError = this.failedRetryOwnerError(existingEvent, auth.deviceId);
+    if (ownerError) return ownerError;
     if (existingEvent && existingEvent.status !== "failed") {
       // EMP.1e.FIX.1 — POS order events reuse one deterministic event id per
       // order, so a known order event can carry a later status (accepted,
@@ -714,6 +727,8 @@ export class PosSyncService {
           event.eventId,
           tx,
         );
+        const ownerError = this.failedRetryOwnerError(existingEvent, auth.deviceId);
+        if (ownerError) return ownerError;
         if (existingEvent && existingEvent.status !== "failed") {
           return { status: "duplicate" as const };
         }
@@ -1245,6 +1260,13 @@ export class PosSyncService {
     return { status: "duplicate" as const };
   }
 
+  // Serialize creation and manual settlement of the same device-local order.
+  // Otherwise concurrent transactions can each miss the other's uncommitted row.
+  private async lockOrderSettlement(tx: Pick<typeof db, "execute">, auth: PosDeviceAuthContext, localOrderId: string) {
+    const key = JSON.stringify([auth.orgId, auth.deviceId, localOrderId]);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+  }
+
   private async upsertOrder(
     payload: PosSyncOrderPayload,
     auth: PosDeviceAuthContext,
@@ -1440,6 +1462,18 @@ export class PosSyncService {
 
     try {
       const inserted = await db.transaction(async (tx) => {
+        await this.lockOrderSettlement(tx, auth, payload.localOrderId);
+        const settled = await tx.execute(sql`select 1 from ${posSalePayments}
+          where ${posSalePayments.orgId} = ${auth.orgId}
+            and ${posSalePayments.deviceId} = ${auth.deviceId}
+            and ${posSalePayments.localOrderId} = ${payload.localOrderId}
+            and lower(trim(${posSalePayments.method})) in ('cash', 'card')
+          having count(*) > 0
+            and bool_and(${posSalePayments.currency} = ${currencyResult.currency})
+            and sum(${posSalePayments.amountCents}) = ${payload.totalCents}`);
+        if (settled.length && isCancelled(mergedStatus)) {
+          return { status: "failed" as const, code: "CANCEL_PAID_ORDER", error: "Paid orders cannot be cancelled; use a refund." };
+        }
         const [order] = await tx
           .insert(posOrders)
           .values({
@@ -1453,6 +1487,7 @@ export class PosSyncService {
             soldAt,
             syncBatchId: batchId,
             ...providerFields,
+            paymentStatus: settled.length ? "paid" : providerFields.paymentStatus,
           })
           .returning();
 
@@ -1982,6 +2017,9 @@ export class PosSyncService {
 
     try {
       await db.transaction(async (tx) => {
+        if (manualSettlement && payload.localOrderId) {
+          await this.lockOrderSettlement(tx, auth, payload.localOrderId);
+        }
         try {
           await tx.insert(posSalePayments).values({
             orgId: auth.orgId,

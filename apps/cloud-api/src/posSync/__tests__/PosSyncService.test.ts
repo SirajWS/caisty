@@ -14,6 +14,7 @@ vi.mock("../../db/client.js", () => ({
     update: mocks.mockUpdate,
     transaction: async (fn: (tx: typeof mocks) => unknown) =>
       fn({
+        execute: vi.fn().mockResolvedValue([]),
         select: mocks.mockSelect,
         insert: mocks.mockInsert,
         update: mocks.mockUpdate,
@@ -349,7 +350,7 @@ describe("PosSyncService entity upserts", () => {
       .mockReturnValueOnce({
         from: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockResolvedValue([{ id: "evt-row", status: "failed" }]),
+        limit: vi.fn().mockResolvedValue([{ id: "evt-row", status: "failed", deviceId: auth.deviceId }]),
       })
       .mockReturnValueOnce({
         from: vi.fn().mockReturnThis(),
