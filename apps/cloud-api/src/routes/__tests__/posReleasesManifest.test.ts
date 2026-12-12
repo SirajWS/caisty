@@ -93,7 +93,7 @@ describe("POS release manifest contract (build-release-manifest.mjs)", () => {
     }
   });
 
-  it("reports in-memory persistence on every admin response (pos_releases table 056 not yet wired)", async () => {
+  it("reports the injected store's persistence on admin responses", async () => {
     const app = await build();
     const add = await app.inject({ method: "POST", url: "/admin/pos/releases", payload: manifest() });
     expect(add.json().persistence).toBe("memory");

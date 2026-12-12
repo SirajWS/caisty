@@ -1,10 +1,7 @@
 /**
  * POS.UPDATE.1 — release metadata storage.
  *
- * PERSISTENCE IS BLOCKED on a migration (proposed SQL: docs/WAVE1-C-PROPOSED-MIGRATION.sql,
- * number to be allocated by Group D). Until then the Cloud runs an in-memory store,
- * optionally seeded at start-up from a JSON file named by POS_RELEASES_SEED_FILE.
- * Admin changes are lost on restart; every admin response says so (`persistence: "memory"`).
+ * Shared contract and in-memory fixture for route and model tests.
  */
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -23,7 +20,7 @@ export type PosReleaseStore = {
   get(id: string): Promise<PosRelease | null>;
   /** Fails with "duplicate_version" when (platform, version) already exists. */
   create(input: NewReleaseInput, adminId: string | null): Promise<{ ok: true; release: PosRelease } | { ok: false; code: "duplicate_version" }>;
-  update(id: string, patch: ReleasePatch, adminId: string | null): Promise<PosRelease | null>;
+  update(id: string, patch: ReleasePatch, adminId: string | null, expectedStatus: PosRelease["status"]): Promise<PosRelease | null>;
 };
 
 export function createMemoryPosReleaseStore(seed: PosRelease[] = [], now: () => Date = () => new Date()): PosReleaseStore {
@@ -55,9 +52,9 @@ export function createMemoryPosReleaseStore(seed: PosRelease[] = [], now: () => 
       rows.set(release.id, release);
       return { ok: true, release: { ...release } };
     },
-    async update(id, patch, adminId) {
+    async update(id, patch, adminId, expectedStatus) {
       const r = rows.get(id);
-      if (!r) return null;
+      if (!r || r.status !== expectedStatus) return null;
       const next: PosRelease = { ...r, ...patch, updatedAt: now().toISOString(), updatedByAdminId: adminId };
       rows.set(id, next);
       return { ...next };

@@ -32,11 +32,8 @@ import {
   type PosReleaseChannel,
   type ReleaseValidationOptions,
 } from "../lib/posReleases/posReleaseModel.js";
-import {
-  createMemoryPosReleaseStore,
-  readPosReleaseSeedFile,
-  type PosReleaseStore,
-} from "../lib/posReleases/posReleaseStore.js";
+import type { PosReleaseStore } from "../lib/posReleases/posReleaseStore.js";
+import { createPostgresPosReleaseStore } from "../lib/posReleases/postgresPosReleaseStore.js";
 import { isValidVersion } from "../lib/posReleases/posReleaseVersion.js";
 
 function describeErrors(errors: Array<{ field: string; code: string }>): string {
@@ -56,26 +53,14 @@ function defaultValidation(): ReleaseValidationOptions {
   const production = process.env.NODE_ENV === "production";
   return {
     updaterPublicKey: process.env.POS_UPDATER_PUBKEY?.trim() || null,
-    allowInsecureLocalUrls: !production,
+    allowInsecureLocalUrls: false,
     requirePinnedKey: production,
   };
 }
 
-let defaultStore: PosReleaseStore | null = null;
-function getDefaultStore(app: FastifyInstance, validation: ReleaseValidationOptions): PosReleaseStore {
-  if (!defaultStore) {
-    const seed = readPosReleaseSeedFile(process.env.POS_RELEASES_SEED_FILE?.trim() || undefined, validation);
-    if (seed.error || seed.rejected > 0) {
-      app.log.warn({ error: seed.error, rejected: seed.rejected }, "POS.UPDATE.1 release seed entries rejected");
-    }
-    defaultStore = createMemoryPosReleaseStore(seed.releases);
-  }
-  return defaultStore;
-}
-
 export async function registerPosReleaseRoutes(app: FastifyInstance, deps: PosReleaseRouteDeps = {}) {
   const validation = deps.validation ?? defaultValidation();
-  const store = deps.store ?? getDefaultStore(app, validation);
+  const store = deps.store ?? createPostgresPosReleaseStore((await import("../db/sql.js")).default);
   const verifyPortal = deps.verifyPortal ?? verifyPortalToken;
   const assertAdmin = deps.assertAdmin ?? assertPlatformSuperadmin;
   const pinnedKeyId = validation.updaterPublicKey ? parseTauriPublicKey(validation.updaterPublicKey)?.keyId ?? null : null;
@@ -183,7 +168,8 @@ export async function registerPosReleaseRoutes(app: FastifyInstance, deps: PosRe
       return { ok: false, code: "updater_public_key_not_configured" };
     }
     const adminId = (request as { user?: { adminUserId?: string } }).user?.adminUserId ?? null;
-    const updated = await store.update(id, v.patch, adminId);
+    const updated = await store.update(id, v.patch, adminId, current.status);
+    if (!updated) return reply.code(409).send({ ok: false, code: "release_changed" });
     request.log.info({ releaseId: id, patch: Object.keys(v.patch), adminId }, "POS.UPDATE.1 release changed");
     return { ok: true, persistence: store.persistence, release: updated };
   });
