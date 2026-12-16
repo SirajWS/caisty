@@ -701,7 +701,7 @@ export default function CustomerDetailPage() {
                         {fiscal.fiscalNotice ? (
                           <>
                             <div style={{ color: "#9ca3af" }}>Notice</div>
-                            <div style={{ color: "#cbd5e1" }}>{fiscal.fiscalNotice}</div>
+                            <div style={{ color: "#d4d4d8" }}>{fiscal.fiscalNotice}</div>
                           </>
                         ) : null}
                       </div>

@@ -50,8 +50,8 @@ import AnalyticsPage from "../pages/AnalyticsPage";
 import FiscalCompliancePage from "../pages/Fiscal/FiscalCompliancePage";
 import PosReleasesPage from "../pages/Releases/PosReleasesPage";
 import NotificationBell from "../components/NotificationBell";
-const ADMIN_MARK_LIGHT_SRC = "/branding/caisty-company-mark-tight.png";
-const ADMIN_MARK_DARK_SRC = "/branding/caisty-company-mark-dark-tight.png";
+const ADMIN_MARK_LIGHT_SRC = "/brand/caisty-symbol-square.svg";
+const ADMIN_MARK_DARK_SRC = "/brand/caisty-symbol-square.svg";
 
 import { AuthProvider, useAuth } from "../auth/AuthContext";
 import { ThemeProvider, useTheme } from "../theme/ThemeContext";

@@ -6,8 +6,8 @@ import { useAuth } from "../auth/AuthContext";
 import type { AuthUser } from "../auth/AuthContext";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "../components/ui";
-const ADMIN_MARK_LIGHT_SRC = "/branding/caisty-company-mark-tight.png";
-const ADMIN_MARK_DARK_SRC = "/branding/caisty-company-mark-dark-tight.png";
+const ADMIN_MARK_LIGHT_SRC = "/brand/caisty-symbol-square.svg";
+const ADMIN_MARK_DARK_SRC = "/brand/caisty-symbol-square.svg";
 
 type LoginResponse = {
   token: string;
