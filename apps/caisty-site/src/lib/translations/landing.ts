@@ -214,12 +214,12 @@ const landingLocales = {
       },
       business: {
         name: "Business",
-        badge: "Unlimited devices",
+        badge: "Up to 5 devices",
         priceLine: "34.99 € / month",
-        subline: "Unlimited POS devices",
+        subline: "Up to 5 POS devices",
         features: [
           "Everything included in Pro",
-          "Unlimited active POS devices",
+          "Up to 5 active POS devices",
           "Central device and license management",
           "Advanced reports and export features",
           "Priority support",
@@ -603,12 +603,12 @@ const landingLocales = {
       },
       business: {
         name: "Business",
-        badge: "Appareils illimités",
+        badge: "Jusqu’à 5 appareils",
         priceLine: "34,99 € / mois",
-        subline: "Appareils POS illimités",
+        subline: "Jusqu’à 5 appareils POS",
         features: [
           "Toutes les fonctionnalités de Pro",
-          "Nombre illimité d’appareils POS actifs",
+          "Jusqu’à 5 appareils POS actifs",
           "Gestion centralisée des appareils et des licences",
           "Rapports avancés et fonctions d’exportation",
           "Support prioritaire",
@@ -994,12 +994,12 @@ const landingLocales = {
       },
       business: {
         name: "Business",
-        badge: "Unbegrenzte Geräte",
+        badge: "Bis zu 5 Geräte",
         priceLine: "34,99 € / Monat",
-        subline: "Unbegrenzte POS-Geräte",
+        subline: "Bis zu 5 POS-Geräte",
         features: [
           "Alle Funktionen aus Pro",
-          "Unbegrenzte aktive POS-Geräte",
+          "Bis zu 5 aktive POS-Geräte",
           "Zentrale Geräte- und Lizenzverwaltung",
           "Erweiterte Berichte und Exportfunktionen",
           "Priorisierter Support",
@@ -1379,12 +1379,12 @@ const landingLocales = {
       },
       business: {
         name: "Business",
-        badge: "أجهزة غير محدودة",
+        badge: "حتى 5 أجهزة",
         priceLine: "34.99 € / شهريًا",
-        subline: "عدد غير محدود من أجهزة نقاط البيع",
+        subline: "حتى 5 أجهزة نقاط بيع",
         features: [
           "جميع مزايا خطة Pro",
-          "عدد غير محدود من أجهزة نقاط البيع النشطة",
+          "حتى 5 أجهزة نقاط بيع نشطة",
           "إدارة مركزية للأجهزة والتراخيص",
           "تقارير متقدمة وخيارات تصدير",
           "دعم ذو أولوية",

@@ -5,7 +5,15 @@ import { translations } from "../lib/translations/index";
 import { companyTn } from "../lib/translations/companyTn";
 import { getSiteMarket } from "../lib/siteMarket";
 import { useTheme } from "../lib/theme";
-import { CONTACT_PATH } from "../config/marketingRoutes";
+import { BUSINESS_LANDING_PATH, CONTACT_PATH, POS_LANDING_PATH, STAFF_LANDING_PATH } from "../config/marketingRoutes";
+import { DeviceShowcase, HeroShowcase, PromoPair } from "../components/showcase/Showcase";
+import { showcaseCopy } from "../lib/translations/showcase";
+
+const PRODUCT_LINKS: Record<string, string> = {
+  pos: POS_LANDING_PATH,
+  business: BUSINESS_LANDING_PATH,
+  staff: STAFF_LANDING_PATH,
+};
 import { applyCompanySiteMeta } from "../lib/siteDocumentMeta";
 
 export default function CompanyPage() {
@@ -41,6 +49,7 @@ export default function CompanyPage() {
               </div>
               <h1 className="mkt-display company-page__hero-title m-0">{t.hero.headline}</h1>
               <p className="mkt-lead company-page__read m-0">{t.hero.subtitle}</p>
+              <p className="company-page__hero-ecosystem m-0">{showcaseCopy(language).hero.caption}</p>
               <div className="company-page__hero-actions">
                 <a href="#products" className="mkt-btn-primary">
                   {t.hero.ctaProducts}
@@ -51,33 +60,9 @@ export default function CompanyPage() {
               </div>
             </div>
 
-            <aside
-              className="company-page__hero-platform company-page__hero-platform--depth"
-              aria-label={t.hero.platformLabel}
-            >
-              <div className="company-page__hero-platform-glow" aria-hidden />
-              <p className="company-page__hero-platform-label">{t.hero.platformLabel}</p>
-              <ol className="company-page__hero-modules">
-                {t.platform.products.map((product, index) => (
-                  <li
-                    key={product.id}
-                    className={`company-page__hero-module company-page__hero-module--layer${product.id === "staff" ? " company-page__hero-module--soon" : ""}`}
-                    style={{ ["--layer-i" as string]: String(index) }}
-                  >
-                    <span className="company-page__hero-module-index" aria-hidden>
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <div className="company-page__hero-module-copy">
-                      <div className="company-page__hero-module-head">
-                        <span className="company-page__hero-module-name">{product.title}</span>
-                        <span className="company-page__hero-module-status">{product.status}</span>
-                      </div>
-                      <span className="company-page__hero-module-line" aria-hidden />
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </aside>
+            <div className="company-page__hero-showcase">
+              <HeroShowcase language={language} />
+            </div>
           </div>
         </div>
       </section>
@@ -117,11 +102,20 @@ export default function CompanyPage() {
                   <span className="company-page__product-row-status">{product.status}</span>
                 </div>
                 <p className="company-page__product-row-body m-0">{product.body}</p>
+                {PRODUCT_LINKS[product.id] ? (
+                  <Link to={PRODUCT_LINKS[product.id]} className="sc-text-link company-page__product-row-link">
+                    {showcaseCopy(language).links.learnMore} →
+                  </Link>
+                ) : null}
               </li>
             ))}
           </ul>
         </div>
       </section>
+
+      <DeviceShowcase language={language} compact />
+
+      <PromoPair language={language} variant="compact" />
 
       {/* D. Capabilities */}
       <section className="mkt-section company-page__capabilities" aria-labelledby="company-capabilities-heading">

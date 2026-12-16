@@ -1,0 +1,23 @@
+/** UI.08 — small presentation-only strings for new UI elements (all site languages). */
+type Lang = "de" | "en" | "fr" | "ar" | "it" | "es" | "pt";
+export function uiLang(language: string): Lang {
+  const k = String(language || "en").slice(0, 2).toLowerCase();
+  return (["de", "en", "fr", "ar", "it", "es", "pt"].includes(k) ? k : "en") as Lang;
+}
+const COPY = {
+  howCalculated: {
+    de: "So werden diese Werte berechnet", en: "How these figures are calculated", fr: "Comment ces valeurs sont calculées",
+    ar: "كيف تُحسب هذه القيم", it: "Come vengono calcolati questi valori", es: "Cómo se calculan estas cifras", pt: "Como estes valores são calculados",
+  },
+  paymentShare: {
+    de: "Verteilung nach Zahlungsart (bereinigt)", en: "Distribution by payment method (adjusted)", fr: "Répartition par moyen de paiement (ajusté)",
+    ar: "التوزيع حسب طريقة الدفع (بعد التعديل)", it: "Distribuzione per metodo di pagamento (rettificato)", es: "Distribución por método de pago (ajustado)", pt: "Distribuição por método de pagamento (ajustado)",
+  },
+  notes: {
+    de: "Hinweise", en: "Notes", fr: "Remarques", ar: "ملاحظات", it: "Note", es: "Notas", pt: "Notas",
+  },
+} as const;
+export type UiCopyKey = keyof typeof COPY;
+export function uiCopy(key: UiCopyKey, language: string): string {
+  return COPY[key][uiLang(language)];
+}

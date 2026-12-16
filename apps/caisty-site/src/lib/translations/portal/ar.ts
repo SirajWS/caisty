@@ -1452,7 +1452,7 @@ export const portalAr: PortalTranslations = {
       proFeatures: ["3 أجهزة", "تقارير متقدمة", "دعم ذو أولوية"],
       businessFeatures: [
         "جميع مزايا خطة Pro",
-        "عدد غير محدود من أجهزة نقاط البيع النشطة",
+        "حتى 5 أجهزة نقاط بيع نشطة",
         "إدارة مركزية للأجهزة والتراخيص",
         "تقارير متقدمة وخيارات تصدير",
         "دعم ذو أولوية",
@@ -2122,7 +2122,7 @@ export const portalAr: PortalTranslations = {
     planProDesc:
       "لعدة كاشيرات أو سلاسل صغيرة. عدة أجهزة لكل ترخيص، تقارير متقدمة (مخطط)، دعم ذو أولوية.",
     planBusinessDesc:
-      "للشركات النامية التي تستخدم عدة نقاط بيع وفرق عمل. أجهزة نقاط بيع غير محدودة، إدارة مركزية، تقارير متقدمة ودعم ذو أولوية.",
+      "للشركات النامية التي تستخدم عدة نقاط بيع وفرق عمل. حتى 5 أجهزة نقاط بيع، إدارة مركزية، تقارير متقدمة ودعم ذو أولوية.",
     notSignedIn: "غير مسجّل الدخول. يرجى تسجيل الدخول مرة أخرى.",
     checkoutFailed: "تعذّر بدء الدفع.",
     paymentFailed: "تعذّر بدء عملية الدفع.",
@@ -2307,7 +2307,7 @@ export const portalAr: PortalTranslations = {
     fiscalStatusLabel: "الحالة الضريبية",
     fiscalProviderLabel: "مزود الضرائب",
     complianceStatusLabel: "حالة الامتثال",
-    providerGermanyFiskaly: "Caisty Fiscal Germany powered by Fiskaly",
+    providerGermanyFiskaly: "الحزمة الضريبية – ألمانيا (مخطط)",
     providerNone: "لا يوجد مزوّد ضريبي متصل",
     posTitle: "إعدادات POS",
     posHint: "يتلقى POS إعدادات خاصة بالبلد تلقائيًا من Caisty Cloud.",

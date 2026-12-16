@@ -11,7 +11,7 @@ const sectionPad = "py-16 sm:py-20";
 
 function cardShell(isLight: boolean) {
   return `rounded-2xl border p-6 sm:p-8 flex flex-col h-full transition-shadow hover:shadow-lg ${
-    isLight ? "border-slate-200 bg-white shadow-sm hover:border-orange-100" : "border-white/10 bg-[#0f172a]/60 hover:border-white/15"
+    isLight ? "border-slate-200 bg-white shadow-sm hover:border-orange-100" : "border-white/10 bg-[#141416]/60 hover:border-white/15"
   }`;
 }
 
@@ -54,7 +54,7 @@ export default function ContactPage() {
 
   return (
     <div
-      className={`contact-page landing-page min-h-screen w-full max-w-[100vw] overflow-x-clip ${isLight ? "landing-page--light bg-[#f8fafc]" : "bg-[#0b1220]"}`}
+      className={`contact-page landing-page min-h-screen w-full max-w-[100vw] overflow-x-clip ${isLight ? "landing-page--light bg-[#f7f7f8]" : "bg-[#0b0b0d]"}`}
     >
       {/* Hero */}
       <section className={`relative overflow-x-clip border-b ${isLight ? "border-slate-200/80" : "border-white/[0.06]"}`}>
@@ -75,7 +75,7 @@ export default function ContactPage() {
         <div className="grid gap-6 lg:grid-cols-2">
           <article className={cardShell(isLight)}>
             <div
-              className={`mb-5 inline-flex h-11 w-11 items-center justify-center rounded-xl border ${isLight ? "border-orange-200/80 bg-orange-50 text-[#c2410c]" : "border-orange-500/25 bg-orange-500/10 text-orange-200"}`}
+              className={`mb-5 inline-flex h-11 w-11 items-center justify-center rounded-xl border ${isLight ? "border-orange-200/80 bg-orange-50 text-[#bb350d]" : "border-orange-500/25 bg-orange-500/10 text-orange-200"}`}
               aria-hidden
             >
               <Mail className="h-5 w-5" strokeWidth={2} />
@@ -83,7 +83,7 @@ export default function ContactPage() {
             <h2 className={`text-lg font-bold lp-font-heading mb-2 ${isLight ? "text-slate-900" : "text-slate-100"}`}>{t.cards.general.title}</h2>
             <a
               href={`mailto:${t.cards.general.email}`}
-              className="text-base font-semibold text-[#f97316] hover:text-[#ea580c] no-underline mb-3 inline-block"
+              className="text-base font-semibold text-[#f4511e] hover:text-[#d94312] no-underline mb-3 inline-block"
             >
               {t.cards.general.email}
             </a>
@@ -92,7 +92,7 @@ export default function ContactPage() {
 
           <article className={cardShell(isLight)}>
             <div
-              className={`mb-5 inline-flex h-11 w-11 items-center justify-center rounded-xl border ${isLight ? "border-orange-200/80 bg-orange-50 text-[#c2410c]" : "border-orange-500/25 bg-orange-500/10 text-orange-200"}`}
+              className={`mb-5 inline-flex h-11 w-11 items-center justify-center rounded-xl border ${isLight ? "border-orange-200/80 bg-orange-50 text-[#bb350d]" : "border-orange-500/25 bg-orange-500/10 text-orange-200"}`}
               aria-hidden
             >
               <Headphones className="h-5 w-5" strokeWidth={2} />
@@ -100,7 +100,7 @@ export default function ContactPage() {
             <h2 className={`text-lg font-bold lp-font-heading mb-2 ${isLight ? "text-slate-900" : "text-slate-100"}`}>{t.cards.support.title}</h2>
             <a
               href={`mailto:${t.cards.support.email}`}
-              className="text-base font-semibold text-[#f97316] hover:text-[#ea580c] no-underline mb-3 inline-block"
+              className="text-base font-semibold text-[#f4511e] hover:text-[#d94312] no-underline mb-3 inline-block"
             >
               {t.cards.support.email}
             </a>

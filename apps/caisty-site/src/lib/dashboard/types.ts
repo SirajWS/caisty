@@ -15,6 +15,8 @@ export type PosPaymentBreakdownRow = {
   original: string;
   refunded: string;
   adjusted: string;
+  /** UI.08 — raw adjusted amount (minor units) for the distribution bar; only set when money is shown. */
+  adjustedMinor?: number;
   tone: PosHubTone;
   isTotal?: boolean;
 };

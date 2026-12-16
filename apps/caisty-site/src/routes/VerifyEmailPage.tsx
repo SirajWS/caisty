@@ -99,7 +99,7 @@ export default function VerifyEmailPage() {
           <p className={bodyClass}>{t.successBody}</p>
           <Link
             to="/login"
-            className="login-font-heading mt-8 flex h-11 w-full items-center justify-center rounded-xl bg-orange-500 text-sm font-semibold text-white transition-all duration-200 ease-out hover:-translate-y-px hover:bg-orange-600 hover:shadow-[0_8px_24px_rgba(249,115,22,0.35)]"
+            className="login-font-heading mt-8 flex h-11 w-full items-center justify-center rounded-xl bg-orange-500 text-sm font-semibold text-white transition-all duration-200 ease-out hover:-translate-y-px hover:bg-orange-600 hover:shadow-[0_8px_24px_rgba(244,81,30,0.35)]"
           >
             {t.goToLogin}
           </Link>

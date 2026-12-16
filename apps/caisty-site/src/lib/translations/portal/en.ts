@@ -1455,7 +1455,7 @@ export const portalEn = {
       proFeatures: ["3 devices", "Advanced reports", "Priority support"],
       businessFeatures: [
         "Everything included in Pro",
-        "Unlimited active POS devices",
+        "Up to 5 active POS devices",
         "Central device and license management",
         "Advanced reports and export features",
         "Priority support",
@@ -2125,7 +2125,7 @@ export const portalEn = {
     planProDesc:
       "For businesses with multiple tills or small chains. Multiple devices per license, advanced reporting (planned), priority support.",
     planBusinessDesc:
-      "For growing businesses with multiple registers and teams. Unlimited active POS devices, central management, advanced reports and priority support.",
+      "For growing businesses with multiple registers and teams. Up to 5 active POS devices, central management, advanced reports and priority support.",
     notSignedIn: "Not signed in. Please log in again.",
     checkoutFailed: "Could not start checkout.",
     paymentFailed: "Could not start payment.",
@@ -2310,7 +2310,7 @@ export const portalEn = {
     fiscalStatusLabel: "Fiscal status",
     fiscalProviderLabel: "Fiscal provider",
     complianceStatusLabel: "Compliance status",
-    providerGermanyFiskaly: "Caisty Fiscal Germany powered by Fiskaly",
+    providerGermanyFiskaly: "Fiscal package Germany (planned)",
     providerNone: "No fiscal provider connected",
     posTitle: "POS configuration",
     posHint:

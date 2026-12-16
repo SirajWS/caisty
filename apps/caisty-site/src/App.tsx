@@ -7,6 +7,7 @@ import PortalLayout from "./routes/PortalLayout";
 
 const CompanyPage = lazy(() => import("./routes/CompanyPage"));
 const LandingPage = lazy(() => import("./routes/LandingPage"));
+const BusinessProductPage = lazy(() => import("./routes/BusinessProductPage"));
 const PricingPage = lazy(() => import("./routes/PricingPage"));
 const LoginPage = lazy(() => import("./routes/LoginPage"));
 const RegisterPage = lazy(() => import("./routes/RegisterPage"));
@@ -66,6 +67,7 @@ export default function App() {
           <Route path="/" element={<Lazy><CompanyPage /></Lazy>} />
           <Route path="/company" element={<Navigate to={COMPANY_HOME} replace />} />
           <Route path="/caisty-pos" element={<Lazy><LandingPage /></Lazy>} />
+          <Route path="/caisty-business" element={<Lazy><BusinessProductPage /></Lazy>} />
           <Route path="/product" element={<Navigate to={POS_LANDING_PATH} replace />} />
           <Route path="/pricing" element={<Lazy><PricingPage /></Lazy>} />
           <Route path="/worktrack" element={<Lazy><WorkTrackPage /></Lazy>} />

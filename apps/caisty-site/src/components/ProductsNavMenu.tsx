@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState, type FocusEvent } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import {
+  BUSINESS_LANDING_PATH,
   COMPANY_HOME,
   POS_LANDING_PATH,
   STAFF_LANDING_PATH,
 } from "../config/marketingRoutes";
 
 const CLOSE_DELAY_MS = 140;
-const BUSINESS_HREF = `${COMPANY_HOME}#products`;
+const BUSINESS_HREF = BUSINESS_LANDING_PATH;
 
 export type ProductsNavCopy = {
   productsLabel: string;
@@ -76,6 +77,7 @@ export function DesktopProductsNavMenu(props: { copy: ProductsNavCopy }) {
     useMenuOpenState();
   const productsActive =
     pathname === POS_LANDING_PATH ||
+    pathname === BUSINESS_LANDING_PATH ||
     pathname === STAFF_LANDING_PATH ||
     (pathname === COMPANY_HOME && hash === "#products");
 

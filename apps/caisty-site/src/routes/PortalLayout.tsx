@@ -40,8 +40,8 @@ import { getPortalTranslations } from "../lib/translations";
 import { translations } from "../lib/translations/index";
 import CookieBanner from "../components/CookieBanner";
 
-const PORTAL_MARK_LIGHT_SRC = "/branding/caisty-company-mark-tight.png";
-const PORTAL_MARK_DARK_SRC = "/branding/caisty-company-mark-dark-tight.png";
+/** UI.03 — official Caisty symbol (orange layered C); product wordmark is fixed brand text. */
+const PORTAL_MARK_SRC = "/brand/caisty-symbol-square.svg";
 
 export interface PortalOutletContext {
   customer: PortalCustomer;
@@ -267,26 +267,17 @@ export default function PortalLayout() {
         <div className="portal-brand" aria-label={t.layout.taglineTitle}>
           <span className="portal-logo-mark-slot brand-mark-slot">
             <img
-              src={PORTAL_MARK_LIGHT_SRC}
+              src={PORTAL_MARK_SRC}
               alt=""
-              className="portal-logo-mark brand-mark brand-mark--light"
-              width={46}
-              height={46}
+              className="portal-logo-mark"
+              width={40}
+              height={40}
               decoding="async"
-            />
-            <img
-              src={PORTAL_MARK_DARK_SRC}
-              alt=""
-              className="portal-logo-mark brand-mark brand-mark--dark"
-              width={46}
-              height={46}
-              decoding="async"
-              aria-hidden="true"
             />
           </span>
           <div className="portal-brand-copy" aria-hidden="true">
-            <span className="portal-brand-main">{t.layout.taglineTitle}</span>
-            <span className="portal-brand-sub">{t.layout.taglineSubtitle}</span>
+            <span className="portal-brand-main">Caisty</span>
+            <span className="portal-brand-sub">Business</span>
           </div>
           <button
             type="button"

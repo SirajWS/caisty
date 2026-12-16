@@ -28,6 +28,8 @@ import { eula } from "./legal/eula";
 import { dpa } from "./legal/dpa";
 import { imprint } from "./legal/imprint";
 import { subprocessors } from "./legal/subprocessors";
+import { COMMERCIAL_PREVIEW } from "../../config/pricing";
+import { withCommercialPreview } from "../commercialPreview";
 
 // Exportiere Types und Languages
 export type { Language, TranslationSchema };
@@ -149,12 +151,22 @@ function intlSite(lang: "it" | "es" | "pt"): SiteTranslations {
   };
 }
 
-export const translations: Record<Language, SiteTranslations> = {
+const rawTranslations: Record<Language, SiteTranslations> = {
   ...baseTranslations,
   it: intlSite("it"),
   es: intlSite("es"),
   pt: intlSite("pt"),
 };
+
+/** UI.07 — approved trial length in marketing copy, only in VITE_PRICING_PREVIEW builds. */
+export const translations: Record<Language, SiteTranslations> = COMMERCIAL_PREVIEW
+  ? (Object.fromEntries(
+      Object.entries(rawTranslations).map(([lang, copy]) => [
+        lang,
+        { ...copy, landing: withCommercialPreview(copy.landing), pricing: withCommercialPreview(copy.pricing) },
+      ]),
+    ) as Record<Language, SiteTranslations>)
+  : rawTranslations;
 
 /** Portal copy; falls back to English if `language` is unknown or `portal` is missing (stale cache / HMR). */
 export function getPortalTranslations(language: string): PortalTranslations {

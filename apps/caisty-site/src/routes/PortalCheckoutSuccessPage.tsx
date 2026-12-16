@@ -83,8 +83,8 @@ export default function PortalCheckoutSuccessPage() {
   }, [searchParams, navigate, language]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#0B1220] text-slate-100 px-4">
-      <div className="rounded-[22px] border border-white/[0.08] bg-[#111827] px-8 py-8 shadow-xl max-w-md w-full">
+    <div className="min-h-screen flex items-center justify-center bg-[#0b0b0d] text-slate-100 px-4">
+      <div className="rounded-[22px] border border-white/[0.08] bg-[#1c1c1e] px-8 py-8 shadow-xl max-w-md w-full">
         {status === "processing" && (
           <>
             <div className="flex items-center justify-center mb-4">

@@ -1459,7 +1459,7 @@ export const portalDe: PortalTranslations = {
       proFeatures: ["3 Geräte", "Erweiterte Berichte", "Priorisierter Support"],
       businessFeatures: [
         "Alle Funktionen aus Pro",
-        "Unbegrenzte aktive POS-Geräte",
+        "Bis zu 5 aktive POS-Geräte",
         "Zentrale Geräte- und Lizenzverwaltung",
         "Erweiterte Berichte und Exportfunktionen",
         "Priorisierter Support",
@@ -2144,7 +2144,7 @@ export const portalDe: PortalTranslations = {
     planProDesc:
       "Für Betriebe mit mehreren Kassen oder kleinen Filialketten. Mehrere Geräte unter einer Lizenz, erweiterte Auswertungen (geplant), priorisierter Support.",
     planBusinessDesc:
-      "Für wachsende Unternehmen mit mehreren Kassen und Teams. Unbegrenzte aktive POS-Geräte, zentrale Verwaltung, erweiterte Berichte und priorisierter Support.",
+      "Für wachsende Unternehmen mit mehreren Kassen und Teams. Bis zu 5 aktive POS-Geräte, zentrale Verwaltung, erweiterte Berichte und priorisierter Support.",
     notSignedIn: "Nicht angemeldet. Bitte melde dich erneut an.",
     checkoutFailed: "Checkout konnte nicht gestartet werden.",
     paymentFailed: "Zahlung konnte nicht gestartet werden.",
@@ -2331,7 +2331,7 @@ export const portalDe: PortalTranslations = {
     fiscalStatusLabel: "Fiskalstatus",
     fiscalProviderLabel: "Fiskalanbieter",
     complianceStatusLabel: "Compliance-Status",
-    providerGermanyFiskaly: "Caisty Fiscal Germany powered by Fiskaly",
+    providerGermanyFiskaly: "Fiskal-Paket Deutschland (geplant)",
     providerNone: "Kein Fiskalanbieter verbunden",
     posTitle: "POS-Konfiguration",
     posHint:

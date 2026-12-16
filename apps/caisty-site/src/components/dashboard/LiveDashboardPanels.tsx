@@ -232,7 +232,7 @@ export function LiveKpiStrip({
           <>
             <span className={portalSectionLabel(isLight)}>{kpi.label}</span>
             <span className="dashboard-kpi-value tabular-nums">{kpi.value}</span>
-            {kpi.hint ? <span className={hintClass}>{kpi.hint}</span> : null}
+            {kpi.hint ? <span className={hintClass} title={kpi.hint}>{kpi.hint}</span> : null}
           </>
         );
 

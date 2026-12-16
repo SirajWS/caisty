@@ -186,12 +186,12 @@ export const landingTn: LandingCopy = {
     },
     business: {
       name: "Business",
-      badge: "Appareils illimités",
+      badge: "Jusqu’à 5 appareils",
       priceLine: "34,99 € / mois",
-      subline: "Appareils POS illimités",
+      subline: "Jusqu’à 5 appareils POS",
       features: [
         "Toutes les fonctionnalités de Pro",
-        "Nombre illimité d’appareils POS actifs",
+        "Jusqu’à 5 appareils POS actifs",
         "Gestion centralisée des appareils et des licences",
         "Rapports avancés et fonctions d’exportation",
         "Support prioritaire",

@@ -21,7 +21,7 @@ export default function WorkTrackPage() {
 
   return (
     <div
-      className={`worktrack-page min-h-screen w-full max-w-[100vw] overflow-x-clip ${isLight ? "bg-[#f8fafc]" : "bg-[#0b1220]"}`}
+      className={`worktrack-page min-h-screen w-full max-w-[100vw] overflow-x-clip ${isLight ? "bg-[#f7f7f8]" : "bg-[#0b0b0d]"}`}
     >
       <section className={`relative border-b ${isLight ? "border-slate-200/80" : "border-white/[0.06]"}`}>
         <div
@@ -54,10 +54,10 @@ export default function WorkTrackPage() {
             <li
               key={f}
               className={`flex items-start gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${
-                isLight ? "border-slate-200 bg-white shadow-sm text-slate-800" : "border-white/10 bg-[#0f172a]/60 text-slate-200"
+                isLight ? "border-slate-200 bg-white shadow-sm text-slate-800" : "border-white/10 bg-[#141416]/60 text-slate-200"
               }`}
             >
-              <span className="text-[#f97316] font-bold shrink-0" aria-hidden>
+              <span className="text-[#f4511e] font-bold shrink-0" aria-hidden>
                 ✓
               </span>
               {f}
@@ -71,7 +71,7 @@ export default function WorkTrackPage() {
         <ul className={`space-y-3 max-w-2xl text-sm leading-relaxed ${isLight ? "text-slate-600" : "text-slate-400"}`}>
           {t.whyBody.map((line) => (
             <li key={line} className="flex gap-2">
-              <span className="text-[#f97316] shrink-0" aria-hidden>
+              <span className="text-[#f4511e] shrink-0" aria-hidden>
                 •
               </span>
               <span>{line}</span>
@@ -93,7 +93,7 @@ export default function WorkTrackPage() {
             href="mailto:info@caisty.com"
             className={`inline-flex min-h-[48px] items-center justify-center rounded-full border px-6 py-3 text-sm font-semibold no-underline transition-colors ${
               isLight
-                ? "border-slate-300 text-slate-800 hover:border-[#f97316] hover:text-[#c2410c]"
+                ? "border-slate-300 text-slate-800 hover:border-[#f4511e] hover:text-[#bb350d]"
                 : "border-white/20 text-white hover:bg-white/10"
             }`}
           >

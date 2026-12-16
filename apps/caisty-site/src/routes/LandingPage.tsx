@@ -20,10 +20,12 @@ import { getSiteMarket } from "../lib/siteMarket";
 import { useTheme } from "../lib/theme";
 import { useCurrency } from "../lib/useCurrency";
 import { applyCaistyPosProductMeta, applyCompanySiteMeta } from "../lib/siteDocumentMeta";
+import { DeviceShowcase, PromoPair, Shot, ShotGallery } from "../components/showcase/Showcase";
+import { showcaseCopy } from "../lib/translations/showcase";
+import { BUSINESS_LANDING_PATH } from "../config/marketingRoutes";
 
 type BillingPeriod = "monthly" | "yearly";
 
-const HERO_IMAGE = "/screenshots/pos-hero-placeholder.png";
 
 const BENTO_ICONS: Record<string, LucideIcon> = {
   offline: WifiOff,
@@ -45,6 +47,7 @@ export default function LandingPage() {
   const t = market === "tn" ? landingTn : translations[language].landing;
   const pricingCopy = translations[language].pricing;
   const [openFaq, setOpenFaq] = useState(0);
+  const sc = showcaseCopy(language);
 
   useEffect(() => {
     applyCaistyPosProductMeta();
@@ -134,17 +137,22 @@ export default function LandingPage() {
                 <span className="mkt-hero-frame__dot" />
               </div>
               <div className="mkt-hero-frame__media">
-                <img
-                  src={HERO_IMAGE}
-                  alt={t.demo.heroImageAlt}
-                  width={1280}
-                  height={800}
-                  fetchPriority="high"
-                  decoding="async"
-                />
+                <Shot id="pos-sales" alt={sc.hero.posAlt} sizes="(min-width: 1024px) 60vw, 100vw" priority />
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* UI.08 — product tour gallery */}
+      <section id="tour" className="mkt-section scroll-mt-24 border-b" style={{ borderColor: "var(--mkt-border)" }}>
+        <div className="mkt-shell">
+          <div className="sc-section-intro">
+            <p className="sc-eyebrow">{sc.pos.galleryEyebrow}</p>
+            <h2 className="mkt-section-title m-0">{sc.pos.galleryTitle}</h2>
+            <p className="mkt-section-desc m-0">{sc.pos.gallerySubtitle}</p>
+          </div>
+          <ShotGallery copy={sc.pos} />
         </div>
       </section>
 
@@ -173,6 +181,29 @@ export default function LandingPage() {
       </section>
 
       {/* Pricing */}
+      {/* UI.08 — use cases */}
+      <section id="use-cases" className="mkt-section scroll-mt-24 border-b" style={{ borderColor: "var(--mkt-border)" }}>
+        <div className="mkt-shell">
+          <div className="sc-section-intro">
+            <h2 className="mkt-section-title m-0">{sc.pos.useCasesTitle}</h2>
+            <p className="mkt-section-desc m-0">{sc.pos.useCasesSubtitle}</p>
+          </div>
+          <ul className="sc-usecases">
+            {sc.pos.useCases.map((u) => (
+              <li key={u.title} className="sc-usecase">
+                <h3 className="m-0">{u.title}</h3>
+                <p className="m-0">{u.body}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="sc-connect__link">
+            <Link to={BUSINESS_LANDING_PATH} className="sc-text-link">
+              {sc.links.businessPage} · {sc.links.learnMore} →
+            </Link>
+          </p>
+        </div>
+      </section>
+
       <section id="pricing" className="mkt-section scroll-mt-24 border-b" style={{ borderColor: "var(--mkt-border)" }}>
         <div className="mkt-shell space-y-10">
           <div className="space-y-4 max-w-2xl">
@@ -255,6 +286,8 @@ export default function LandingPage() {
       </section>
 
       {/* Supported hardware */}
+      <DeviceShowcase language={language} />
+
       <section id="hardware" className="mkt-section scroll-mt-24 border-b" style={{ borderColor: "var(--mkt-border)" }}>
         <div className="mkt-shell space-y-6 max-w-2xl">
           <h2 className="mkt-section-title m-0">{t.supportedHardware.title}</h2>
@@ -353,6 +386,8 @@ export default function LandingPage() {
       </section>
 
       {/* CTA */}
+      <PromoPair language={language} variant="compact" />
+
       <section className="mkt-cta-band mkt-section">
         <div className="mkt-shell">
           <div className="max-w-2xl mx-auto text-center space-y-6">

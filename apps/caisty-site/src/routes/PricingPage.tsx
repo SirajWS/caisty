@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { Check } from "lucide-react";
 import {
   MAX_DEVICES,
   resolvePlanPrice,
   isYearlyPlanAvailable,
+  COMMERCIAL_PREVIEW,
+  formatCurrencyAmount,
+  monthlyEquivalent,
   type Currency,
   type PaidPlanKey,
 } from "../config/pricing";
@@ -11,6 +15,14 @@ import { useCurrency } from "../lib/useCurrency";
 import { useLanguage } from "../lib/LanguageContext";
 import { translations } from "../lib/translations/index";
 import { useTheme } from "../lib/theme";
+import { PricingAddOns } from "../components/pricing/PricingAddOns";
+import { FiscalGermanyCard, TrialCard } from "../components/showcase/Showcase";
+import {
+  ANNUAL_SAVE_LABEL,
+  ANNUAL_SAVINGS_NOTE,
+  MONTHLY_EQUIVALENT_LABEL,
+  langKey,
+} from "../lib/commercialPreview";
 
 type BillingPeriod = "monthly" | "yearly";
 
@@ -23,7 +35,7 @@ export default function PricingPage() {
   const t = translations[language].pricing;
   const isTnd = currency === "TND";
 
-  const pageBg = isLight ? "bg-white text-slate-900" : "bg-[#0B1220] text-slate-50";
+  const pageBg = isLight ? "bg-white text-slate-900" : "bg-[#0b0b0d] text-slate-50";
 
   function planDevicesLabel(plan: PaidPlanKey): string {
     const max = MAX_DEVICES[plan];
@@ -43,7 +55,7 @@ export default function PricingPage() {
         <header className="text-center space-y-3">
           <h1
             className={`text-3xl sm:text-4xl font-semibold tracking-tight ${
-              isLight ? "text-[#0B1220]" : "text-slate-50"
+              isLight ? "text-[#0b0b0d]" : "text-slate-50"
             }`}
           >
             {t.title}
@@ -56,40 +68,6 @@ export default function PricingPage() {
             {t.description}
           </p>
         </header>
-
-        <section className="max-w-3xl mx-auto">
-          <div
-            className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs sm:text-sm ${
-              isLight
-                ? "border-orange-200/80 bg-orange-50/90"
-                : "border-orange-500/35 bg-orange-500/10"
-            }`}
-          >
-            <div className="space-y-1">
-              <div
-                className={`inline-flex items-center gap-2 ${
-                  isLight ? "text-orange-600" : "text-orange-300"
-                }`}
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
-                <span className="font-semibold uppercase tracking-wide text-[11px]">
-                  {t.trial.badge}
-                </span>
-              </div>
-              <p className={isLight ? "text-slate-800" : "text-slate-100"}>
-                {t.trial.title}{" "}
-                <span className="font-semibold">{t.trial.daysLabel}</span>
-                {t.trial.description}
-              </p>
-            </div>
-            <Link
-              to="/register"
-              className="inline-flex items-center justify-center rounded-full bg-orange-500 px-5 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-orange-600 transition-colors whitespace-nowrap"
-            >
-              {t.trial.cta}
-            </Link>
-          </div>
-        </section>
 
         <section className="flex justify-center">
           <div
@@ -127,14 +105,20 @@ export default function PricingPage() {
                     : "text-slate-400",
               ].join(" ")}
             >
-              {t.billing.yearly}
-              <span
-                className={`hidden sm:inline text-[10px] ${
-                  isLight ? "text-orange-600" : "text-orange-300"
-                }`}
-              >
-                {t.billing.discount}
-              </span>
+              {COMMERCIAL_PREVIEW && !isTnd ? (
+                <span data-testid="pricing-annual-save">{ANNUAL_SAVE_LABEL[langKey(language)]}</span>
+              ) : (
+                <>
+                  {t.billing.yearly}
+                  <span
+                    className={`hidden sm:inline text-[10px] ${
+                      isLight ? "text-orange-600" : "text-orange-300"
+                    }`}
+                  >
+                    {t.billing.discount}
+                  </span>
+                </>
+              )}
             </button>
           </div>
         </section>
@@ -178,6 +162,11 @@ export default function PricingPage() {
           />
         </div>
 
+        <div className="sc-promo-pair__grid sc-promo-pair__grid--pricing" data-testid="pricing-promo-pair">
+          <TrialCard language={language} variant="full" />
+          <FiscalGermanyCard language={language} variant="full" />
+        </div>
+
         <div className="space-y-2 text-xs sm:text-sm">
           {isTnd && (
             <p className={isLight ? "text-amber-700" : "text-amber-300/90"}>
@@ -186,6 +175,8 @@ export default function PricingPage() {
           )}
           <p className={isLight ? "text-slate-600" : "text-slate-400"}>{t.amountsNote}</p>
         </div>
+
+        <PricingAddOns language={language} isLight={isLight} />
 
         <section className="mt-6 space-y-4">
           <div className="grid gap-4 md:grid-cols-3 text-sm">
@@ -204,7 +195,7 @@ export default function PricingPage() {
                 isLight ? "text-slate-600" : "text-slate-300"
               }`}
             >
-              <span className={`font-semibold ${isLight ? "text-[#0B1220]" : "text-slate-100"}`}>
+              <span className={`font-semibold ${isLight ? "text-[#0b0b0d]" : "text-slate-100"}`}>
                 {t.cta.title}
               </span>{" "}
               {t.cta.description}
@@ -289,7 +280,7 @@ function PlanCard({
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className={`text-lg font-semibold ${isLight ? "text-[#0B1220]" : "text-slate-50"}`}>
+            <h2 className={`text-lg font-semibold ${isLight ? "text-[#0b0b0d]" : "text-slate-50"}`}>
               {title}
             </h2>
             <p className={`text-xs ${isLight ? "text-slate-600" : "text-slate-400"}`}>{description}</p>
@@ -307,12 +298,25 @@ function PlanCard({
 
         <div className="space-y-1">
           {typeof amount === "number" ? (
-            <div className={`text-3xl font-semibold ${isLight ? "text-orange-600" : "text-orange-400"}`}>
-              {amount} {currencySymbol}
-              <span className={`text-base font-medium align-baseline ${isLight ? "text-slate-600" : "text-slate-300"}`}>
-                {suffix}
-              </span>
-            </div>
+            <>
+              <div className={`text-3xl font-semibold tracking-tight ${isLight ? "text-[#141416]" : "text-white"}`}>
+                {COMMERCIAL_PREVIEW
+                  ? formatCurrencyAmount(amount, priceCurrency as Currency, language)
+                  : `${amount} ${currencySymbol}`}
+                <span className={`text-base font-medium align-baseline ${isLight ? "text-slate-600" : "text-slate-300"}`}>
+                  {suffix}
+                </span>
+              </div>
+              {COMMERCIAL_PREVIEW && billing === "yearly" && !showYearlyUnavailable && priceCurrency === "EUR" ? (
+                <div className={`text-xs ${isLight ? "text-slate-600" : "text-slate-300"}`} data-testid="pricing-monthly-equivalent">
+                  {MONTHLY_EQUIVALENT_LABEL[langKey(language)].replace(
+                    "{{amount}}",
+                    formatCurrencyAmount(monthlyEquivalent(amount), "EUR", language),
+                  )}{" "}
+                  · <span className={isLight ? "text-[#bb350d]" : "text-[#ff9a70]"}>{ANNUAL_SAVINGS_NOTE[langKey(language)]}</span>
+                </div>
+              ) : null}
+            </>
           ) : (
             <div className={`text-3xl font-semibold ${isLight ? "text-slate-500" : "text-slate-400"}`}>
               {tp.yearlyNotAvailableShort}
@@ -329,7 +333,7 @@ function PlanCard({
         <ul className={`mt-4 space-y-2 text-sm ${isLight ? "text-slate-800" : "text-slate-200"}`}>
           {features.map((f) => (
             <li key={f} className="flex items-start gap-2">
-              <span className="mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />
+              <Check className="mt-[2px] h-4 w-4 shrink-0 text-orange-600" strokeWidth={3} aria-hidden />
               <span>{f}</span>
             </li>
           ))}
@@ -351,7 +355,7 @@ function InfoCard({ title, text }: { title: string; text: string }) {
         isLight ? "border-slate-200 bg-slate-50/60" : "border-slate-700/80 bg-slate-900/40"
       }`}
     >
-      <div className={`text-sm font-medium ${isLight ? "text-[#0B1220]" : "text-slate-100"}`}>{title}</div>
+      <div className={`text-sm font-medium ${isLight ? "text-[#0b0b0d]" : "text-slate-100"}`}>{title}</div>
       <p className={`text-xs leading-relaxed ${isLight ? "text-slate-600" : "text-slate-300"}`}>{text}</p>
     </div>
   );

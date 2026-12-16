@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 
 export function legalDocumentLinkClass(isLight: boolean): string {
-  return isLight ? "text-[#f97316] hover:underline no-underline" : "text-emerald-400 hover:underline";
+  return isLight ? "text-[#f4511e] hover:underline no-underline" : "text-emerald-400 hover:underline";
 }
 
 type LegalDocumentLinkProps = Omit<LinkProps, "target" | "rel"> & {

@@ -119,15 +119,13 @@ describe("Company page Phase 2.1 copy", () => {
 });
 
 describe("CompanyPage Phase 2.1 layout boundaries", () => {
-  it("uses a compact hero platform panel without product screenshots in the hero", () => {
-    expect(companyPageSource).toContain("company-page__hero-platform");
-    expect(companyPageSource).toContain("t.hero.platformLabel");
+  it("UI.08: shows the two-screen product showcase (Business behind, POS in front) in the hero", () => {
     const heroSlice = companyPageSource.slice(
       companyPageSource.indexOf("Company Hero"),
       companyPageSource.indexOf("Trust strip"),
     );
+    expect(heroSlice).toContain("<HeroShowcase");
     expect(heroSlice).not.toContain("<img");
-    expect(heroSlice).not.toContain("screenshots/");
   });
 
   it("removes detailed product screenshots from the company page rendering", () => {
@@ -148,7 +146,9 @@ describe("CompanyPage Phase 2.1 layout boundaries", () => {
     expect(companyPageSource).toContain('id="products"');
     expect(companyPageSource).toContain("CONTACT_PATH");
     expect(companyPageSource).toContain("t.cta.ctaContact");
-    expect(companyPageSource).not.toContain("POS_LANDING_PATH");
+    // UI.08: product rows link to the public product pages.
+    expect(companyPageSource).toContain("POS_LANDING_PATH");
+    expect(companyPageSource).toContain("BUSINESS_LANDING_PATH");
     expect(companyPageSource).not.toContain("TechStackCardGrid");
   });
 

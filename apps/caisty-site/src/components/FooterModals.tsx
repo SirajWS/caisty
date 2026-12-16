@@ -13,7 +13,7 @@ function modalList(items: string[]) {
     <ul className="m-0 mt-1.5 space-y-1 ps-0 list-none">
       {items.map((item) => (
         <li key={item} className="flex gap-2.5">
-          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#f97316]" aria-hidden />
+          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#f4511e]" aria-hidden />
           <span>{item}</span>
         </li>
       ))}
@@ -60,13 +60,13 @@ export function FooterModals({ active, onClose, isLight, copy }: FooterModalsPro
         <div className="space-y-5">
           <div>
             <p className={`m-0 font-semibold ${isLight ? "text-slate-800" : "text-slate-100"}`}>{c.generalLabel}</p>
-            <a href="mailto:info@caisty.com" className="mt-1 inline-block font-semibold text-[#f97316] hover:text-[#ea580c] no-underline">
+            <a href="mailto:info@caisty.com" className="mt-1 inline-block font-semibold text-[#f4511e] hover:text-[#d94312] no-underline">
               info@caisty.com
             </a>
           </div>
           <div>
             <p className={`m-0 font-semibold ${isLight ? "text-slate-800" : "text-slate-100"}`}>{c.supportLabel}</p>
-            <a href="mailto:support@caisty.com" className="mt-1 inline-block font-semibold text-[#f97316] hover:text-[#ea580c] no-underline">
+            <a href="mailto:support@caisty.com" className="mt-1 inline-block font-semibold text-[#f4511e] hover:text-[#d94312] no-underline">
               support@caisty.com
             </a>
           </div>

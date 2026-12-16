@@ -32,8 +32,9 @@ function flattenCopy(value: unknown): string[] {
 
 describe("Phase 2 marketing chrome", () => {
   it("keeps mark branding and chrome in the site layout", () => {
-    expect(siteLayoutSource).toContain("caisty-company-mark-tight.png");
-    expect(siteLayoutSource).toContain("caisty-company-mark-dark-tight.png");
+    // UI.03 — official orange layered-C symbol replaces the legacy glossy marks.
+    expect(siteLayoutSource).toContain("/brand/caisty-symbol-square.svg");
+    expect(siteLayoutSource).not.toContain("caisty-company-mark-tight.png");
     expect(siteLayoutSource).toContain("mkt-brand");
     expect(siteLayoutSource).toContain("SaaS products & digital solutions");
     expect(siteLayoutSource).toContain("header");

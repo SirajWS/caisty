@@ -14,6 +14,7 @@ import {
   CONTACT_PATH,
   LEGAL_PATHS,
   POS_LANDING_PATH,
+  BUSINESS_LANDING_PATH,
   STAFF_LANDING_PATH,
 } from "../config/marketingRoutes";
 import { DesktopProductsNavMenu, MobileProductsNavMenu } from "../components/ProductsNavMenu";
@@ -22,8 +23,8 @@ import { DesktopProductsNavMenu, MobileProductsNavMenu } from "../components/Pro
  * Phase 1B.2 / 1C.4 — header uses mark PNG + HTML wordmark/tagline.
  * Light/dark marks swap via CSS on marketing-site--dark (no theme logic here).
  */
-const LOGO_MARK_LIGHT_SRC = "/branding/caisty-company-mark-tight.png";
-const LOGO_MARK_DARK_SRC = "/branding/caisty-company-mark-dark-tight.png";
+const LOGO_MARK_LIGHT_SRC = "/brand/caisty-symbol-square.svg";
+const LOGO_MARK_DARK_SRC = "/brand/caisty-symbol-square.svg";
 
 export default function SiteLayout() {
   const { theme } = useTheme();
@@ -285,7 +286,7 @@ export default function SiteLayout() {
                 <Link to={POS_LANDING_PATH} className={footerTextClass} style={footerMuted}>
                   {t.footer.productPosName}
                 </Link>
-                <Link to={`${COMPANY_HOME}#products`} className={footerTextClass} style={footerMuted}>
+                <Link to={BUSINESS_LANDING_PATH} className={footerTextClass} style={footerMuted}>
                   {productMenu.businessTitle}
                 </Link>
                 <Link to={STAFF_LANDING_PATH} className={`${footerTextClass} mkt-footer-soon`} style={footerMuted}>

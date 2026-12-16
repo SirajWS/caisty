@@ -56,7 +56,7 @@ export function previewFiscalConfigurationLabel(
   const country = normalizeCountry(countryCode);
   const entry = entryFor(country);
   if (country === "DE" && entry.fiscalProvider === "fiskaly") {
-    return "Caisty Fiscal Germany powered by Fiskaly";
+    return "Fiscal package Germany (planned)";
   }
   if (entry.status === "coming_soon" && entry.fiscalRequired) {
     return "Fiscal configuration coming soon";
