@@ -14,6 +14,7 @@ import { BillingPlansPanel } from "../components/billing/BillingPlansPanel";
 import { InvoicesSection } from "../components/billing/InvoicesSection";
 import { BillingFooter } from "../components/billing/BillingFooter";
 import { portalPageShell, portalPageSubtitle, portalPageTitle } from "../lib/portalUi";
+import { resolvePortalReturnBase } from "../lib/portalReturnBase";
 
 const PortalPlanBillingPage: React.FC = () => {
   const { customer, setCustomer } = usePortalOutlet();
@@ -71,9 +72,10 @@ const PortalPlanBillingPage: React.FC = () => {
     try {
       setError(null);
       setBusyBillingPortal(true);
-      const portalBase = import.meta.env.DEV
-          ? "http://localhost:5173"
-          : import.meta.env.VITE_PORTAL_BASE_URL || window.location.origin;
+      const portalBase = resolvePortalReturnBase(
+        import.meta.env.VITE_PORTAL_BASE_URL,
+        window.location.origin,
+      );
       const returnUrl = `${String(portalBase).replace(/\/+$/, "")}/portal/billing`;
       const url = await createStripeBillingPortalSession(returnUrl);
       window.location.href = url;

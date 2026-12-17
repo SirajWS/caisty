@@ -31,4 +31,17 @@ describe("getPosReleaseConfig", () => {
     expect(release.web.url).not.toContain(":5176");
     expect(release.web.url).not.toContain(":5174");
   });
+
+  it("desktop open URL honours VITE_POS_DESKTOP_OPEN_URL (isolated QA POS, FIX.02)", () => {
+    vi.stubEnv("VITE_POS_DESKTOP_OPEN_URL", "http://127.0.0.1:5274/pos");
+
+    expect(getPosReleaseConfig().desktop.openUrl).toBe("http://127.0.0.1:5274/pos");
+  });
+
+  it("desktop open URL keeps the dev default without an explicit target", () => {
+    vi.stubEnv("VITE_POS_DESKTOP_OPEN_URL", "");
+
+    const openUrl = getPosReleaseConfig().desktop.openUrl;
+    expect(openUrl).toBe(import.meta.env.DEV ? "http://localhost:5174/pos" : "caisty://open");
+  });
 });

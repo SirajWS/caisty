@@ -18,6 +18,7 @@ import {
   type PaidPlanContext,
 } from "../lib/checkoutPlanEligibility";
 import { LegalAgreementCheckbox } from "../components/LegalAgreementCheckbox";
+import { resolvePortalReturnBase } from "../lib/portalReturnBase";
 
 type PaymentMethod = "paypal" | "card";
 
@@ -252,12 +253,8 @@ const PortalCheckoutPage: React.FC = () => {
       const API_BASE = import.meta.env.VITE_CLOUD_API_URL ||
         (import.meta.env.DEV ? "http://localhost:3333" : "https://api.caisty.com");
 
-      const getPortalBaseUrl = () => {
-        if (import.meta.env.DEV) {
-          return "http://localhost:5173";
-        }
-        return import.meta.env.VITE_PORTAL_BASE_URL || window.location.origin;
-      };
+      const getPortalBaseUrl = () =>
+        resolvePortalReturnBase(import.meta.env.VITE_PORTAL_BASE_URL, window.location.origin);
 
       const portalBaseUrl = getPortalBaseUrl();
 

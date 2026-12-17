@@ -40,6 +40,9 @@ const DEFAULT_DESKTOP_PROTOCOL = "caisty";
 const DEFAULT_DEV_DESKTOP_OPEN_URL = "http://localhost:5174/pos";
 
 function resolveDesktopOpenUrl(protocol: string): string {
+  // FIX.02: an explicit target (e.g. the isolated QA POS) wins in every mode.
+  const explicit = env("VITE_POS_DESKTOP_OPEN_URL");
+  if (explicit) return explicit;
   if (import.meta.env.DEV) {
     return DEFAULT_DEV_DESKTOP_OPEN_URL;
   }
