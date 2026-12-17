@@ -269,7 +269,12 @@ function PlanCard({
 
   const amount = resolved?.amount;
   const priceCurrency = resolved?.currency ?? displayCurrency;
-  const saving = billing === "yearly" && !showYearlyUnavailable ? annualSavings(plan, priceCurrency as Currency) : null;
+  // UI.10: savings only with the approved preview prices; live yearly prices (149/299/349 EUR)
+  // are not aligned yet and would show uneven savings (e.g. 0.88 EUR for Pro).
+  const saving =
+    COMMERCIAL_PREVIEW && billing === "yearly" && !showYearlyUnavailable
+      ? annualSavings(plan, priceCurrency as Currency)
+      : null;
   const suffix =
     showYearlyUnavailable || billing === "monthly"
       ? tp.priceMonthlySuffix
