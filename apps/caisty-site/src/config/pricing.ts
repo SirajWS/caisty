@@ -46,7 +46,7 @@ export function devicesLabelForPlan(
 
 /**
  * UI.07 — founder-approved EUR conditions (2026-12-16). Backend (cloud-api
- * TRIAL_DAYS=30, yearly 149/299/349) and Stripe prices are NOT aligned yet, so the
+ * yearly 149/299/349) and Stripe prices are NOT aligned yet, so the
  * approved conditions are only presented when the build sets
  * VITE_PRICING_PREVIEW=1 (isolated design review). Normal builds keep the
  * backend-aligned values so no public offer differs from what checkout charges.
@@ -59,7 +59,9 @@ export const APPROVED_EUR_PRICING = {
   business: { monthly: 34.99, yearly: 359.88 },
 } as const;
 export const APPROVED_TRIAL_DAYS = 60;
-const LIVE_TRIAL_DAYS = 30;
+// QA-043 (FIX.03A): the 60-day trial is live (backend TRIAL_DAYS = 60); only
+// the approved yearly prices stay behind COMMERCIAL_PREVIEW.
+const LIVE_TRIAL_DAYS = 60;
 
 export const PRICING: Record<
   Currency,

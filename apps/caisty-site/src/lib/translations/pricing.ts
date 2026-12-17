@@ -10,7 +10,7 @@ const pricingLocales = {
     trial: {
       badge: "TESTLIZENZ",
       title: "Du startest immer mit einer",
-      daysLabel: "30-Tage-Testlizenz",
+      daysLabel: "60-Tage-Testlizenz",
       description:
         " (Funktionsumfang wie Starter, 1 Gerät). Keine Zahlungsdaten erforderlich – wenn dir Caisty gefällt, wählst du danach einfach Starter, Pro oder Business.",
       cta: "Kostenlos starten",
@@ -100,7 +100,7 @@ const pricingLocales = {
     trial: {
       badge: "TRIAL LICENSE",
       title: "You always start with a",
-      daysLabel: "30-day trial license",
+      daysLabel: "60-day trial license",
       description:
         " (same scope as Starter, 1 device). No payment details required — if Caisty fits you, pick Starter, Pro or Business afterwards.",
       cta: "Start free",
@@ -190,7 +190,7 @@ const pricingLocales = {
     trial: {
       badge: "LICENCE D'ESSAI",
       title: "Vous commencez toujours avec une",
-      daysLabel: "licence d'essai de 30 jours",
+      daysLabel: "licence d'essai de 60 jours",
       description:
         " (même périmètre que Starter, 1 appareil). Aucun moyen de paiement requis — si Caisty vous convient, choisissez Starter, Pro ou Business ensuite.",
       cta: "Commencer gratuitement",
@@ -280,7 +280,7 @@ const pricingLocales = {
     trial: {
       badge: "ترخيص تجريبي",
       title: "تبدأ دائماً بـ",
-      daysLabel: "ترخيص تجريبي لمدة 30 يومًا",
+      daysLabel: "ترخيص تجريبي لمدة 60 يومًا",
       description:
         " (نفس نطاق Starter، جهاز واحد). لا حاجة لبيانات الدفع — إذا ناسبك Caisty، اختر Starter أو Pro أو Business لاحقاً.",
       cta: "ابدأ مجاناً",

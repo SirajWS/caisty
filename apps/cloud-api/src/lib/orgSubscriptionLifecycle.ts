@@ -21,13 +21,14 @@ import {
   type LifecycleAction,
   type LifecyclePlan,
   type LifecycleRecord,
+  TRIAL_DAYS,
 } from "./subscriptionLifecycle.js";
 
 export const SUBSCRIPTION_LIFECYCLE_STORAGE_PROBE = sql`
   SELECT (to_regclass('public.org_subscription_lifecycle') IS NOT NULL
       AND to_regclass('public.org_subscription_lifecycle_events') IS NOT NULL) AS ok`;
 
-/** Global switch for the self-service 30-day trial path (default off). */
+/** Global switch for the self-service TRIAL_DAYS trial path (default off). */
 export const SUBSCRIPTION_LIFECYCLE_ENV = "CAISTY_SUBSCRIPTION_LIFECYCLE";
 
 type Exec = (query: ReturnType<typeof sql>) => Promise<unknown>;
@@ -304,7 +305,7 @@ export async function applyOrgSubscriptionLifecycleAction(input: {
 }
 
 /**
- * Self-service 30-day trial (Business Portal), enforced from the start. Runs on
+ * Self-service TRIAL_DAYS trial (Business Portal), enforced from the start. Runs on
  * the caller's executor so it can share the transaction that issues the trial
  * licence. Returns "exists" when the organization already has a lifecycle
  * (one trial per organization).
@@ -318,7 +319,7 @@ export async function insertSelfServiceTrialLifecycle(
   if (!t.ok) throw new Error(t.message);
   const next = { ...t.next, enforced: true };
   const written = rowsOf(
-    await run(insertStatement(next, "start_trial", "self_service", "Self-service 30-day free trial started in the Business Portal.", null)),
+    await run(insertStatement(next, "start_trial", "self_service", `Self-service ${TRIAL_DAYS}-day free trial started in the Business Portal.`, null)),
   );
   return written.length > 0 ? "created" : "exists";
 }

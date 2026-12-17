@@ -73,7 +73,7 @@ beforeAll(async () => {
 afterAll(() => app.close());
 
 function expiredTrial(enforced: boolean): LifecycleRecord {
-  const r = applyLifecycleAction(null, { action: "start_trial" }, { orgId: ORG, now: new Date(Date.now() - 40 * DAY_MS) });
+  const r = applyLifecycleAction(null, { action: "start_trial" }, { orgId: ORG, now: new Date(Date.now() - 70 * DAY_MS) }); // past the 60-day trial + 3-day grace (QA-043)
   if (!r.ok) throw new Error(r.message);
   return { ...r.next, enforced, revision: 4 };
 }

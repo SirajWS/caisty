@@ -14,7 +14,7 @@ import {
 } from "../subscriptionLifecycle.js";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const T0 = new Date("2026-03-20T22:30:00.000Z"); // DST change in Europe within the next 30 days
+const T0 = new Date("2026-03-20T22:30:00.000Z"); // DST change in Europe within the trial window
 const at = (days: number, from = T0) => new Date(from.getTime() + days * DAY_MS);
 
 function trial(enforced = true): LifecycleRecord {
@@ -27,11 +27,11 @@ function act(rec: LifecycleRecord | null, input: Parameters<typeof applyLifecycl
   return applyLifecycleAction(rec, input, { orgId: ORG, now });
 }
 
-describe("30-day trial window (UTC)", () => {
-  it("is exactly 30 × 24 hours regardless of DST", () => {
+describe("60-day trial window (UTC, QA-043)", () => {
+  it("is exactly 60 × 24 hours regardless of DST", () => {
     const w = computeTrialWindow(T0);
-    expect(w.trialEndsAt.getTime() - w.trialStartedAt.getTime()).toBe(720 * 60 * 60 * 1000);
-    expect(w.trialEndsAt.toISOString()).toBe("2026-04-19T22:30:00.000Z");
+    expect(w.trialEndsAt.getTime() - w.trialStartedAt.getTime()).toBe(1440 * 60 * 60 * 1000);
+    expect(w.trialEndsAt.toISOString()).toBe("2026-05-19T22:30:00.000Z");
   });
 
   it("start_trial creates a trialing trial-plan record, not enforced by default", () => {
@@ -39,7 +39,7 @@ describe("30-day trial window (UTC)", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.next).toMatchObject({ state: "trialing", plan: "trial", enforced: false });
-    expect(r.next.trialEndsAt?.toISOString()).toBe("2026-04-19T22:30:00.000Z");
+    expect(r.next.trialEndsAt?.toISOString()).toBe("2026-05-19T22:30:00.000Z");
   });
 
   it("the trial is available once per organization", () => {
@@ -57,12 +57,12 @@ describe("entitlement over time (enforced)", () => {
   it("trialing → warning in the last 7 days → trial_grace 3 days → expired (blocked)", () => {
     const rec = trial();
     const day1 = evaluateEntitlement(rec, at(1));
-    expect(day1).toMatchObject({ state: "trialing", newSalesAllowed: true, warning: false, daysRemaining: 32, seatLimit: 1 });
-    expect(evaluateEntitlement(rec, at(24))).toMatchObject({ state: "trialing", warning: true, reasonCode: "trial_ending" });
-    expect(evaluateEntitlement(rec, at(30))).toMatchObject({ state: "trial_grace", newSalesAllowed: true, warning: true, reasonCode: "trial_grace" });
-    const end = evaluateEntitlement(rec, at(33));
+    expect(day1).toMatchObject({ state: "trialing", newSalesAllowed: true, warning: false, daysRemaining: 62, seatLimit: 1 });
+    expect(evaluateEntitlement(rec, at(54))).toMatchObject({ state: "trialing", warning: true, reasonCode: "trial_ending" });
+    expect(evaluateEntitlement(rec, at(60))).toMatchObject({ state: "trial_grace", newSalesAllowed: true, warning: true, reasonCode: "trial_grace" });
+    const end = evaluateEntitlement(rec, at(63));
     expect(end).toMatchObject({ state: "expired", newSalesAllowed: false, wouldBlockNewSales: true, reasonCode: "trial_expired", daysRemaining: null });
-    expect(end.salesAllowedUntil).toBe(at(33).toISOString());
+    expect(end.salesAllowedUntil).toBe(at(63).toISOString());
     // read access and sync are never part of the decision
     expect(end.readAccess).toBe(true);
     expect(end.syncCompletedSales).toBe(true);
@@ -70,12 +70,12 @@ describe("entitlement over time (enforced)", () => {
 
   it("boundary: one millisecond before the end of grace is still allowed", () => {
     const rec = trial();
-    expect(evaluateEntitlement(rec, new Date(at(33).getTime() - 1)).newSalesAllowed).toBe(true);
-    expect(evaluateEntitlement(rec, at(33)).newSalesAllowed).toBe(false);
+    expect(evaluateEntitlement(rec, new Date(at(63).getTime() - 1)).newSalesAllowed).toBe(true);
+    expect(evaluateEntitlement(rec, at(63)).newSalesAllowed).toBe(false);
   });
 
   it("not enforced: reports the state but never blocks", () => {
-    const e = evaluateEntitlement(trial(false), at(40));
+    const e = evaluateEntitlement(trial(false), at(70));
     expect(e).toMatchObject({ state: "expired", enforced: false, newSalesAllowed: true, wouldBlockNewSales: true });
   });
 

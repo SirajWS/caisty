@@ -5,7 +5,7 @@
  * (fictional demo business "Olivia Bistro" / demo register), stored as WebP in
  * /public/screenshots/ui08 with 800 / 1600 px variants.
  *
- * Commercial safety: trial days come from TRIAL_DAYS (30 in public builds,
+ * Commercial safety: trial days come from TRIAL_DAYS (60 since QA-043,
  * 60 only in the pricing preview). The provisional fiscal price is rendered
  * only when VITE_PRICING_PREVIEW=1; normal builds drop it at compile time.
  */

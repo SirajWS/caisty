@@ -102,7 +102,7 @@ export async function registerPortalTrialLicenseRoutes(app: FastifyInstance) {
         };
       }
 
-      // WAVE2-A: 30-day Free Trial via the subscription lifecycle (058), only
+      // WAVE2-A: Free Trial (TRIAL_DAYS) via the subscription lifecycle (058), only
       // when CAISTY_SUBSCRIPTION_LIFECYCLE=on. The lifecycle (enforced) decides
       // when new sales stop; the licence gets no valid_until, so an ended trial
       // never hard-locks the register or pauses sync of completed sales.
@@ -142,7 +142,7 @@ export async function registerPortalTrialLicenseRoutes(app: FastifyInstance) {
             orgId,
             licenseId: row.id,
             type: "created",
-            metadata: { source: "portal_trial", customerId, lifecycle: "trial_30_days" },
+            metadata: { source: "portal_trial", customerId, lifecycle: `trial_${TRIAL_DAYS}_days` },
           });
           return { exists: false as const, license: row };
         });

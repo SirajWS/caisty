@@ -1,5 +1,5 @@
 /**
- * WAVE2-A — subscription lifecycle and 30-day Free Trial (pure state machine).
+ * WAVE2-A — subscription lifecycle and Free Trial (TRIAL_DAYS) (pure state machine).
  *
  * Design: Caisty-Pos docs/WAVE2-A-SUBSCRIPTION-DESIGN.md. No I/O here.
  *
@@ -9,12 +9,12 @@
  * communicated end date plus a grace period (or an explicit admin suspension).
  * Sync of completed sales, history and read access are never affected.
  *
- * All instants are UTC (Date / epoch ms). The trial is exactly 30 × 24 hours.
+ * All instants are UTC (Date / epoch ms). The trial is exactly TRIAL_DAYS × 24 hours.
  */
 import { maxDevicesForPlan } from "../config/licensePlans.js";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
-export const TRIAL_DAYS = 30;
+export const TRIAL_DAYS = 60; // QA-043 (FIX.03A): 60-day Core trial
 export const TRIAL_DURATION_MS = TRIAL_DAYS * DAY_MS;
 export const TRIAL_GRACE_DAYS = 3;
 export const PAYMENT_GRACE_DAYS = 7;
