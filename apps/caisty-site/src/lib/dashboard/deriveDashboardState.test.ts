@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { deriveDashboardState, countOnlineDevices } from "./deriveDashboardState";
 import { financialCurrencyScope } from "../portal/financialCurrencyScope";
 import { getPosReleaseConfig } from "../../config/posConfig";
@@ -310,7 +310,16 @@ describe("deriveDashboardState", () => {
     expect(state.businessName).toBe("Demo Shop");
   });
 
+  // UI.10: the activity feed keeps invoices from the last 90 days relative to Date.now().
+  // These fixtures use fixed July 2026 dates, so the clock must be pinned; otherwise the
+  // test silently starts failing once the real date moves past the 90-day window.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("sorts recent activity newest first", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-07-05T12:00:00Z"));
     const state = deriveDashboardState(
       deriveInput(
         makeData({
@@ -326,6 +335,24 @@ describe("deriveDashboardState", () => {
     expect(new Date(state.activities[0].at).getTime()).toBeGreaterThan(
       new Date(state.activities[1].at).getTime(),
     );
+  });
+
+  it("keeps invoices inside the 90-day activity window and drops older ones (clock-pinned)", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-17T12:00:00Z"));
+    const state = deriveDashboardState(
+      deriveInput(
+        makeData({
+          invoices: [
+            invoice("inside", "2026-09-20T12:00:00Z", "paid"), // 88 days old
+            invoice("outside", "2026-09-17T11:00:00Z", "paid"), // just over 90 days old
+          ],
+        }),
+      ),
+    );
+    const ids = state.activities.map((a) => a.id);
+    expect(ids).toContain("inv-inside");
+    expect(ids).not.toContain("inv-outside");
   });
 
   it("excludes offline devices and stale invoices from activity feed", () => {
