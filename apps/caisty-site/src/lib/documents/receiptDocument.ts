@@ -157,9 +157,7 @@ export function exportReceiptPdf(input: ReceiptDocumentInput): void {
     [labels.colDevice, dash],
   ]);
 
-  if (receipt.fiscalStatus.trim().toLowerCase() === "pending") {
-    pdf.drawMutedNote(labels.fiscalPendingNote);
-  }
+  // F-06 — Core 1.0 has no fiscalisation: no "Fiscalization pending" note.
 
   pdf.drawSectionTitle(labels.itemsTitle);
   pdf.drawTable({

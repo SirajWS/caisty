@@ -101,7 +101,8 @@ function deriveHealth(input: DeriveDashboardInput): DashboardHealth {
   const profileDone = isStepCompanyDone(data.business);
   const deviceDone = isStepInstallDone(data.devices.length);
   const cloudDone = !data.error && !data.loading;
-  const fiscalDone = !fiscal.fiscalRequired || fiscal.isActive;
+  // F-06 — Core 1.0: no fiscal step to complete once the country is known.
+  const fiscalDone = Boolean(data.business?.country);
 
   const items: DashboardHealthItem[] = [
     {
@@ -132,7 +133,7 @@ function deriveHealth(input: DeriveDashboardInput): DashboardHealth {
       id: "fiscal",
       label: h.healthFiscal,
       done: fiscalDone,
-      tone: fiscalDone ? "ok" : fiscal.fiscalRequired ? "attention" : "ok",
+      tone: fiscalDone ? "ok" : "unknown",
     },
   ];
 
@@ -371,18 +372,16 @@ function deriveStoreStatus(input: DeriveDashboardInput): LiveStoreStatusItem[] {
   let fiscalTone: LiveStoreStatusItem["tone"] = "unknown";
   if (!data.business?.country) {
     fiscalValue = l.unknown;
-  } else if (!fiscal.fiscalRequired) {
-    fiscalValue = input.t.pos.statusNotRequired;
-    fiscalTone = "ok";
   } else if (fiscal.isActive) {
     fiscalValue = input.t.pos.statusActive;
     fiscalTone = "ok";
-  } else if (fiscal.isPendingSetup) {
-    fiscalValue = input.t.pos.statusPending;
-    fiscalTone = "attention";
+  } else if (!fiscal.fiscalRequired) {
+    fiscalValue = input.t.pos.statusFiscalNotRequired;
+    fiscalTone = "ok";
   } else {
-    fiscalValue = input.t.pos.statusIncomplete;
-    fiscalTone = "action_required";
+    // F-06 — never "pending"/"incomplete": certified fiscalisation follows later.
+    fiscalValue = input.t.pos.statusFiscalNotAvailable;
+    fiscalTone = "unknown";
   }
 
   const cloudConnected = !data.error && !data.loading;

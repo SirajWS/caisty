@@ -34,8 +34,8 @@ export function previewFiscalStatus(countryCode: string | null): PreviewFiscalSt
   const entry = entryFor(normalizeCountry(countryCode));
   if (!entry.fiscalRequired) return "not_required";
   if (entry.fiscalProvider === "fiskaly") return "pending_setup";
-  if (entry.status === "coming_soon") return "required_coming_soon";
-  return "required";
+  // F-06 — mirrors the Cloud rule: no blocking "required" state in Core 1.0.
+  return "required_coming_soon";
 }
 
 export function previewFiscalProviderKey(countryCode: string | null): string {

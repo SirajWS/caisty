@@ -14,24 +14,35 @@ const LANGS = { en: portalEn, de: portalDe, fr: portalFr, ar: portalAr } as cons
 // Real QA organization configurations (staging, 2026-12-09).
 const TUNISIA = { fiscalRequired: false, fiscalStatus: "not_required", providerType: "none", fiscalProvider: "none" };
 const GERMANY = { fiscalRequired: true, fiscalStatus: "pending_setup", providerType: "api_service", fiscalProvider: "fiskaly" };
+// F-06 — Germany after migration 060 (no provider, required later, not blocking).
+const GERMANY_CORE1 = { fiscalRequired: true, fiscalStatus: "required_coming_soon", providerType: "none", fiscalProvider: "none" };
 const ACTIVE = { fiscalRequired: true, fiscalStatus: "active", providerType: "api_service", fiscalProvider: "fiskaly" };
 
 describe("receipt panel fiscal state from the organization configuration", () => {
-  it("distinguishes not activated, pending setup, active and unavailable", () => {
+  it("distinguishes standard receipts, active and unavailable (F-06: Germany pending → standard)", () => {
     expect(resolveFiscalPresentationState(fiscalConfigFromBusiness(TUNISIA as never))).toBe("non_fiscal");
-    expect(resolveFiscalPresentationState(fiscalConfigFromBusiness(GERMANY as never))).toBe("setup_pending");
+    expect(resolveFiscalPresentationState(fiscalConfigFromBusiness(GERMANY as never))).toBe("non_fiscal");
+    expect(resolveFiscalPresentationState(fiscalConfigFromBusiness(GERMANY_CORE1 as never))).toBe("non_fiscal");
     expect(resolveFiscalPresentationState(fiscalConfigFromBusiness(ACTIVE as never))).toBe("active");
     expect(resolveFiscalPresentationState(UNAVAILABLE_FISCAL_CONFIG)).toBe("unavailable");
     expect(resolveFiscalPresentationState(fiscalConfigFromBusiness(null))).toBe("unavailable");
   });
 
-  it("a fiscal-required organization never gets the non-fiscal wording", () => {
+  it("F-06: Germany in Core 1.0 shows the neutral standard-receipt wording, never pending or not signed", () => {
     for (const t of Object.values(LANGS)) {
-      for (const config of [fiscalConfigFromBusiness(GERMANY as never), UNAVAILABLE_FISCAL_CONFIG]) {
+      for (const config of [fiscalConfigFromBusiness(GERMANY as never), fiscalConfigFromBusiness(GERMANY_CORE1 as never)]) {
         const p = presentFiscalStatus({ config, storedStatus: "pending", labels: t.fiscalStatus });
-        expect(p.label).not.toBe(t.fiscalStatus.nonFiscal);
-        expect(p.note).not.toBe(t.fiscalStatus.nonFiscalNote);
+        expect(p.label).toBe(t.fiscalStatus.nonFiscal);
+        expect(p.label).not.toBe(t.fiscalStatus.setupPending);
       }
+    }
+    expect(portalEn.fiscalStatus.nonFiscal.toLowerCase()).not.toContain("not fiscally signed");
+  });
+
+  it("an unavailable configuration never gets the standard-receipt wording", () => {
+    for (const t of Object.values(LANGS)) {
+      const p = presentFiscalStatus({ config: UNAVAILABLE_FISCAL_CONFIG, storedStatus: "pending", labels: t.fiscalStatus });
+      expect(p.label).not.toBe(t.fiscalStatus.nonFiscal);
     }
   });
 

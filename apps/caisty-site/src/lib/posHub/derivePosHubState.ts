@@ -197,23 +197,24 @@ function deriveReadiness(
   const deviceDone = isStepInstallDone(devices.length);
   const cloudDone = !data.error && !data.loading;
 
-  const fiscalDone =
-    !fiscalVisibility.fiscalRequired || fiscalVisibility.isActive;
+  // QA-036 / F-06 — Core 1.0 has no fiscalisation and blocks no country: the
+  // fiscal step never claims "Ready". Known country → "Not required" (or "Not
+  // available yet" where a certified integration will follow); an unknown
+  // country is "Not configured" and does not count as done.
+  const countryKnown = Boolean(business?.country);
+  const fiscalDone = countryKnown;
 
   function fiscalStatus(): { label: string; tone: PosHubTone } {
-    if (!business?.country) {
+    if (!countryKnown) {
       return { label: p.statusNotConfigured, tone: "unknown" };
-    }
-    if (!fiscalVisibility.fiscalRequired) {
-      return { label: p.statusNotRequired, tone: "ok" };
     }
     if (fiscalVisibility.isActive) {
       return { label: p.statusActive, tone: "ok" };
     }
-    if (fiscalVisibility.isPendingSetup) {
-      return { label: p.statusPending, tone: "attention" };
+    if (!fiscalVisibility.fiscalRequired) {
+      return { label: p.statusFiscalNotRequired, tone: "ok" };
     }
-    return { label: p.statusIncomplete, tone: "action_required" };
+    return { label: p.statusFiscalNotAvailable, tone: "unknown" };
   }
 
   const fiscal = fiscalStatus();
@@ -307,18 +308,8 @@ function deriveNotifications(
     });
   }
 
-  if (
-    fiscalVisibility.fiscalRequired &&
-    !fiscalVisibility.isActive &&
-    data.business?.country
-  ) {
-    items.push({
-      id: "fiscal",
-      tone: "attention",
-      message: p.notifyFiscalMissing,
-      href: "/portal/business",
-    });
-  }
+  // F-06 — no "complete your Fiscal Pack" call to action in Core 1.0: there is
+  // nothing the customer could complete.
 
   const offlineDevice = data.devices.find(
     (d) => (d.status ?? "").toLowerCase() === "offline",

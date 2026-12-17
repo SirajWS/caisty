@@ -95,13 +95,10 @@ export function resolveFiscalPresentationState(
   const required = config.fiscalRequired === true;
 
   if (status === "active" && hasUsableProvider(config)) return "active";
-  if (status === "pending_setup") return required ? "setup_pending" : "non_fiscal";
-  if (status === "required" || status === "required_coming_soon" || status === "error") {
-    return "required_unavailable";
-  }
-  // An "active" status without a usable provider, or an unknown status, is only
-  // meaningful if a fiscal integration is required; it cannot then be in use.
-  if (required) return "required_unavailable";
+  // F-06 — Core 1.0 ships no fiscal adapter. Without an active integration a
+  // receipt is a standard receipt, whether or not the country will require
+  // certified fiscalisation later: no "pending" or "not signed" wording.
+  if (status === "error" && required) return "required_unavailable";
   return "non_fiscal";
 }
 

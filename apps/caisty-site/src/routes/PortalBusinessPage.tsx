@@ -77,6 +77,15 @@ const PortalBusinessPage: React.FC = () => {
 
       <FiscalSummary fields={business.fiscalSummary} title={c.sectionFiscalSummary} />
 
+      {/* F-06 — Core 1.0: one neutral note for Germany (never on receipts). */}
+      {data.business?.country === "DE" ? (
+        <section className="dashboard-panel dashboard-panel--wide" data-testid="business-de-tse-info">
+          <p className="dashboard-muted" style={{ margin: 0 }}>
+            {c.germanyTseInfo}
+          </p>
+        </section>
+      ) : null}
+
       <BusinessFooter links={footerLinks} isLight={isLight} />
     </div>
   );

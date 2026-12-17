@@ -184,8 +184,8 @@ export function buildReceiptDetailPdfModel(input: {
     paymentLabels,
   );
   const fiscalStatus = formatStatusLabel(receipt.fiscalStatus, dash);
-  const showFiscalPending =
-    receipt.fiscalStatus.trim().toLowerCase() === "pending";
+  // F-06 — Core 1.0 has no fiscalisation: never print "Fiscalization pending".
+  const showFiscalPending = false;
 
   const activity = (detail.timeline ?? [])
     .slice()

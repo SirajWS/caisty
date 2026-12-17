@@ -73,7 +73,15 @@ export function PosLaunchChecklist({
                 {item.label}
               </Link>
             )}
-            <span className="pos-checklist-status">{loading ? dash : item.done ? p.statusReady : p.statusIncomplete}</span>
+            <span className="pos-checklist-status">
+              {loading
+                ? dash
+                : item.id === "fiscal" && "statusLabel" in item
+                  ? item.statusLabel
+                  : item.done
+                    ? p.statusReady
+                    : p.statusIncomplete}
+            </span>
           </li>
         ))}
       </ul>

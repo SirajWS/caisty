@@ -424,7 +424,7 @@ describe("buildOrderDetailPdfModel", () => {
 });
 
 describe("buildReceiptDetailPdfModel", () => {
-  it("includes items, totals, fiscal pending and print stats", async () => {
+  it("includes items, totals and print stats; no fiscal pending note (F-06)", async () => {
     const { buildReceiptDetailPdfModel } = await import(
       "./buildReceiptDetailPdfModel"
     );
@@ -490,7 +490,7 @@ describe("buildReceiptDetailPdfModel", () => {
       },
     });
 
-    expect(model.showFiscalPending).toBe(true);
+    expect(model.showFiscalPending).toBe(false);
     expect(model.products.body[0]?.[0]).toBe("Pizza");
     expect(model.printStats.find(([k]) => k === "Reprint requests")?.[1]).toBe(
       "2",

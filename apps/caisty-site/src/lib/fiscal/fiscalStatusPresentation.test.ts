@@ -45,22 +45,22 @@ describe("FISCAL.STATUS.1 state resolution", () => {
     expect(resolveFiscalPresentationState(NON_FISCAL)).toBe("non_fiscal");
   });
 
-  it("a required integration that is not usable is unavailable", () => {
-    expect(resolveFiscalPresentationState(REQUIRED_SOON)).toBe("required_unavailable");
+  it("F-06: without an active integration a required country gets standard receipts; only an error is unavailable", () => {
+    expect(resolveFiscalPresentationState(REQUIRED_SOON)).toBe("non_fiscal");
     expect(
       resolveFiscalPresentationState({ fiscalRequired: true, fiscalStatus: "required" }),
-    ).toBe("required_unavailable");
+    ).toBe("non_fiscal");
     expect(
       resolveFiscalPresentationState({ fiscalRequired: true, fiscalStatus: "error", providerType: "api_service" }),
     ).toBe("required_unavailable");
     // "active" without a usable provider cannot be an active integration.
     expect(
       resolveFiscalPresentationState({ fiscalRequired: true, fiscalStatus: "active", providerType: "none" }),
-    ).toBe("required_unavailable");
+    ).toBe("non_fiscal");
   });
 
-  it("setup in progress and active are separate states", () => {
-    expect(resolveFiscalPresentationState(SETUP_PENDING)).toBe("setup_pending");
+  it("F-06: a pending setup is a standard receipt (Core 1.0 has no fiscal adapter); active stays active", () => {
+    expect(resolveFiscalPresentationState(SETUP_PENDING)).toBe("non_fiscal");
     expect(resolveFiscalPresentationState(ACTIVE)).toBe("active");
   });
 });
@@ -72,24 +72,26 @@ describe("FISCAL.STATUS.1 presentation of the stored pending status", () => {
   it("International Edition (no integration): neutral wording, never 'pending'", () => {
     const p = present(null, "pending");
     expect(p.state).toBe("non_fiscal");
-    expect(p.label).toBe("Not fiscally signed — no fiscal module activated");
+    expect(p.label).toBe("Standard receipt");
     expect(p.label.toLowerCase()).not.toContain("pending");
+    expect(`${p.label} ${p.note ?? ""}`.toLowerCase()).not.toContain("not fiscally signed");
     expect(p.tone).toBe("neutral");
     expect(p.storedStatus).toBe("pending"); // stored value is untouched
     expect(present(NON_FISCAL, "pending").state).toBe("non_fiscal");
   });
 
-  it("required but unavailable", () => {
+  it("F-06: required later (e.g. Germany) — standard receipt, no 'not available' wording on the receipt", () => {
     const p = present(REQUIRED_SOON, "pending");
-    expect(p.state).toBe("required_unavailable");
-    expect(p.label).toBe(L.requiredUnavailable);
-    expect(p.note).toBe(L.requiredUnavailableNote);
+    expect(p.state).toBe("non_fiscal");
+    expect(p.label).toBe(L.nonFiscal);
+    expect(p.note).not.toBe(L.requiredUnavailableNote);
   });
 
-  it("setup pending", () => {
+  it("F-06: pending setup — standard receipt, never 'setup pending'", () => {
     const p = present(SETUP_PENDING, "pending");
-    expect(p.state).toBe("setup_pending");
-    expect(p.label).toBe(L.setupPending);
+    expect(p.state).toBe("non_fiscal");
+    expect(p.label).toBe(L.nonFiscal);
+    expect(p.label).not.toBe(L.setupPending);
   });
 
   it("active integration shows the real stored status", () => {

@@ -87,3 +87,51 @@ describe("derivePosHubState", () => {
     expect(state.summary.devicesShortLabel).toBe(portalEn.pos.summaryNoDevices);
   });
 });
+
+describe("F-06 / QA-036 fiscal checklist item", () => {
+  const derive = (business: Record<string, unknown> | null) =>
+    derivePosHubState({
+      data: {
+        licenses: [],
+        devices: [],
+        invoices: [],
+        business: business as never,
+        customer: baseCustomer,
+        loading: false,
+        error: false,
+        lastSyncedAt: new Date(),
+      },
+      release,
+      t: portalEn,
+      environmentLabel: "production",
+    });
+  const fiscalItem = (business: Record<string, unknown> | null) =>
+    derive(business).readiness.find((item) => item.id === "fiscal");
+
+  it("Germany: 'Not available yet', not blocking, never 'Ready' or 'Pending'", () => {
+    for (const fiscalStatus of ["required_coming_soon", "pending_setup", "required"]) {
+      const item = fiscalItem({ country: "DE", fiscalRequired: true, fiscalStatus });
+      expect(item?.statusLabel).toBe(portalEn.pos.statusFiscalNotAvailable);
+      expect(item?.statusLabel).not.toBe(portalEn.pos.statusReady);
+      expect(item?.statusLabel).not.toBe(portalEn.pos.statusPending);
+      expect(item?.tone).not.toBe("action_required");
+    }
+  });
+
+  it("country without a fiscal requirement: 'Not required'", () => {
+    const item = fiscalItem({ country: "TN", fiscalRequired: false, fiscalStatus: "not_required" });
+    expect(item?.statusLabel).toBe(portalEn.pos.statusFiscalNotRequired);
+    expect(item?.done).toBe(true);
+  });
+
+  it("unknown country never silently counts as ready", () => {
+    const item = fiscalItem(null);
+    expect(item?.done).toBe(false);
+    expect(item?.statusLabel).toBe(portalEn.pos.statusNotConfigured);
+  });
+
+  it("no 'complete your Fiscal Pack' notification", () => {
+    const state = derive({ country: "DE", fiscalRequired: true, fiscalStatus: "required_coming_soon" });
+    expect(JSON.stringify(state)).not.toContain(portalEn.pos.notifyFiscalMissing);
+  });
+});

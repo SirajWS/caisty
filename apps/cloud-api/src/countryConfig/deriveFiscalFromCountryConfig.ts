@@ -13,8 +13,10 @@ export function initialFiscalStatusFromConfig(
 ): FiscalStatusInternal {
   if (!entry.fiscalRequired) return "not_required";
   if (entry.fiscalProvider === "fiskaly") return "pending_setup";
-  if (entry.status === "coming_soon") return "required_soon";
-  return "required";
+  // F-06 — Core 1.0 (International Edition) blocks no country: a country that
+  // requires certified fiscalisation but has no provider yet is "required soon"
+  // (shown as not available yet), never a blocking "required".
+  return "required_soon";
 }
 
 export function initialFiscalProviderFromConfig(
