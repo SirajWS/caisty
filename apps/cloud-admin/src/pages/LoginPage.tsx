@@ -7,6 +7,7 @@ import type { AuthUser } from "../auth/AuthContext";
 import { Eye, EyeOff, Moon, Sun } from "lucide-react";
 import { useTheme } from "../theme/ThemeContext";
 import { Button } from "../components/ui";
+import { demoLoginEmail } from "../lib/demoLogin";
 const ADMIN_MARK_LIGHT_SRC = "/brand/caisty-symbol-square.svg";
 const ADMIN_MARK_DARK_SRC = "/brand/caisty-symbol-square.svg";
 
@@ -29,6 +30,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  const demoEmail = demoLoginEmail(import.meta.env);
   const sessionReason = new URLSearchParams(location.search).get("session");
   const sessionNotice =
     sessionReason === "password-changed"
@@ -169,12 +171,12 @@ export default function LoginPage() {
               Forgot password?
             </Link>
 
-            {import.meta.env.DEV ? (
+            {demoEmail ? (
               <Button
                 variant="secondary"
                 type="button"
                 onClick={() => {
-                  setEmail("siraj@caisty.com");
+                  setEmail(demoEmail);
                 }}
                 style={{ fontSize: 11, padding: "4px 8px" }}
               >
