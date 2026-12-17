@@ -784,7 +784,7 @@ const landingLocales = {
   de: {
     hero: {
       badge: "Caisty POS — Gastronomie, Einzelhandel & mehr",
-      title: "Die moderne Kassensoftware für Gastronomie und Einzelhandel.",
+      title: "Die moderne Kassensoftware für Gastronomie und\u00a0Einzelhandel.",
       description:
         "Für Restaurants, Cafés, Fast Food, Bäckereien und den Einzelhandel: Verkauf, Bestellungen, Tische, Inventar und Auswertungen in einer Oberfläche — für Touchscreens optimiert, schnell erlernbar ohne lange Schulungen, dazu Cloud-Portal für Lizenzen, Geräte und Rechnungen.",
       ctaPrimary: "Kostenlos starten",
@@ -824,7 +824,7 @@ const landingLocales = {
       feature2Text:
         "Aktive Lizenzen, verbundene Geräte und Rechnungen in einem einfachen Portal.",
       feature3Title: "Einfache Preise",
-      feature3Text: "Klein starten und später upgraden, wenn Ihr Geschäft wächst.",
+      feature3Text: "Klein starten und später upgraden, wenn dein Geschäft wächst.",
       feature4Title: "Team-tauglich",
       feature4Text:
         "Klare Berechtigungen und Abläufe für Schichtbetrieb — damit die Kasse im Stress zuverlässig bleibt.",
@@ -858,12 +858,12 @@ const landingLocales = {
         {
           id: "windows",
           title: "Windows-Desktop-Anwendung",
-          body: "Nativer Installer für Touchscreen-Kassen-PCs, die Sie bereits am Counter nutzen.",
+          body: "Nativer Installer für Touchscreen-Kassen-PCs, die du bereits am Counter nutzt.",
         },
         {
           id: "i18n",
           title: "Mehrsprachige Unterstützung",
-          body: "POS-Oberfläche in mehreren Sprachen mit Hell- und Dunkelmodus für Ihr Team.",
+          body: "POS-Oberfläche in mehreren Sprachen mit Hell- und Dunkelmodus für dein Team.",
         },
         {
           id: "germany",
@@ -873,7 +873,7 @@ const landingLocales = {
       ],
     },
     security: {
-      title: "Sicherheit, auf die Sie bauen können",
+      title: "Sicherheit, auf die du bauen kannst",
       subtitle: "Schutz für Geschäftsdaten, Geräte und den täglichen Betrieb.",
       items: [
         {
@@ -930,13 +930,13 @@ const landingLocales = {
         "Lizenzschlüssel verbinden",
         "Mit dem Verkauf starten",
       ],
-      noteBefore: "Die Detailseite zur Installation finden Sie nach Anmeldung unter",
+      noteBefore: "Die Detailseite zur Installation findest du nach der Anmeldung unter",
       noteHighlight: "Caisty POS installieren",
       noteAfter: "im Kundenportal.",
     },
     cta: {
-      headline: "Bereit, Ihre Kasse zu modernisieren?",
-      subline: "Starten Sie mit einer kostenlosen 30-Tage-Testversion — ohne Zahlungsdaten.",
+      headline: "Bereit, deine Kasse zu modernisieren?",
+      subline: "Starte mit einer kostenlosen 30-Tage-Testversion — ohne Zahlungsdaten.",
       ctaPrimary: "Kostenlos starten",
       ctaSecondary: "Preise ansehen",
     },
@@ -953,8 +953,8 @@ const landingLocales = {
         "Von einer Kasse bis zu Filialen und mehreren Geräten — Lizenzen und Gerätemanagement im gleichen Portal.",
     },
     plans: {
-      title: "Pläne, die zu Ihrem Betrieb passen",
-      intro: "Starten Sie mit einer kostenlosen Testphase und upgraden Sie, wenn Sie bereit sind.",
+      title: "Pläne, die zu deinem Betrieb passen",
+      intro: "Starte mit einer kostenlosen Testphase und upgrade, wenn du bereit bist.",
       trial: {
         name: "Trial",
         badge: "Kostenlos testen",
@@ -1010,10 +1010,10 @@ const landingLocales = {
     },
     payment: {
       title: "Sichere Zahlungsmethoden",
-      description: "Caisty unterstützt einfache und sichere Zahlungsoptionen für Ihr Abonnement.",
+      description: "Caisty unterstützt einfache und sichere Zahlungsoptionen für dein Abonnement.",
       paypal: {
         title: "PayPal",
-        description: "Zahlen Sie bequem mit Ihrem PayPal-Konto.",
+        description: "Zahle bequem mit deinem PayPal-Konto.",
       },
       stripe: {
         title: "Kreditkarte über Stripe",
@@ -1053,7 +1053,7 @@ const landingLocales = {
         "Caisty wird derzeit für den zertifizierten fiskalischen Einsatz in Ländern mit besonderen gesetzlichen Anforderungen vorbereitet.",
         "Bis das erforderliche Fiskalmodul für ein Land verfügbar und aktiviert ist, sollte Caisty nur im allgemeinen POS-Modus verwendet werden, sofern dies nach lokalem Recht erlaubt ist.",
         "In Ländern mit strengen Fiskalanforderungen, zum Beispiel Deutschland und anderen regulierten Märkten, können zertifizierte Fiskalhardware oder zertifizierte Software erforderlich sein, bevor ein Kassensystem im Live-Betrieb genutzt werden darf.",
-        "Bitte prüfen Sie die lokalen Anforderungen immer mit Ihrem Steuerberater oder der zuständigen Behörde, bevor Sie live gehen.",
+        "Bitte prüfe die lokalen Anforderungen immer mit deiner Steuerberatung oder der zuständigen Behörde, bevor du live gehst.",
       ],
       disclaimer:
         "Caisty unterstützt bei Belegen, Journalen und Exporten, ersetzt jedoch keine Rechts- oder Steuerberatung.",
@@ -1076,7 +1076,7 @@ const landingLocales = {
       shotAdminPinsSettings: "Admin- & Kassen-PINs",
       shotRegister: "Kundenportal — Konto anlegen",
       scrollStripHint:
-        "Wählen Sie unten eine Miniatur oder nutzen Sie die Pfeile an der großen Vorschau. Klick auf die Vorschau öffnet sie groß.",
+        "Wähle unten eine Miniatur oder nutze die Pfeile an der großen Vorschau. Ein Klick auf die Vorschau öffnet sie groß.",
       mainStageZoomAria: "Diese Ansicht in groß öffnen",
       thumbStripLabel: "Miniatur-Ansichten",
       thumbStripScrollPrev: "Miniaturen nach links scrollen",

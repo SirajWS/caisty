@@ -79,19 +79,7 @@ const COPY: Record<BaseLanguage, Copy> = {
   },
 };
 
-/**
- * Provisional, non-binding fiscal price — design-review builds only. Vite inlines
- * the env flag, so in normal builds this is `null` and the strings are dropped.
- */
-const PROVISIONAL_FISCAL_PRICE: Record<BaseLanguage, { price: string; note: string }> | null =
-  import.meta.env.VITE_PRICING_PREVIEW === "1"
-    ? {
-      de: { price: "vorläufig 19,99 € / Monat", note: "Vorschau – kein verbindliches Angebot" },
-      en: { price: "provisional €19.99 / month", note: "Preview – not a binding offer" },
-      fr: { price: "provisoire 19,99 € / mois", note: "Aperçu – offre non contractuelle" },
-      ar: { price: "مبدئيًا 19.99 € / شهريًا", note: "معاينة – ليس عرضًا ملزمًا" },
-      }
-    : null;
+// UI.09: the provisional Germany price is shown once, on the Caisty Fiscal Germany card.
 
 function StatusBadge({ kind, label }: { kind: Status; label: string }) {
   return <span className={`pricing-addon-status pricing-addon-status--${kind}`}>{label}</span>;
@@ -131,12 +119,6 @@ export function PricingAddOns({ language: rawLanguage, isLight }: { language: st
               <StatusBadge kind="planned" label={c.status.planned} />
             </li>
           </ul>
-          {PROVISIONAL_FISCAL_PRICE ? (
-            <p className="pricing-addon-preview" data-testid="pricing-addon-provisional">
-              <strong>{(PROVISIONAL_FISCAL_PRICE[language] ?? PROVISIONAL_FISCAL_PRICE.en).price}</strong> ·{" "}
-              {(PROVISIONAL_FISCAL_PRICE[language] ?? PROVISIONAL_FISCAL_PRICE.en).note}
-            </p>
-          ) : null}
           <p className="pricing-addon-notice">{c.fiscal.notice}</p>
         </article>
         <article className="pricing-addon-card">

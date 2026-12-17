@@ -97,11 +97,6 @@ export default function BusinessProductPage() {
                 <Shot id="biz-tablet" alt={c.heroAlt} sizes="(min-width: 1024px) 16vw, 40vw" />
               </DeviceFrame>
             </div>
-            <div className="sc-multi__phone">
-              <DeviceFrame kind="phone">
-                <Shot id="biz-mobile" alt={c.heroAlt} sizes="(min-width: 1024px) 10vw, 30vw" />
-              </DeviceFrame>
-            </div>
           </div>
           <p className="sc-multi__note">{all.devices.facts[1]}</p>
         </div>

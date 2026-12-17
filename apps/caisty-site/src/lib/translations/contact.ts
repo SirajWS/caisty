@@ -44,7 +44,7 @@ const contactLocales = {
     hero: {
       title: "Kontakt",
       subtitle:
-        "Wir beantworten gerne Ihre Fragen zu Caisty, unseren Produkten und unseren Leistungen.",
+        "Wir beantworten gerne deine Fragen zu Caisty, unseren Produkten und unseren Leistungen.",
     },
     cards: {
       general: {
@@ -56,7 +56,7 @@ const contactLocales = {
         title: "Technischer Support",
         email: "support@caisty.com",
         description:
-          "Hilfe bei Abonnement, Lizenzen oder technischen Problemen? Unser Support-Team ist für Sie da.",
+          "Hilfe bei Abonnement, Lizenzen oder technischen Problemen? Unser Support-Team ist für dich da.",
       },
     },
     hours: {
@@ -75,7 +75,7 @@ const contactLocales = {
       subject: "Betreff",
       message: "Nachricht",
       submit: "Nachricht senden",
-      success: "Ihr E-Mail-Programm öffnet sich mit Ihrer vorbereiteten Nachricht.",
+      success: "Dein E-Mail-Programm öffnet sich mit deiner vorbereiteten Nachricht.",
     },
   },
   fr: {

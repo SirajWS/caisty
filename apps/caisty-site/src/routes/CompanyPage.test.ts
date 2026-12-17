@@ -39,10 +39,11 @@ function assertCompanyStructure(copy: CompanyCopy) {
   expect(copy.hero.badge.length).toBeGreaterThan(0);
   expect(copy.hero.headline.length).toBeGreaterThan(0);
   expect(copy.hero.platformLabel.length).toBeGreaterThan(0);
-  expect(copy.platform.products).toHaveLength(3);
+  expect(copy.platform.products).toHaveLength(4);
   expect(copy.platform.products.map((p) => p.title)).toEqual([
     "Caisty POS",
     "Caisty Business",
+    "Caisty Vision",
     "Caisty Staff",
   ]);
   expect(copy.capabilities.items).toHaveLength(3);
@@ -64,12 +65,14 @@ describe("Company page Phase 2.1 copy", () => {
     expect(company.en.platform.products[2].status).toBe("Coming soon");
   });
 
-  it("keeps Caisty POS, Business and Staff in the product ecosystem", () => {
+  it("UI.09: keeps the official product order POS, Business, Vision, Staff", () => {
     expect(company.en.platform.products.map((p) => p.title)).toEqual([
       "Caisty POS",
       "Caisty Business",
+      "Caisty Vision",
       "Caisty Staff",
     ]);
+    expect(company.en.platform.products[3].status).toBe("Coming soon");
     expect(company.en.platform.products[0].status).toBe("Available");
     expect(company.en.platform.products[1].status).toBe("Available");
   });

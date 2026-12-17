@@ -25,9 +25,25 @@ import {
   X,
 } from "lucide-react";
 import { TRIAL_DAYS } from "../../config/pricing";
+import { useTheme } from "../../lib/theme";
 import { showcaseCopy, withDays, type ShowcaseCopy } from "../../lib/translations/showcase";
 
 const SHOT_DIR = "/screenshots/ui08";
+
+/**
+ * UI.09 — screenshots that also exist as genuine dark-theme captures
+ * (`{id}-dark-{w}.webp`, taken from the app in dark mode, never colour-inverted).
+ */
+const DARK_SHOTS = new Set([
+  "pos-sales", "pos-tables", "pos-calc", "pos-count", "pos-catalog", "pos-admin", "pos-inventory",
+  "biz-dashboard", "biz-reports", "biz-receipts", "biz-products", "biz-employees", "biz-devices",
+  "biz-laptop", "biz-tablet",
+]);
+
+function useShotBase(id: string): string {
+  const { theme } = useTheme();
+  return theme === "dark" && DARK_SHOTS.has(id) ? `${SHOT_DIR}/${id}-dark` : `${SHOT_DIR}/${id}`;
+}
 
 /** Intrinsic capture sizes (CSS px) of each screenshot. */
 const SHOT_SIZE: Record<string, [number, number]> = {
@@ -50,10 +66,11 @@ export function Shot({
   priority?: boolean;
 }) {
   const [w, h] = SHOT_SIZE[id] ?? [1440, 900];
+  const base = useShotBase(id);
   return (
     <img
-      src={`${SHOT_DIR}/${id}-1600.webp`}
-      srcSet={`${SHOT_DIR}/${id}-800.webp 800w, ${SHOT_DIR}/${id}-1600.webp 1600w`}
+      src={`${base}-1600.webp`}
+      srcSet={`${base}-800.webp 800w, ${base}-1600.webp 1600w`}
       sizes={sizes}
       width={w}
       height={h}
@@ -146,7 +163,8 @@ export function DeviceShowcase({ language, compact = false }: { language: string
           <p className="mkt-section-desc m-0">{c.subtitle}</p>
         </div>
         <div className="sc-devices__stage" aria-hidden={compact ? undefined : true}>
-          {(["desktop", "terminal", "laptop", "tablet", "phone"] as DeviceKind[]).map((kind) => (
+          {/* UI.09: no miniature phone mockup — smartphone support stays listed below. */}
+          {(["desktop", "terminal", "laptop", "tablet"] as DeviceKind[]).map((kind) => (
             <div key={kind} className={`sc-devices__slot sc-devices__slot--${kind}`}>
               <DeviceFrame kind={kind}>
                 <Shot id={DEVICE_SHOT[kind]} alt={altFor(kind)} sizes="(min-width: 1024px) 30vw, 60vw" />
@@ -328,6 +346,7 @@ export function ShotGallery({ copy }: { copy: ShowcaseCopy["pos"] }) {
   }, [open, go]);
 
   const shot = shots[active];
+  const lightboxBase = useShotBase(shot.id);
   return (
     <div className="sc-gallery" data-testid="sc-gallery">
       <div className="sc-gallery__main">
@@ -363,7 +382,7 @@ export function ShotGallery({ copy }: { copy: ShowcaseCopy["pos"] }) {
       {open ? (
         <div className="sc-lightbox" role="dialog" aria-modal="true" aria-label={shot.title} onClick={() => setOpen(false)}>
           <div className="sc-lightbox__inner" onClick={(e) => e.stopPropagation()}>
-            <img src={`${SHOT_DIR}/${shot.id}-1600.webp`} alt={shot.alt} />
+            <img src={`${lightboxBase}-1600.webp`} alt={shot.alt} />
             <div className="sc-lightbox__bar">
               <button type="button" onClick={() => go(-1)} aria-label={copy.prev}>
                 <ChevronLeft className="sc-flip-rtl" />

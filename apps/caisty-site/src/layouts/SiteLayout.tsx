@@ -64,6 +64,8 @@ export default function SiteLayout() {
     businessStatus: productMenu.businessStatus,
     staffTitle: productMenu.worktrackTitle,
     staffStatus: productMenu.worktrackStatus,
+    visionTitle: "Caisty Vision",
+    visionStatus: productMenu.worktrackStatus,
   };
 
   const footerTextClass = "text-sm transition-colors no-underline";
@@ -288,6 +290,10 @@ export default function SiteLayout() {
                 </Link>
                 <Link to={BUSINESS_LANDING_PATH} className={footerTextClass} style={footerMuted}>
                   {productMenu.businessTitle}
+                </Link>
+                <Link to={`${COMPANY_HOME}#products`} className={`${footerTextClass} mkt-footer-soon`} style={footerMuted}>
+                  <span>Caisty Vision</span>
+                  <span className="mkt-footer-soon__badge">{productMenu.worktrackStatus}</span>
                 </Link>
                 <Link to={STAFF_LANDING_PATH} className={`${footerTextClass} mkt-footer-soon`} style={footerMuted}>
                   <span>{productMenu.worktrackTitle}</span>

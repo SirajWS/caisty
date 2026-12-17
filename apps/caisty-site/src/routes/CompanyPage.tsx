@@ -95,7 +95,7 @@ export default function CompanyPage() {
             {t.platform.products.map((product) => (
               <li
                 key={product.id}
-                className={`company-page__product-row${product.id === "staff" ? " company-page__product-row--soon" : ""}`}
+                className={`company-page__product-row${product.id === "staff" || product.id === "vision" ? " company-page__product-row--soon" : ""}`}
               >
                 <div className="company-page__product-row-head">
                   <h3 className="company-page__product-row-title m-0">{product.title}</h3>

@@ -16,6 +16,14 @@ const COPY = {
   notes: {
     de: "Hinweise", en: "Notes", fr: "Remarques", ar: "ملاحظات", it: "Note", es: "Notas", pt: "Notas",
   },
+  themeToDark: {
+    de: "Dunkles Design aktivieren", en: "Switch to dark mode", fr: "Activer le mode sombre", ar: "تفعيل الوضع الداكن",
+    it: "Passa alla modalità scura", es: "Cambiar a modo oscuro", pt: "Mudar para modo escuro",
+  },
+  themeToLight: {
+    de: "Helles Design aktivieren", en: "Switch to light mode", fr: "Activer le mode clair", ar: "تفعيل الوضع الفاتح",
+    it: "Passa alla modalità chiara", es: "Cambiar a modo claro", pt: "Mudar para modo claro",
+  },
 } as const;
 export type UiCopyKey = keyof typeof COPY;
 export function uiCopy(key: UiCopyKey, language: string): string {

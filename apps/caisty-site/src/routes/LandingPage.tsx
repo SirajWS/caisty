@@ -12,7 +12,7 @@ import {
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
-import { formatLandingPlanPriceLine, resolvePlanPrice, isYearlyPlanAvailable, type PaidPlanKey } from "../config/pricing";
+import { COMMERCIAL_PREVIEW, formatLandingPlanPriceLine, resolvePlanPrice, isYearlyPlanAvailable, type PaidPlanKey } from "../config/pricing";
 import { useLanguage } from "../lib/LanguageContext";
 import { translations } from "../lib/translations/index";
 import { landingTn } from "../lib/translations/landingTn";
@@ -23,6 +23,7 @@ import { applyCaistyPosProductMeta, applyCompanySiteMeta } from "../lib/siteDocu
 import { DeviceShowcase, PromoPair, Shot, ShotGallery } from "../components/showcase/Showcase";
 import { showcaseCopy } from "../lib/translations/showcase";
 import { BUSINESS_LANDING_PATH } from "../config/marketingRoutes";
+import { ANNUAL_SAVE_LABEL, langKey } from "../lib/commercialPreview";
 
 type BillingPeriod = "monthly" | "yearly";
 
@@ -100,7 +101,7 @@ export default function LandingPage() {
       {/* Hero */}
       <section id="product" className="mkt-section scroll-mt-24 border-b" style={{ borderColor: "var(--mkt-border)" }}>
         <div className="mkt-shell">
-          <div className="grid gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)] lg:gap-14 items-center">
+          <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-14 items-center">
             <div className="space-y-8 min-w-0">
               <div className="mkt-eyebrow">
                 <span className="mkt-eyebrow-dot" aria-hidden />
@@ -234,10 +235,16 @@ export default function LandingPage() {
                   fontWeight: billingPeriod === "yearly" ? 700 : 600,
                 }}
               >
-                {pricingCopy.billing.yearly}
-                <span className="hidden sm:inline text-[10px]" style={{ color: "var(--mkt-accent)" }}>
-                  {pricingCopy.billing.discount}
-                </span>
+                {COMMERCIAL_PREVIEW && currency !== "TND" ? (
+                  <span data-testid="pos-annual-save">{ANNUAL_SAVE_LABEL[langKey(language)]}</span>
+                ) : (
+                  <>
+                    {pricingCopy.billing.yearly}
+                    <span className="hidden sm:inline text-[10px]" style={{ color: "var(--mkt-accent)" }}>
+                      {pricingCopy.billing.discount}
+                    </span>
+                  </>
+                )}
               </button>
             </div>
           </div>
