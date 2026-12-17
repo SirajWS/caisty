@@ -53,7 +53,7 @@ export function SiteModal({ open, onClose, title, closeLabel, isLight, children,
         className={`relative z-[1] flex w-full max-w-lg ${
           tall ? "max-h-[min(92vh,860px)]" : "max-h-[min(90vh,720px)]"
         } flex-col overflow-hidden rounded-2xl border shadow-2xl outline-none ${
-          isLight ? "border-slate-200 bg-white" : "border-white/10 bg-[#0f172a]"
+          isLight ? "border-slate-200 bg-white" : "border-white/10 bg-[#141416]"
         }`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -86,7 +86,7 @@ export function SiteModal({ open, onClose, title, closeLabel, isLight, children,
           {children}
         </div>
 
-        <div className={`shrink-0 border-t px-6 py-4 ${isLight ? "border-slate-200 bg-white" : "border-white/10 bg-[#0f172a]"}`}>
+        <div className={`shrink-0 border-t px-6 py-4 ${isLight ? "border-slate-200 bg-white" : "border-white/10 bg-[#141416]"}`}>
           <button type="button" onClick={onClose} className="lp-cta-primary w-full justify-center sm:w-auto">
             {closeLabel}
           </button>

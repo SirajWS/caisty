@@ -56,7 +56,7 @@ export function formatProviderLabel(
   }
   if (providerLabel?.trim()) return providerLabel;
   if (providerKey === "fiskaly") {
-    return "Caisty Fiscal Germany powered by Fiskaly";
+    return "Fiscal package Germany (planned)";
   }
   if (!providerKey || providerKey === "none") {
     return "Standard receipt mode";

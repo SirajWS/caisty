@@ -24,7 +24,7 @@ const contactLocales = {
     hours: {
       title: "Business Hours",
       schedule: "Monday – Friday",
-      time: "09:00 – 17:00 CET",
+      time: "09:00 – 17:00 (Berlin time, CET/CEST)",
     },
     response: {
       title: "Response Time",
@@ -38,13 +38,17 @@ const contactLocales = {
       message: "Message",
       submit: "Send Message",
       success: "Your email client will open with your message ready to send.",
+      errors: { required: "This field is required.", email: "Please enter a valid email address." },
+      privacyBefore: "Your email app opens with your message; nothing is sent from this page. Read our",
+      privacyLink: "privacy policy",
+      privacyAfter: ".",
     },
   },
   de: {
     hero: {
       title: "Kontakt",
       subtitle:
-        "Wir beantworten gerne Ihre Fragen zu Caisty, unseren Produkten und unseren Leistungen.",
+        "Wir beantworten gerne deine Fragen zu Caisty, unseren Produkten und unseren Leistungen.",
     },
     cards: {
       general: {
@@ -56,13 +60,13 @@ const contactLocales = {
         title: "Technischer Support",
         email: "support@caisty.com",
         description:
-          "Hilfe bei Abonnement, Lizenzen oder technischen Problemen? Unser Support-Team ist für Sie da.",
+          "Hilfe bei Abonnement, Lizenzen oder technischen Problemen? Unser Support-Team ist für dich da.",
       },
     },
     hours: {
       title: "Geschäftszeiten",
       schedule: "Montag – Freitag",
-      time: "09:00 – 17:00 CET",
+      time: "09:00 – 17:00 Uhr (Berliner Zeit, MEZ/MESZ)",
     },
     response: {
       title: "Antwortzeit",
@@ -75,7 +79,11 @@ const contactLocales = {
       subject: "Betreff",
       message: "Nachricht",
       submit: "Nachricht senden",
-      success: "Ihr E-Mail-Programm öffnet sich mit Ihrer vorbereiteten Nachricht.",
+      success: "Dein E-Mail-Programm öffnet sich mit deiner vorbereiteten Nachricht.",
+      errors: { required: "Bitte fülle dieses Feld aus.", email: "Bitte gib eine gültige E-Mail-Adresse ein." },
+      privacyBefore: "Dein E-Mail-Programm öffnet sich mit deiner Nachricht; von dieser Seite wird nichts gesendet. Mehr in unserer",
+      privacyLink: "Datenschutzerklärung",
+      privacyAfter: ".",
     },
   },
   fr: {
@@ -100,7 +108,7 @@ const contactLocales = {
     hours: {
       title: "Heures d’ouverture",
       schedule: "Lundi – Vendredi",
-      time: "09:00 – 17:00 CET",
+      time: "09:00 – 17:00 (heure de Berlin, CET/CEST)",
     },
     response: {
       title: "Délai de réponse",
@@ -114,6 +122,10 @@ const contactLocales = {
       message: "Message",
       submit: "Envoyer le message",
       success: "Votre client e-mail s’ouvrira avec votre message prêt à envoyer.",
+      errors: { required: "Ce champ est obligatoire.", email: "Veuillez saisir une adresse e-mail valide." },
+      privacyBefore: "Votre messagerie s’ouvre avec votre message ; rien n’est envoyé depuis cette page. Consultez notre",
+      privacyLink: "politique de confidentialité",
+      privacyAfter: ".",
     },
   },
   ar: {
@@ -137,7 +149,7 @@ const contactLocales = {
     hours: {
       title: "ساعات العمل",
       schedule: "الاثنين – الجمعة",
-      time: "09:00 – 17:00 CET",
+      time: "09:00 – 17:00 (بتوقيت برلين، CET/CEST)",
     },
     response: {
       title: "وقت الاستجابة",
@@ -151,6 +163,10 @@ const contactLocales = {
       message: "الرسالة",
       submit: "إرسال الرسالة",
       success: "سيفتح برنامج البريد مع رسالتك جاهزة للإرسال.",
+      errors: { required: "هذا الحقل مطلوب.", email: "يرجى إدخال بريد إلكتروني صالح." },
+      privacyBefore: "يُفتح برنامج البريد لديك مع رسالتك؛ لا يُرسل أي شيء من هذه الصفحة. اطّلع على",
+      privacyLink: "سياسة الخصوصية",
+      privacyAfter: ".",
     },
   },
 };

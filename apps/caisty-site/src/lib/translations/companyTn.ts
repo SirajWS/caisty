@@ -37,9 +37,15 @@ export const companyTn: CompanyCopy = {
         status: "Disponible",
       },
       {
+        id: "vision",
+        title: "Caisty Vision",
+        body: "Menus numériques, publicité digitale, écrans de cuisine et écrans de retrait client, connectés via l’écosystème Caisty prévu.",
+        status: "Bientôt disponible",
+      },
+      {
         id: "staff",
         title: "Caisty Staff",
-        body: "Gestion d’équipe, rôles et workflows du quotidien.",
+        body: "Gestion du personnel, planification et organisation quotidienne des équipes – en préparation.",
         status: "Bientôt disponible",
       },
     ],

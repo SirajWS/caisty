@@ -54,7 +54,7 @@ export default function CookieBanner() {
 
   const shell = isLight
     ? "border-slate-200 bg-white/95 text-slate-800 shadow-xl"
-    : "border-white/10 bg-[#0f172a]/95 text-slate-100 shadow-2xl";
+    : "border-white/10 bg-[#141416]/95 text-slate-100 shadow-2xl";
   const muted = isLight ? "text-slate-600" : "text-slate-400";
   const panel = isLight ? "border-slate-200 bg-slate-50" : "border-white/10 bg-white/[0.04]";
   const toggleRow = isLight ? "border-slate-200" : "border-white/10";
@@ -71,11 +71,11 @@ export default function CookieBanner() {
             <h2 className="text-sm sm:text-base font-bold lp-font-heading">{t.title}</h2>
             <p className={`text-xs sm:text-sm leading-relaxed ${muted}`}>
               {t.description}{" "}
-              <Link to={LEGAL_PATHS.cookie} target="_blank" rel="noopener noreferrer" className="text-[#f97316] hover:underline no-underline font-medium">
+              <Link to={LEGAL_PATHS.cookie} target="_blank" rel="noopener noreferrer" className="text-[#f4511e] hover:underline no-underline font-medium">
                 {t.policyLink}
               </Link>
               {" · "}
-              <Link to={LEGAL_PATHS.privacy} target="_blank" rel="noopener noreferrer" className="text-[#f97316] hover:underline no-underline font-medium">
+              <Link to={LEGAL_PATHS.privacy} target="_blank" rel="noopener noreferrer" className="text-[#f4511e] hover:underline no-underline font-medium">
                 {t.privacyLink}
               </Link>
             </p>
@@ -173,7 +173,7 @@ function ToggleRow(props: {
       </span>
       <input
         type="checkbox"
-        className="mt-1 h-4 w-4 shrink-0 accent-[#f97316]"
+        className="mt-1 h-4 w-4 shrink-0 accent-[#f4511e]"
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange?.(e.target.checked)}

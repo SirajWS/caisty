@@ -1,4 +1,6 @@
 import type { FinanceMetricCard } from "../../lib/dashboard/types";
+import { useLanguage } from "../../lib/LanguageContext";
+import { uiCopy } from "../../lib/uiCopy";
 
 export function DashboardFinanceOverview({
   revenueTitle,
@@ -13,6 +15,7 @@ export function DashboardFinanceOverview({
   activity: FinanceMetricCard[];
   notes: string[];
 }) {
+  const { language } = useLanguage();
   return (
     <div className="dashboard-finance-split">
       <section className="dashboard-panel">
@@ -36,11 +39,16 @@ export function DashboardFinanceOverview({
             </div>
           ))}
         </div>
-        {notes.map((note) => (
-          <p key={note} className="reports-section-hint">
-            {note}
-          </p>
-        ))}
+        {notes.length ? (
+          <details className="dashboard-info-details">
+            <summary>{uiCopy("howCalculated", language)}</summary>
+            {notes.map((note) => (
+              <p key={note} className="reports-section-hint">
+                {note}
+              </p>
+            ))}
+          </details>
+        ) : null}
       </section>
     </div>
   );

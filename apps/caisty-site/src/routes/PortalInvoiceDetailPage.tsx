@@ -84,7 +84,7 @@ const PortalInvoiceDetailPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1
-            className={`text-2xl sm:text-3xl font-semibold tracking-tight ${isLight ? "text-[#0B1220]" : "text-white"}`}
+            className={`text-2xl sm:text-3xl font-semibold tracking-tight ${isLight ? "text-[#0b0b0d]" : "text-white"}`}
           >
             {t.invoiceDetail.title}
             {inv ? ` ${inv.number}` : ""}

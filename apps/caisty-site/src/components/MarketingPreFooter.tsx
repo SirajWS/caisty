@@ -2,7 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useLanguage } from "../lib/LanguageContext";
 import { translations } from "../lib/translations/index";
 import { TechStackCardGrid } from "./TechStackCardGrid";
-import { POS_LANDING_PATH } from "../config/marketingRoutes";
+import { BUSINESS_LANDING_PATH, POS_LANDING_PATH } from "../config/marketingRoutes";
 
 export default function MarketingPreFooter() {
   const { pathname } = useLocation();
@@ -38,11 +38,14 @@ export default function MarketingPreFooter() {
                 <Link to={POS_LANDING_PATH} className="mkt-btn-secondary self-start">
                   {p.posCtaLearn}
                 </Link>
-                <p className="text-xs m-0 pt-1" style={{ color: "var(--mkt-text-subtle)" }}>
-                  {pm.worktrackNavSoon}
+                <Link to={BUSINESS_LANDING_PATH} className="text-xs m-0 pt-1 sc-text-link">
+                  {pm.businessTitle} · {pm.businessStatus} →
+                </Link>
+                <p className="text-xs m-0" style={{ color: "var(--mkt-text-subtle)" }}>
+                  Caisty Vision · {pm.worktrackStatus}
                 </p>
                 <p className="text-xs m-0" style={{ color: "var(--mkt-text-subtle)" }}>
-                  {pm.businessTitle} · {pm.businessStatus}
+                  {pm.worktrackNavSoon}
                 </p>
               </article>
             </div>

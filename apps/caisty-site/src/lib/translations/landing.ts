@@ -83,7 +83,7 @@ const landingLocales = {
         {
           id: "i18n",
           title: "Multi-language support",
-          body: "POS UI in multiple languages with light and dark themes for your team.",
+          body: "POS UI in multiple languages with light and dark themes; each business works in its own local currency.",
         },
         {
           id: "germany",
@@ -97,8 +97,8 @@ const landingLocales = {
       subtitle: "Protecting your business data, devices and daily operations.",
       items: [
         {
-          title: "Cloud backups",
-          body: "Business data is stored in the cloud and available when you reconnect and sign in to the portal.",
+          title: "Cloud-synced business data",
+          body: "Sales and business data synchronise to the cloud and are available in the portal after you reconnect and sign in.",
         },
         {
           title: "Encrypted connections",
@@ -117,16 +117,20 @@ const landingLocales = {
           body: "Continue checkout when connectivity drops; sales sync when you are back online.",
         },
         {
-          title: "Automatic updates",
-          body: "POS updates are delivered through the installer workflow in the customer portal.",
+          title: "Updates via the portal",
+          body: "New POS versions are provided as installers in the customer portal.",
         },
       ],
     },
     supportedHardware: {
       title: "Supported hardware",
       intro: "Works with the essential hardware used at the counter.",
-      items: ["Touchscreen PCs", "80 mm Receipt Printer", "Cash Drawer"],
-      note: "Additional hardware support will be added over time.",
+      items: [
+        { id: "pc", title: "Touchscreen Windows PCs", body: "Caisty POS runs as a Windows desktop application, optimised for touch at the counter." },
+        { id: "printer", title: "Compatible receipt printers", body: "80 mm receipt printers installed as a Windows printer, printed through the Windows print dialog." },
+        { id: "drawer", title: "Cash drawers", body: "Cash drawers connected to the receipt printer. Opening the drawer from Caisty is still being developed." },
+      ],
+      note: "Not supported today: payment terminals, scales, customer displays. Please check your hardware with us before purchasing.",
     },
     deployment: {
       title: "From download to checkout in minutes",
@@ -214,12 +218,12 @@ const landingLocales = {
       },
       business: {
         name: "Business",
-        badge: "Unlimited devices",
+        badge: "Up to 5 devices",
         priceLine: "34.99 € / month",
-        subline: "Unlimited POS devices",
+        subline: "Up to 5 POS devices",
         features: [
           "Everything included in Pro",
-          "Unlimited active POS devices",
+          "Up to 5 active POS devices",
           "Central device and license management",
           "Advanced reports and export features",
           "Priority support",
@@ -472,7 +476,7 @@ const landingLocales = {
         {
           id: "i18n",
           title: "Support multilingue",
-          body: "Interface POS en plusieurs langues avec thèmes clair et sombre pour votre équipe.",
+          body: "Interface POS en plusieurs langues avec thèmes clair et sombre ; chaque entreprise travaille dans sa devise locale.",
         },
         {
           id: "germany",
@@ -486,8 +490,8 @@ const landingLocales = {
       subtitle: "Protection des données, appareils et opérations quotidiennes.",
       items: [
         {
-          title: "Sauvegardes cloud",
-          body: "Les données métier sont stockées dans le cloud et accessibles à la reconnexion via le portail.",
+          title: "Données métier synchronisées",
+          body: "Les ventes et données métier se synchronisent dans le cloud et sont accessibles dans le portail après reconnexion.",
         },
         {
           title: "Connexions chiffrées",
@@ -506,16 +510,20 @@ const landingLocales = {
           body: "Continuez à encaisser sans réseau ; les ventes se synchronisent au retour en ligne.",
         },
         {
-          title: "Mises à jour automatiques",
-          body: "Les mises à jour POS passent par le flux d’installation du portail client.",
+          title: "Mises à jour via le portail",
+          body: "Les nouvelles versions POS sont fournies sous forme d’installateurs dans le portail client.",
         },
       ],
     },
     supportedHardware: {
       title: "Matériel pris en charge",
       intro: "Compatible avec le matériel essentiel utilisé au comptoir.",
-      items: ["PC tactiles", "Imprimante tickets 80 mm", "Tiroir-caisses"],
-      note: "D’autres périphériques seront ajoutés progressivement.",
+      items: [
+        { id: "pc", title: "PC Windows tactiles", body: "Caisty POS fonctionne comme application de bureau Windows, optimisée pour le tactile au comptoir." },
+        { id: "printer", title: "Imprimantes tickets compatibles", body: "Imprimantes tickets 80 mm installées comme imprimante Windows, impression via la boîte de dialogue Windows." },
+        { id: "drawer", title: "Tiroirs-caisses", body: "Tiroirs-caisses reliés à l’imprimante tickets. L’ouverture du tiroir depuis Caisty est encore en développement." },
+      ],
+      note: "Non pris en charge aujourd’hui : terminaux de paiement, balances, afficheurs client. Vérifiez votre matériel avec nous avant l’achat.",
     },
     deployment: {
       title: "Du téléchargement à la caisse en quelques minutes",
@@ -603,12 +611,12 @@ const landingLocales = {
       },
       business: {
         name: "Business",
-        badge: "Appareils illimités",
+        badge: "Jusqu’à 5 appareils",
         priceLine: "34,99 € / mois",
-        subline: "Appareils POS illimités",
+        subline: "Jusqu’à 5 appareils POS",
         features: [
           "Toutes les fonctionnalités de Pro",
-          "Nombre illimité d’appareils POS actifs",
+          "Jusqu’à 5 appareils POS actifs",
           "Gestion centralisée des appareils et des licences",
           "Rapports avancés et fonctions d’exportation",
           "Support prioritaire",
@@ -784,7 +792,7 @@ const landingLocales = {
   de: {
     hero: {
       badge: "Caisty POS — Gastronomie, Einzelhandel & mehr",
-      title: "Die moderne Kassensoftware für Gastronomie und Einzelhandel.",
+      title: "Die moderne Kassensoftware für Gastronomie und\u00a0Einzelhandel.",
       description:
         "Für Restaurants, Cafés, Fast Food, Bäckereien und den Einzelhandel: Verkauf, Bestellungen, Tische, Inventar und Auswertungen in einer Oberfläche — für Touchscreens optimiert, schnell erlernbar ohne lange Schulungen, dazu Cloud-Portal für Lizenzen, Geräte und Rechnungen.",
       ctaPrimary: "Kostenlos starten",
@@ -824,7 +832,7 @@ const landingLocales = {
       feature2Text:
         "Aktive Lizenzen, verbundene Geräte und Rechnungen in einem einfachen Portal.",
       feature3Title: "Einfache Preise",
-      feature3Text: "Klein starten und später upgraden, wenn Ihr Geschäft wächst.",
+      feature3Text: "Klein starten und später upgraden, wenn dein Geschäft wächst.",
       feature4Title: "Team-tauglich",
       feature4Text:
         "Klare Berechtigungen und Abläufe für Schichtbetrieb — damit die Kasse im Stress zuverlässig bleibt.",
@@ -858,12 +866,12 @@ const landingLocales = {
         {
           id: "windows",
           title: "Windows-Desktop-Anwendung",
-          body: "Nativer Installer für Touchscreen-Kassen-PCs, die Sie bereits am Counter nutzen.",
+          body: "Nativer Installer für Touchscreen-Kassen-PCs, die du bereits am Counter nutzt.",
         },
         {
           id: "i18n",
           title: "Mehrsprachige Unterstützung",
-          body: "POS-Oberfläche in mehreren Sprachen mit Hell- und Dunkelmodus für Ihr Team.",
+          body: "POS-Oberfläche in mehreren Sprachen mit Hell- und Dunkelmodus; jedes Unternehmen arbeitet in seiner Landeswährung.",
         },
         {
           id: "germany",
@@ -873,12 +881,12 @@ const landingLocales = {
       ],
     },
     security: {
-      title: "Sicherheit, auf die Sie bauen können",
+      title: "Sicherheit, auf die du bauen kannst",
       subtitle: "Schutz für Geschäftsdaten, Geräte und den täglichen Betrieb.",
       items: [
         {
-          title: "Cloud-Backups",
-          body: "Geschäftsdaten werden in der Cloud gespeichert und sind nach Anmeldung im Portal verfügbar.",
+          title: "Cloud-synchronisierte Geschäftsdaten",
+          body: "Umsätze und Geschäftsdaten werden mit der Cloud synchronisiert und sind nach Anmeldung im Portal verfügbar.",
         },
         {
           title: "Verschlüsselte Verbindungen",
@@ -897,16 +905,20 @@ const landingLocales = {
           body: "Weiterverkaufen ohne Netz; Umsätze synchronisieren nach Wiederanbindung.",
         },
         {
-          title: "Automatische Updates",
-          body: "POS-Updates werden über den Installer-Workflow im Kundenportal bereitgestellt.",
+          title: "Updates über das Portal",
+          body: "Neue POS-Versionen stehen als Installer im Kundenportal bereit.",
         },
       ],
     },
     supportedHardware: {
       title: "Unterstützte Hardware",
       intro: "Funktioniert mit der wichtigsten Hardware am Counter.",
-      items: ["Touchscreen-PCs", "80-mm-Bondrucker", "Kassenschublade"],
-      note: "Weitere Hardware-Unterstützung wird schrittweise ergänzt.",
+      items: [
+        { id: "pc", title: "Touchscreen-PCs mit Windows", body: "Caisty POS läuft als Windows-Desktop-Anwendung, optimiert für Touch-Bedienung am Counter." },
+        { id: "printer", title: "Kompatible Bondrucker", body: "80-mm-Bondrucker, als Windows-Drucker eingerichtet; gedruckt wird über den Windows-Druckdialog." },
+        { id: "drawer", title: "Kassenschubladen", body: "Kassenschubladen am Bondrucker. Das Öffnen der Schublade direkt aus Caisty ist noch in Entwicklung." },
+      ],
+      note: "Heute nicht unterstützt: Zahlungsterminals, Waagen, Kundendisplays. Bitte prüfe deine Hardware vor dem Kauf mit uns.",
     },
     deployment: {
       title: "Vom Download zur Kasse in Minuten",
@@ -930,13 +942,13 @@ const landingLocales = {
         "Lizenzschlüssel verbinden",
         "Mit dem Verkauf starten",
       ],
-      noteBefore: "Die Detailseite zur Installation finden Sie nach Anmeldung unter",
+      noteBefore: "Die Detailseite zur Installation findest du nach der Anmeldung unter",
       noteHighlight: "Caisty POS installieren",
       noteAfter: "im Kundenportal.",
     },
     cta: {
-      headline: "Bereit, Ihre Kasse zu modernisieren?",
-      subline: "Starten Sie mit einer kostenlosen 30-Tage-Testversion — ohne Zahlungsdaten.",
+      headline: "Bereit, deine Kasse zu modernisieren?",
+      subline: "Starte mit einer kostenlosen 30-Tage-Testversion — ohne Zahlungsdaten.",
       ctaPrimary: "Kostenlos starten",
       ctaSecondary: "Preise ansehen",
     },
@@ -953,8 +965,8 @@ const landingLocales = {
         "Von einer Kasse bis zu Filialen und mehreren Geräten — Lizenzen und Gerätemanagement im gleichen Portal.",
     },
     plans: {
-      title: "Pläne, die zu Ihrem Betrieb passen",
-      intro: "Starten Sie mit einer kostenlosen Testphase und upgraden Sie, wenn Sie bereit sind.",
+      title: "Pläne, die zu deinem Betrieb passen",
+      intro: "Starte mit einer kostenlosen Testphase und upgrade, wenn du bereit bist.",
       trial: {
         name: "Trial",
         badge: "Kostenlos testen",
@@ -994,12 +1006,12 @@ const landingLocales = {
       },
       business: {
         name: "Business",
-        badge: "Unbegrenzte Geräte",
+        badge: "Bis zu 5 Geräte",
         priceLine: "34,99 € / Monat",
-        subline: "Unbegrenzte POS-Geräte",
+        subline: "Bis zu 5 POS-Geräte",
         features: [
           "Alle Funktionen aus Pro",
-          "Unbegrenzte aktive POS-Geräte",
+          "Bis zu 5 aktive POS-Geräte",
           "Zentrale Geräte- und Lizenzverwaltung",
           "Erweiterte Berichte und Exportfunktionen",
           "Priorisierter Support",
@@ -1010,10 +1022,10 @@ const landingLocales = {
     },
     payment: {
       title: "Sichere Zahlungsmethoden",
-      description: "Caisty unterstützt einfache und sichere Zahlungsoptionen für Ihr Abonnement.",
+      description: "Caisty unterstützt einfache und sichere Zahlungsoptionen für dein Abonnement.",
       paypal: {
         title: "PayPal",
-        description: "Zahlen Sie bequem mit Ihrem PayPal-Konto.",
+        description: "Zahle bequem mit deinem PayPal-Konto.",
       },
       stripe: {
         title: "Kreditkarte über Stripe",
@@ -1053,7 +1065,7 @@ const landingLocales = {
         "Caisty wird derzeit für den zertifizierten fiskalischen Einsatz in Ländern mit besonderen gesetzlichen Anforderungen vorbereitet.",
         "Bis das erforderliche Fiskalmodul für ein Land verfügbar und aktiviert ist, sollte Caisty nur im allgemeinen POS-Modus verwendet werden, sofern dies nach lokalem Recht erlaubt ist.",
         "In Ländern mit strengen Fiskalanforderungen, zum Beispiel Deutschland und anderen regulierten Märkten, können zertifizierte Fiskalhardware oder zertifizierte Software erforderlich sein, bevor ein Kassensystem im Live-Betrieb genutzt werden darf.",
-        "Bitte prüfen Sie die lokalen Anforderungen immer mit Ihrem Steuerberater oder der zuständigen Behörde, bevor Sie live gehen.",
+        "Bitte prüfe die lokalen Anforderungen immer mit deiner Steuerberatung oder der zuständigen Behörde, bevor du live gehst.",
       ],
       disclaimer:
         "Caisty unterstützt bei Belegen, Journalen und Exporten, ersetzt jedoch keine Rechts- oder Steuerberatung.",
@@ -1076,7 +1088,7 @@ const landingLocales = {
       shotAdminPinsSettings: "Admin- & Kassen-PINs",
       shotRegister: "Kundenportal — Konto anlegen",
       scrollStripHint:
-        "Wählen Sie unten eine Miniatur oder nutzen Sie die Pfeile an der großen Vorschau. Klick auf die Vorschau öffnet sie groß.",
+        "Wähle unten eine Miniatur oder nutze die Pfeile an der großen Vorschau. Ein Klick auf die Vorschau öffnet sie groß.",
       mainStageZoomAria: "Diese Ansicht in groß öffnen",
       thumbStripLabel: "Miniatur-Ansichten",
       thumbStripScrollPrev: "Miniaturen nach links scrollen",
@@ -1248,7 +1260,7 @@ const landingLocales = {
         {
           id: "i18n",
           title: "دعم متعدد اللغات",
-          body: "واجهة POS بعدة لغات مع سمات فاتحة وداكنة لفريقك.",
+          body: "واجهة POS بعدة لغات مع سمات فاتحة وداكنة؛ تعمل كل منشأة بعملتها المحلية.",
         },
         {
           id: "germany",
@@ -1262,7 +1274,7 @@ const landingLocales = {
       subtitle: "حماية بيانات عملك وأجهزتك وعملياتك اليومية.",
       items: [
         {
-          title: "نسخ احتياطي سحابي",
+          title: "بيانات عمل متزامنة سحابياً",
           body: "تُخزَّن بيانات العمل في السحابة وتكون متاحة عند إعادة الاتصال وتسجيل الدخول للبوابة.",
         },
         {
@@ -1282,16 +1294,20 @@ const landingLocales = {
           body: "تابع البيع عند انقطاع الشبكة؛ تُزامن المبيعات عند العودة للإنترنت.",
         },
         {
-          title: "تحديثات تلقائية",
-          body: "تُسلَّم تحديثات POS عبر سير عمل المثبّت في بوابة العملاء.",
+          title: "تحديثات عبر البوابة",
+          body: "تتوفر إصدارات POS الجديدة كمثبّتات في بوابة العملاء.",
         },
       ],
     },
     supportedHardware: {
       title: "الأجهزة المدعومة",
       intro: "يعمل مع الأجهزة الأساسية المستخدمة عند الكاشير.",
-      items: ["أجهزة كاشير باللمس", "طابعة إيصالات 80 مم", "درج نقد"],
-      note: "سيُضاف دعم أجهزة إضافية تدريجياً.",
+      items: [
+        { id: "pc", title: "أجهزة Windows تعمل باللمس", body: "يعمل Caisty POS كتطبيق سطح مكتب على Windows، مُحسَّن للّمس عند الكاشير." },
+        { id: "printer", title: "طابعات إيصالات متوافقة", body: "طابعات إيصالات 80 مم مثبّتة كطابعة Windows، والطباعة عبر نافذة الطباعة في Windows." },
+        { id: "drawer", title: "أدراج النقد", body: "أدراج نقد موصولة بطابعة الإيصالات. فتح الدرج مباشرة من Caisty لا يزال قيد التطوير." },
+      ],
+      note: "غير مدعوم حالياً: أجهزة الدفع، الموازين، شاشات العملاء. يُرجى التحقق من أجهزتك معنا قبل الشراء.",
     },
     deployment: {
       title: "من التحميل إلى الكاشير في دقائق",
@@ -1379,12 +1395,12 @@ const landingLocales = {
       },
       business: {
         name: "Business",
-        badge: "أجهزة غير محدودة",
+        badge: "حتى 5 أجهزة",
         priceLine: "34.99 € / شهريًا",
-        subline: "عدد غير محدود من أجهزة نقاط البيع",
+        subline: "حتى 5 أجهزة نقاط بيع",
         features: [
           "جميع مزايا خطة Pro",
-          "عدد غير محدود من أجهزة نقاط البيع النشطة",
+          "حتى 5 أجهزة نقاط بيع نشطة",
           "إدارة مركزية للأجهزة والتراخيص",
           "تقارير متقدمة وخيارات تصدير",
           "دعم ذو أولوية",

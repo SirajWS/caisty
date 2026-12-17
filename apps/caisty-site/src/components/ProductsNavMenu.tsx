@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState, type FocusEvent } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import {
+  BUSINESS_LANDING_PATH,
   COMPANY_HOME,
   POS_LANDING_PATH,
   STAFF_LANDING_PATH,
 } from "../config/marketingRoutes";
 
 const CLOSE_DELAY_MS = 140;
-const BUSINESS_HREF = `${COMPANY_HOME}#products`;
+const BUSINESS_HREF = BUSINESS_LANDING_PATH;
 
 export type ProductsNavCopy = {
   productsLabel: string;
@@ -17,7 +18,12 @@ export type ProductsNavCopy = {
   businessStatus: string;
   staffTitle: string;
   staffStatus: string;
+  visionTitle: string;
+  visionStatus: string;
 };
+
+/** UI.09 — Caisty Vision has no product page yet: point to its description on the homepage. */
+const VISION_HREF = `${COMPANY_HOME}#products`;
 
 function useMenuOpenState() {
   const [open, setOpen] = useState(false);
@@ -76,6 +82,7 @@ export function DesktopProductsNavMenu(props: { copy: ProductsNavCopy }) {
     useMenuOpenState();
   const productsActive =
     pathname === POS_LANDING_PATH ||
+    pathname === BUSINESS_LANDING_PATH ||
     pathname === STAFF_LANDING_PATH ||
     (pathname === COMPANY_HOME && hash === "#products");
 
@@ -155,6 +162,17 @@ export function DesktopProductsNavMenu(props: { copy: ProductsNavCopy }) {
               </Link>
             </li>
             <li role="none">
+              <Link
+                to={VISION_HREF}
+                role="menuitem"
+                className="mkt-products-menu__item mkt-products-menu__item--soon"
+                onClick={() => setOpen(false)}
+              >
+                <span className="mkt-products-menu__name">{props.copy.visionTitle}</span>
+                <span className={statusClass(true)}>{props.copy.visionStatus}</span>
+              </Link>
+            </li>
+            <li role="none">
               <NavLink
                 to={STAFF_LANDING_PATH}
                 role="menuitem"
@@ -219,6 +237,12 @@ export function MobileProductsNavMenu(props: {
             <Link to={BUSINESS_HREF} className="mkt-products-menu__item" onClick={props.onNavigate}>
               <span className="mkt-products-menu__name">{props.copy.businessTitle}</span>
               <span className={statusClass(false)}>{props.copy.businessStatus}</span>
+            </Link>
+          </li>
+          <li>
+            <Link to={VISION_HREF} className="mkt-products-menu__item mkt-products-menu__item--soon" onClick={props.onNavigate}>
+              <span className="mkt-products-menu__name">{props.copy.visionTitle}</span>
+              <span className={statusClass(true)}>{props.copy.visionStatus}</span>
             </Link>
           </li>
           <li>

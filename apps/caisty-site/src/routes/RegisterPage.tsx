@@ -1,4 +1,5 @@
 import React from "react";
+import { PasswordField } from "../components/auth/PasswordToggle";
 import { Link, useSearchParams } from "react-router-dom";
 import { portalRegister, getGoogleAuthUrl } from "../lib/portalApi";
 import { useLanguage } from "../lib/LanguageContext";
@@ -17,6 +18,7 @@ export default function RegisterPage() {
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [registered, setRegistered] = React.useState(false);
@@ -65,11 +67,11 @@ export default function RegisterPage() {
   }
 
   const inputBase =
-    "w-full rounded-[10px] border px-[14px] py-2.5 text-sm transition-all duration-200 ease-out outline-none focus:border-orange-500 focus:shadow-[0_0_0_3px_rgba(249,115,22,0.15)]";
+    "w-full rounded-[10px] border px-[14px] py-2.5 text-sm transition-all duration-200 ease-out outline-none focus:border-orange-500 focus:shadow-[0_0_0_3px_rgba(244,81,30,0.15)]";
   const inputDark =
     "border-white/[0.08] bg-white/[0.04] text-white placeholder:text-slate-500";
   const inputLight =
-    "border-slate-200 bg-slate-50 text-[#0f172a] placeholder:text-[#64748b] focus:border-orange-500";
+    "border-slate-200 bg-slate-50 text-[#141416] placeholder:text-[#6b6b70] focus:border-orange-500";
 
   if (registered) {
     return (
@@ -120,7 +122,7 @@ export default function RegisterPage() {
             )}
             <Link
               to="/login"
-              className="login-font-heading mt-8 flex h-11 w-full items-center justify-center rounded-xl bg-orange-500 text-sm font-semibold text-white transition-all duration-200 ease-out hover:-translate-y-px hover:bg-orange-600 hover:shadow-[0_8px_24px_rgba(249,115,22,0.35)]"
+              className="login-font-heading mt-8 flex h-11 w-full items-center justify-center rounded-xl bg-orange-500 text-sm font-semibold text-white transition-all duration-200 ease-out hover:-translate-y-px hover:bg-orange-600 hover:shadow-[0_8px_24px_rgba(244,81,30,0.35)]"
             >
               {t.successLoginLink}
             </Link>
@@ -212,15 +214,17 @@ export default function RegisterPage() {
               >
                 {t.passwordLabel}
               </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={`${inputBase} ${isLight ? inputLight : inputDark}`}
-              />
+              <PasswordField shown={showPassword} onToggle={() => setShowPassword((v) => !v)} language={language}>
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${inputBase} ${isLight ? inputLight : inputDark}`}
+                />
+              </PasswordField>
             </div>
 
             <LegalAgreementCheckbox
@@ -245,7 +249,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={submitting || !legalAccepted}
-              className="login-font-heading flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange-500 text-sm font-semibold text-white transition-all duration-200 ease-out hover:-translate-y-px hover:bg-orange-600 hover:shadow-[0_8px_24px_rgba(249,115,22,0.35)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+              className="login-font-heading flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange-500 text-sm font-semibold text-white transition-all duration-200 ease-out hover:-translate-y-px hover:bg-orange-600 hover:shadow-[0_8px_24px_rgba(244,81,30,0.35)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
             >
               {submitting && <span className="login-page__spinner" aria-hidden />}
               {submitting ? t.submitting : t.submit}

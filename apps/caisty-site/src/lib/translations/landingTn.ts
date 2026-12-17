@@ -79,7 +79,7 @@ export const landingTn: LandingCopy = {
       {
         id: "i18n",
         title: "Support multilingue",
-        body: "Interface en plusieurs langues avec thèmes clair et sombre.",
+        body: "Interface en plusieurs langues avec thèmes clair et sombre ; chaque entreprise travaille dans sa devise locale.",
       },
       {
         id: "germany",
@@ -92,19 +92,23 @@ export const landingTn: LandingCopy = {
     title: "Sécurité de confiance",
     subtitle: "Protection des données, appareils et opérations quotidiennes.",
     items: [
-      { title: "Sauvegardes cloud", body: "Données métier stockées dans le cloud, accessibles via le portail." },
+      { title: "Données métier synchronisées", body: "Ventes et données métier synchronisées dans le cloud, accessibles via le portail." },
       { title: "Connexions chiffrées", body: "Portail et services cloud en HTTPS chiffré." },
       { title: "PIN & droits par rôle", body: "PIN caissier et admin séparés avec droits adaptés." },
       { title: "Activation d’appareil", body: "Licences liées aux appareils activés via le portail." },
       { title: "Protection hors ligne", body: "Encaissez sans réseau ; synchro au retour en ligne." },
-      { title: "Mises à jour automatiques", body: "Mises à jour POS via le flux d’installation du portail." },
+      { title: "Mises à jour via le portail", body: "Nouvelles versions POS fournies comme installateurs dans le portail." },
     ],
   },
   supportedHardware: {
     title: "Matériel pris en charge",
     intro: "Compatible avec le matériel essentiel utilisé au comptoir.",
-    items: ["PC tactiles", "Imprimante tickets 80 mm", "Tiroir-caisses"],
-    note: "D’autres périphériques seront ajoutés progressivement.",
+    items: [
+      { id: "pc", title: "PC Windows tactiles", body: "Caisty POS fonctionne comme application de bureau Windows, optimisée pour le tactile au comptoir." },
+      { id: "printer", title: "Imprimantes tickets compatibles", body: "Imprimantes tickets 80 mm installées comme imprimante Windows, impression via la boîte de dialogue Windows." },
+      { id: "drawer", title: "Tiroirs-caisses", body: "Tiroirs-caisses reliés à l’imprimante tickets. L’ouverture du tiroir depuis Caisty est encore en développement." },
+    ],
+    note: "Non pris en charge aujourd’hui : terminaux de paiement, balances, afficheurs client. Vérifiez votre matériel avec nous avant l’achat.",
   },
   deployment: {
     title: "Du téléchargement à la vente en quelques minutes",
@@ -186,12 +190,12 @@ export const landingTn: LandingCopy = {
     },
     business: {
       name: "Business",
-      badge: "Appareils illimités",
+      badge: "Jusqu’à 5 appareils",
       priceLine: "34,99 € / mois",
-      subline: "Appareils POS illimités",
+      subline: "Jusqu’à 5 appareils POS",
       features: [
         "Toutes les fonctionnalités de Pro",
-        "Nombre illimité d’appareils POS actifs",
+        "Jusqu’à 5 appareils POS actifs",
         "Gestion centralisée des appareils et des licences",
         "Rapports avancés et fonctions d’exportation",
         "Support prioritaire",

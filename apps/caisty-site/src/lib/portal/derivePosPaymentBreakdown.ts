@@ -85,6 +85,7 @@ export function derivePosPaymentBreakdown(input: {
     original: moneyOrDash(row.original, currency, input.locale, input.dash, input.show),
     refunded: moneyOrDash(row.refunded, currency, input.locale, input.dash, input.show),
     adjusted: moneyOrDash(row.adjusted, currency, input.locale, input.dash, input.show),
+    adjustedMinor: input.show ? row.adjusted : undefined,
     tone: input.show && row.adjusted !== 0 ? ("ok" as const) : ("unknown" as const),
   }));
   rows.push({

@@ -155,7 +155,7 @@ const PortalInstallPage: React.FC = () => {
                   href={windowsInstallUrl}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className={`no-underline w-full ${portalPrimaryCta()} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 ${isLight ? "ring-offset-white" : "ring-offset-[#0B1220]"}`}
+                  className={`no-underline w-full ${portalPrimaryCta()} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 ${isLight ? "ring-offset-white" : "ring-offset-[#0b0b0d]"}`}
                 >
                   {t.install.winDownload}
                 </a>

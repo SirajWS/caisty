@@ -137,7 +137,7 @@ export function portalPageShell(): string {
 
 export function portalPageTitle(isLight: boolean): string {
   return `text-[22px] font-semibold tracking-tight ${
-    isLight ? "text-[#0B1220]" : "text-white"
+    isLight ? "text-[#0b0b0d]" : "text-white"
   }`;
 }
 

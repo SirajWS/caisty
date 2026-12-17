@@ -4,8 +4,8 @@
  * Light/dark marks swap via CSS on .login-page / .login-page--light.
  */
 
-const MARK_LIGHT_SRC = "/branding/caisty-company-mark-tight.png";
-const MARK_DARK_SRC = "/branding/caisty-company-mark-dark-tight.png";
+const MARK_LIGHT_SRC = "/brand/caisty-symbol-square.svg";
+const MARK_DARK_SRC = "/brand/caisty-symbol-square.svg";
 
 export type AuthBrandProps = {
   /** Optional secondary line under the wordmark */

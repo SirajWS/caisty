@@ -6,13 +6,13 @@ const pricingLocales = {
   de: {
     title: "Einfache Pläne für deinen Start mit Caisty.",
     description:
-      "Starte zuerst mit einer kurzen Testphase und entscheide dann, ob du mit Starter oder Pro weitermachen möchtest. Du zahlst pro Lizenz – und kannst monatlich beginnen oder mit einem Jahresplan sparen.",
+      "Starte zuerst mit einer kurzen Testphase und entscheide dann, ob du mit Starter, Pro oder Business weitermachen möchtest. Du zahlst pro Lizenz – und kannst monatlich beginnen oder mit einem Jahresplan sparen.",
     trial: {
       badge: "TESTLIZENZ",
       title: "Du startest immer mit einer",
       daysLabel: "30-Tage-Testlizenz",
       description:
-        " (Funktionsumfang wie Starter, 1 Gerät). Keine Zahlungsdaten erforderlich – wenn dir Caisty gefällt, wählst du danach einfach Starter oder Pro.",
+        " (Funktionsumfang wie Starter, 1 Gerät). Keine Zahlungsdaten erforderlich – wenn dir Caisty gefällt, wählst du danach einfach Starter, Pro oder Business.",
       cta: "Kostenlos starten",
     },
     billing: {
@@ -53,13 +53,13 @@ const pricingLocales = {
       },
       business: {
         title: "Business",
-        badge: "Unbegrenzte Geräte",
+        badge: "Bis zu 5 Geräte",
         description: "Für wachsende Unternehmen mit mehreren Kassen und Teams.",
         devicesLabel: "aktive POS-Geräte",
-        devicesUnlimited: "Unbegrenzte POS-Geräte",
+        devicesUnlimited: "Bis zu 5 POS-Geräte",
         features: [
           "Alle Funktionen aus Pro",
-          "Unbegrenzte aktive POS-Geräte",
+          "Bis zu 5 aktive POS-Geräte",
           "Zentrale Geräte- und Lizenzverwaltung",
           "Erweiterte Berichte und Exportfunktionen",
           "Priorisierter Support",
@@ -75,7 +75,7 @@ const pricingLocales = {
       },
       hardware: {
         title: "Hardware",
-        text: "Caisty läuft auf Standard-Hardware: Windows-PC oder Mini-PC, Thermodrucker, optional Kassenschublade und Scanner. Keine Spezialkasse nötig.",
+        text: "Caisty läuft auf Windows-PCs mit Touchscreen und 80-mm-Bondruckern, die als Windows-Drucker eingerichtet sind. Kassenschubladen werden über den Bondrucker angeschlossen. Keine Spezialkasse nötig.",
       },
       nextSteps: {
         title: "Nächste Schritte",
@@ -96,13 +96,13 @@ const pricingLocales = {
   en: {
     title: "Simple plans for your start with Caisty.",
     description:
-      "Start with a short trial phase first, then decide whether you want to continue with Starter or Pro. You pay per license – and can start monthly or save with an annual plan.",
+      "Start with a short trial phase first, then decide whether you want to continue with Starter, Pro or Business. You pay per license – and can start monthly or save with an annual plan.",
     trial: {
       badge: "TRIAL LICENSE",
       title: "You always start with a",
       daysLabel: "30-day trial license",
       description:
-        " (same scope as Starter, 1 device). No payment details required — if Caisty fits you, pick Starter or Pro afterwards.",
+        " (same scope as Starter, 1 device). No payment details required — if Caisty fits you, pick Starter, Pro or Business afterwards.",
       cta: "Start free",
     },
     billing: {
@@ -143,13 +143,13 @@ const pricingLocales = {
       },
       business: {
         title: "Business",
-        badge: "Unlimited devices",
+        badge: "Up to 5 devices",
         description: "For growing businesses with multiple registers and teams.",
         devicesLabel: "active POS devices",
-        devicesUnlimited: "Unlimited POS devices",
+        devicesUnlimited: "Up to 5 POS devices",
         features: [
           "Everything included in Pro",
-          "Unlimited active POS devices",
+          "Up to 5 active POS devices",
           "Central device and license management",
           "Advanced reports and export features",
           "Priority support",
@@ -165,7 +165,7 @@ const pricingLocales = {
       },
       hardware: {
         title: "Hardware",
-        text: "Caisty runs on standard hardware: Windows PC or Mini PC, thermal printer, optional cash drawer and scanner. No special POS system required.",
+        text: "Caisty runs on touchscreen Windows PCs with 80 mm receipt printers set up as Windows printers. Cash drawers connect through the receipt printer. No special POS system required.",
       },
       nextSteps: {
         title: "Next Steps",
@@ -186,13 +186,13 @@ const pricingLocales = {
   fr: {
     title: "Plans simples pour votre début avec Caisty.",
     description:
-      "Commencez d'abord par une courte phase d'essai, puis décidez si vous voulez continuer avec Starter ou Pro. Vous payez par licence – et pouvez commencer mensuellement ou économiser avec un plan annuel.",
+      "Commencez d'abord par une courte phase d'essai, puis décidez si vous voulez continuer avec Starter, Pro ou Business. Vous payez par licence – et pouvez commencer mensuellement ou économiser avec un plan annuel.",
     trial: {
       badge: "LICENCE D'ESSAI",
       title: "Vous commencez toujours avec une",
       daysLabel: "licence d'essai de 30 jours",
       description:
-        " (même périmètre que Starter, 1 appareil). Aucun moyen de paiement requis — si Caisty vous convient, choisissez Starter ou Pro ensuite.",
+        " (même périmètre que Starter, 1 appareil). Aucun moyen de paiement requis — si Caisty vous convient, choisissez Starter, Pro ou Business ensuite.",
       cta: "Commencer gratuitement",
     },
     billing: {
@@ -233,13 +233,13 @@ const pricingLocales = {
       },
       business: {
         title: "Business",
-        badge: "Appareils illimités",
+        badge: "Jusqu’à 5 appareils",
         description: "Pour les entreprises en croissance disposant de plusieurs caisses et équipes.",
         devicesLabel: "appareils POS actifs",
-        devicesUnlimited: "Appareils POS illimités",
+        devicesUnlimited: "Jusqu’à 5 appareils POS",
         features: [
           "Toutes les fonctionnalités de Pro",
-          "Nombre illimité d’appareils POS actifs",
+          "Jusqu’à 5 appareils POS actifs",
           "Gestion centralisée des appareils et des licences",
           "Rapports avancés et fonctions d’exportation",
           "Support prioritaire",
@@ -255,7 +255,7 @@ const pricingLocales = {
       },
       hardware: {
         title: "Matériel",
-        text: "Caisty fonctionne sur du matériel standard : PC Windows ou Mini PC, imprimante thermique, tiroir-caisse et scanner optionnels. Aucun système POS spécial requis.",
+        text: "Caisty fonctionne sur des PC Windows tactiles avec imprimantes tickets 80 mm installées comme imprimantes Windows. Les tiroirs-caisses se branchent sur l’imprimante tickets. Aucun système POS spécial requis.",
       },
       nextSteps: {
         title: "Prochaines Étapes",
@@ -276,13 +276,13 @@ const pricingLocales = {
   ar: {
     title: "خطط بسيطة لبدايتك مع Caisty.",
     description:
-      "ابدأ أولاً بمرحلة تجريبية قصيرة، ثم قرر ما إذا كنت تريد المتابعة مع Starter أو Pro. تدفع لكل ترخيص – ويمكنك البدء شهرياً أو التوفير مع خطة سنوية.",
+      "ابدأ أولاً بمرحلة تجريبية قصيرة، ثم قرر ما إذا كنت تريد المتابعة مع Starter أو Pro أو Business. تدفع لكل ترخيص – ويمكنك البدء شهرياً أو التوفير مع خطة سنوية.",
     trial: {
       badge: "ترخيص تجريبي",
       title: "تبدأ دائماً بـ",
       daysLabel: "ترخيص تجريبي لمدة 30 يومًا",
       description:
-        " (نفس نطاق Starter، جهاز واحد). لا حاجة لبيانات الدفع — إذا ناسبك Caisty، اختر Starter أو Pro لاحقاً.",
+        " (نفس نطاق Starter، جهاز واحد). لا حاجة لبيانات الدفع — إذا ناسبك Caisty، اختر Starter أو Pro أو Business لاحقاً.",
       cta: "ابدأ مجاناً",
     },
     billing: {
@@ -323,13 +323,13 @@ const pricingLocales = {
       },
       business: {
         title: "Business",
-        badge: "أجهزة غير محدودة",
+        badge: "حتى 5 أجهزة",
         description: "للشركات النامية التي تستخدم عدة نقاط بيع وفرق عمل.",
         devicesLabel: "أجهزة نقاط بيع نشطة",
-        devicesUnlimited: "عدد غير محدود من أجهزة نقاط البيع",
+        devicesUnlimited: "حتى 5 أجهزة نقاط بيع",
         features: [
           "جميع مزايا خطة Pro",
-          "عدد غير محدود من أجهزة نقاط البيع النشطة",
+          "حتى 5 أجهزة نقاط بيع نشطة",
           "إدارة مركزية للأجهزة والتراخيص",
           "تقارير متقدمة وخيارات تصدير",
           "دعم ذو أولوية",
@@ -345,7 +345,7 @@ const pricingLocales = {
       },
       hardware: {
         title: "الأجهزة",
-        text: "يعمل Caisty على أجهزة قياسية: كمبيوتر Windows أو Mini PC، طابعة حرارية، درج نقدي اختياري وماسح ضوئي. لا حاجة لنظام نقاط بيع خاص.",
+        text: "يعمل Caisty على أجهزة Windows تعمل باللمس مع طابعات إيصالات 80 مم مثبّتة كطابعات Windows. تُوصَل أدراج النقد عبر طابعة الإيصالات. لا حاجة لنظام كاشير خاص.",
       },
       nextSteps: {
         title: "الخطوات التالية",

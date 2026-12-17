@@ -39,10 +39,11 @@ function assertCompanyStructure(copy: CompanyCopy) {
   expect(copy.hero.badge.length).toBeGreaterThan(0);
   expect(copy.hero.headline.length).toBeGreaterThan(0);
   expect(copy.hero.platformLabel.length).toBeGreaterThan(0);
-  expect(copy.platform.products).toHaveLength(3);
+  expect(copy.platform.products).toHaveLength(4);
   expect(copy.platform.products.map((p) => p.title)).toEqual([
     "Caisty POS",
     "Caisty Business",
+    "Caisty Vision",
     "Caisty Staff",
   ]);
   expect(copy.capabilities.items).toHaveLength(3);
@@ -64,12 +65,14 @@ describe("Company page Phase 2.1 copy", () => {
     expect(company.en.platform.products[2].status).toBe("Coming soon");
   });
 
-  it("keeps Caisty POS, Business and Staff in the product ecosystem", () => {
+  it("UI.09: keeps the official product order POS, Business, Vision, Staff", () => {
     expect(company.en.platform.products.map((p) => p.title)).toEqual([
       "Caisty POS",
       "Caisty Business",
+      "Caisty Vision",
       "Caisty Staff",
     ]);
+    expect(company.en.platform.products[3].status).toBe("Coming soon");
     expect(company.en.platform.products[0].status).toBe("Available");
     expect(company.en.platform.products[1].status).toBe("Available");
   });
@@ -119,15 +122,13 @@ describe("Company page Phase 2.1 copy", () => {
 });
 
 describe("CompanyPage Phase 2.1 layout boundaries", () => {
-  it("uses a compact hero platform panel without product screenshots in the hero", () => {
-    expect(companyPageSource).toContain("company-page__hero-platform");
-    expect(companyPageSource).toContain("t.hero.platformLabel");
+  it("UI.08: shows the two-screen product showcase (Business behind, POS in front) in the hero", () => {
     const heroSlice = companyPageSource.slice(
       companyPageSource.indexOf("Company Hero"),
       companyPageSource.indexOf("Trust strip"),
     );
+    expect(heroSlice).toContain("<HeroShowcase");
     expect(heroSlice).not.toContain("<img");
-    expect(heroSlice).not.toContain("screenshots/");
   });
 
   it("removes detailed product screenshots from the company page rendering", () => {
@@ -148,7 +149,9 @@ describe("CompanyPage Phase 2.1 layout boundaries", () => {
     expect(companyPageSource).toContain('id="products"');
     expect(companyPageSource).toContain("CONTACT_PATH");
     expect(companyPageSource).toContain("t.cta.ctaContact");
-    expect(companyPageSource).not.toContain("POS_LANDING_PATH");
+    // UI.08: product rows link to the public product pages.
+    expect(companyPageSource).toContain("POS_LANDING_PATH");
+    expect(companyPageSource).toContain("BUSINESS_LANDING_PATH");
     expect(companyPageSource).not.toContain("TechStackCardGrid");
   });
 

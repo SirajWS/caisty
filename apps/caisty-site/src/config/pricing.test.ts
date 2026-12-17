@@ -10,10 +10,12 @@ import { evaluateCheckoutEligibility } from "../lib/checkoutPlanEligibility";
 import { pricing } from "../lib/translations/pricing";
 
 describe("Business yearly public pricing", () => {
-  it("exposes Business 349 € / year and unlimited devices", () => {
+  it("exposes Business 349 € / year and max 5 devices (matches cloud-api)", () => {
     expect(PRICING.EUR.business.monthly).toBe(34.99);
     expect(PRICING.EUR.business.yearly).toBe(349);
-    expect(MAX_DEVICES.business).toBeNull();
+    expect(MAX_DEVICES.business).toBe(5);
+    expect(MAX_DEVICES.pro).toBe(3);
+    expect(MAX_DEVICES.starter).toBe(1);
     expect(isYearlyPlanAvailable("business", "EUR")).toBe(true);
     expect(resolvePlanPrice("business", "yearly", "EUR")).toEqual({
       amount: 349,
@@ -63,15 +65,15 @@ describe("Business yearly public pricing", () => {
     }
   });
 
-  it("keeps Unlimited device labels in DE/EN/FR/AR", () => {
+  it("advertises Business as max 5 devices in DE/EN/FR/AR (no unlimited claim)", () => {
     expect(pricing.en.plans.business.devicesUnlimited).toBe(
-      "Unlimited POS devices",
+      "Up to 5 POS devices",
     );
     expect(pricing.de.plans.business.devicesUnlimited).toBe(
-      "Unbegrenzte POS-Geräte",
+      "Bis zu 5 POS-Geräte",
     );
     expect(pricing.fr.plans.business.devicesUnlimited).toBe(
-      "Appareils POS illimités",
+      "Jusqu’à 5 appareils POS",
     );
     expect(pricing.ar.plans.business.devicesUnlimited.length).toBeGreaterThan(0);
   });

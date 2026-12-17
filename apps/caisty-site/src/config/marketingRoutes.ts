@@ -10,6 +10,9 @@ export const POS_LANDING_PATH = "/caisty-pos";
  */
 export const STAFF_LANDING_PATH = "/worktrack";
 
+/** UI.08 — public Caisty Business product page (marketing, no auth). */
+export const BUSINESS_LANDING_PATH = "/caisty-business";
+
 /** Public contact page. */
 export const CONTACT_PATH = "/contact";
 
