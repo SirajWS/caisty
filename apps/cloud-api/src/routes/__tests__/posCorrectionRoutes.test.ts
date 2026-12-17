@@ -61,6 +61,7 @@ vi.mock("../../lib/employees/employeeAuthMiddleware.js", () => ({
 vi.mock("../../lib/employees/employeeSessionStore.js", () => ({
   assertDeviceAlreadyAuthenticated: vi.fn(),
   createEmployeeAuthMiddlewareDeps: () => ({}),
+  createEmployeeLoginDeps: () => ({}),
 }));
 
 vi.mock("../../lib/receiptSnapshot.js", () => ({
