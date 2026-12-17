@@ -123,3 +123,22 @@ export function formatLicenseExpiry(value: string | null | undefined): string {
   if (Number.isNaN(d.getTime())) return "—";
   return d.toLocaleDateString("en-GB");
 }
+
+/**
+ * QA-005/006 — connectivity as the Business Portal and the Devices list show
+ * it: online only when the last contact (heartbeat or any request) is at most
+ * 5 minutes old (portalDeviceService ONLINE_WINDOW_MS); never "online" after
+ * hours without a heartbeat.
+ */
+export const DEVICE_ONLINE_WINDOW_MS = 5 * 60 * 1000;
+
+export function deviceConnectivity(
+  device: { lastHeartbeatAt?: string | null; lastSeenAt?: string | null },
+  now: number = Date.now(),
+): "online" | "offline" | "never" {
+  const times = [device.lastHeartbeatAt, device.lastSeenAt]
+    .map((v) => (v ? Date.parse(v) : NaN))
+    .filter((t) => Number.isFinite(t));
+  if (times.length === 0) return "never";
+  return now - Math.max(...times) <= DEVICE_ONLINE_WINDOW_MS ? "online" : "offline";
+}

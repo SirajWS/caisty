@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ARCHIVE_CONFIRM_MESSAGE,
+  deviceConnectivity,
   canArchiveDevice,
   canReleaseDevice,
   currentLicenseSummary,
@@ -154,5 +155,23 @@ describe("admin device list", () => {
     expect(deviceLifecycleLabel(archived)).toBe("Archived");
     expect(ARCHIVE_CONFIRM_MESSAGE).toMatch(/archive the device from normal/i);
     expect(ARCHIVE_CONFIRM_MESSAGE).toMatch(/receipts/i);
+  });
+});
+
+
+describe("deviceConnectivity (QA-005/006)", () => {
+  const now = Date.parse("2026-12-17T12:00:00.000Z");
+  it("is online only within 5 minutes of the last contact", () => {
+    expect(deviceConnectivity({ lastHeartbeatAt: "2026-12-17T11:57:00.000Z" }, now)).toBe("online");
+    expect(deviceConnectivity({ lastHeartbeatAt: "2026-12-17T11:54:59.000Z" }, now)).toBe("offline");
+  });
+  it("a 7-hour-old heartbeat is offline, not online", () => {
+    expect(deviceConnectivity({ lastHeartbeatAt: "2026-12-17T05:00:00.000Z" }, now)).toBe("offline");
+  });
+  it("uses the newest of heartbeat and last seen", () => {
+    expect(
+      deviceConnectivity({ lastHeartbeatAt: "2026-12-17T05:00:00.000Z", lastSeenAt: "2026-12-17T11:59:00.000Z" }, now),
+    ).toBe("online");
+    expect(deviceConnectivity({}, now)).toBe("never");
   });
 });

@@ -6,6 +6,7 @@ import {
   REVOKE_LICENSE_CONFIRM_MESSAGE,
 } from "../../lib/adminLicenseRevoke";
 import { formatSeatUsage } from "../../lib/adminLicenseSeats";
+import { deviceConnectivity } from "../../lib/adminDeviceList";
 import {
   DeviceStatusPill,
   LicenseStatusPill,
@@ -57,6 +58,7 @@ type Device = {
   licenseValidUntil: string | null;
 
   lastHeartbeatAt: string | null;
+  lastSeenAt?: string | null;
   createdAt: string;
   archivedAt?: string | null;
 
@@ -81,32 +83,14 @@ function formatDate(value: string | null | undefined) {
   return d.toLocaleString("en-GB");
 }
 
-function classifySignal(
-  lastHeartbeatAt: string | null,
-): "never" | "online" | "stale" | "offline" {
-  if (!lastHeartbeatAt) return "never";
-  const d = new Date(lastHeartbeatAt);
-  if (Number.isNaN(d.getTime())) return "never";
-
-  const now = Date.now();
-  const diffMs = now - d.getTime();
-  const diffHours = diffMs / (1000 * 60 * 60);
-
-  if (diffHours <= 24) return "online";
-  if (diffHours <= 24 * 7) return "stale";
-  return "offline";
-}
-
 function DeviceSignalPill({
   kind,
 }: {
-  kind: "never" | "online" | "stale" | "offline";
+  kind: "never" | "online" | "offline";
 }) {
   switch (kind) {
     case "online":
       return <StatusPill tone="green" label="Online" />;
-    case "stale":
-      return <StatusPill tone="amber" label="Stale" />;
     case "offline":
       return <StatusPill tone="red" label="Offline" />;
     case "never":
@@ -338,7 +322,8 @@ export default function LicenseDetailPage() {
                   </tr>
                 ) : (
                   licenseDevices.map((dev) => {
-                    const signalKind = classifySignal(dev.lastHeartbeatAt);
+                    // QA-005/006 — same 5-minute rule as Portal and Devices list.
+                    const signalKind = deviceConnectivity(dev);
                     return (
                       <tr key={dev.id}>
                         <td>
@@ -369,13 +354,13 @@ export default function LicenseDetailPage() {
                         </td>
                         <td>
                           {dev.status ? (
-                            <DeviceStatusPill status={dev.status} />
+                            <DeviceStatusPill status={dev.status} licenseId={dev.licenseId} />
                           ) : (
                             "—"
                           )}
                         </td>
                         <td>
-                          <div>{formatDate(dev.lastHeartbeatAt)}</div>
+                          <div>{formatDate(dev.lastHeartbeatAt || dev.lastSeenAt)}</div>
                           <div style={{ marginTop: 4 }}>
                             <DeviceSignalPill kind={signalKind} />
                           </div>
