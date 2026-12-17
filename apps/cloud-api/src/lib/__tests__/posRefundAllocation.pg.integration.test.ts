@@ -314,7 +314,6 @@ describe.skipIf(!LIVE)("TAX.1d.2 live PostgreSQL", () => {
       reasonCode: "customer_request",
       refundPaymentMethod: "card",
       lines,
-      grant: extra.grant ?? grantA1,
       employee: {
         employeeId: "emp-pg",
         permissions: extra.permissions ?? ["refunds.partial", "refunds.full"],

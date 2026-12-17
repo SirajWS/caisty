@@ -65,7 +65,6 @@ import {
 import { RECEIPT_EVENT_TYPES } from "./receiptEventTypes.js";
 import { RECEIPT_STATUS, normalizeReceiptStatus } from "./receiptStatus.js";
 import { REFUND_FINANCIAL_STATUS_CONFIRMED } from "./refundReporting.js";
-import type { RefundGrantPayload } from "./refundGrant.js";
 
 const PAYOUT_STATUS = "recorded_not_provider_confirmed";
 
@@ -631,7 +630,6 @@ export async function executePosLineRefund(input: {
   reasonText?: string | null;
   refundPaymentMethod: string;
   lines: Array<{ lineIndex?: unknown; qty?: unknown; quantity?: unknown }>;
-  grant: RefundGrantPayload;
   employee: RefundEmployeeActor;
 }): Promise<RefundServiceResult> {
   if (!input.employee?.employeeId) {
@@ -656,9 +654,6 @@ export async function executePosLineRefund(input: {
       "invalid_payment_method",
       "Refund payment method must be cash, card, voucher, or other.",
     );
-  }
-  if (input.grant.orgId !== input.orgId) {
-    return invalid("GRANT_WRONG_ORG", "Refund authorization does not match this organization.", 403);
   }
 
   const selections = [];
@@ -816,7 +811,9 @@ export async function executePosLineRefund(input: {
         originalPaymentMethod: originalPaymentMethod(payments),
         originalSaleDeviceId: receipt.deviceId,
         refundDeviceId: input.deviceId,
-        actorCustomerId: input.grant.customerId,
+        // FIX.03A QA-064 — performed by the employee (PIN confirmed per refund),
+        // no portal owner grant; the organization's customer stays recorded.
+        actorCustomerId: receipt.customerId,
         actorEmployeeId: input.employee.employeeId,
         actorEmployeeName: input.employee.displayName?.trim() || null,
         refundPermission: neededPermission,
@@ -849,7 +846,7 @@ export async function executePosLineRefund(input: {
         eventId,
         eventType,
         occurredAt,
-        actor: `portal:${input.grant.customerId}`,
+        actor: `employee:${input.employee.employeeId}`,
         payload,
         schemaVersion: 1,
         syncBatchId: null,

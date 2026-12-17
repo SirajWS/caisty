@@ -44,13 +44,6 @@ const receipt = {
   status: "active",
 };
 
-const grant = {
-  typ: "pos_refund_grant" as const,
-  scope: "refund.execute" as const,
-  customerId: "55555555-5555-4555-8555-555555555555",
-  orgId: ORG,
-  deviceId: DEVICE,
-};
 
 function chain(rows: unknown[]) {
   const c: Record<string, unknown> = {};
@@ -184,7 +177,6 @@ describe("posRefundService", () => {
       reasonCode: "customer_request",
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty: 1 }],
-      grant,
       employee: MANAGER,
     });
     expect(first.ok).toBe(true);
@@ -212,7 +204,6 @@ describe("posRefundService", () => {
       reasonCode: "customer_request",
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty: 1 }],
-      grant,
       employee: MANAGER,
     });
     expect(replay.ok).toBe(true);
@@ -239,7 +230,6 @@ describe("posRefundService", () => {
       reasonCode: "customer_request",
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty: 1 }],
-      grant,
       employee: MANAGER,
     });
     expect(result.ok).toBe(false);
@@ -255,7 +245,6 @@ describe("posRefundService", () => {
       reasonCode: "customer_request",
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty }],
-      grant,
       employee,
     });
   }
@@ -278,7 +267,6 @@ describe("posRefundService", () => {
       reasonCode: "customer_request",
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty }],
-      grant,
       employee,
     });
   }
@@ -355,6 +343,18 @@ describe("posRefundService", () => {
     expect(payload.refundPermission).toBe("refunds.full");
   });
 
+  it("QA-064: the refund event is attributed to the employee, not a portal owner grant", async () => {
+    const { events } = setupStore();
+    const result = await refundAs({ employeeId: "e-manager", permissions: ["refunds.full"] }, 2);
+    expect(result.ok).toBe(true);
+    const event = events[0] as { actor: string; deviceId: string; payload: Record<string, unknown> };
+    expect(event.actor).toBe("employee:e-manager");
+    expect(event.deviceId).toBe(DEVICE);
+    expect(event.payload.refundDeviceId).toBe(DEVICE);
+    expect(event.payload.reasonCode).toBeTruthy();
+    expect(event.payload.refundedAt).toBeTruthy();
+  });
+
   it("EMP.1e: refuses without an employee", async () => {
     setupStore();
     const result = await refundAs({ employeeId: "", permissions: ["refunds.full"] }, 1);
@@ -377,7 +377,6 @@ describe("posRefundService", () => {
       reasonCode: "customer_request",
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty: 1 }],
-      grant,
       employee: MANAGER,
     });
     expect(result.ok).toBe(false);
@@ -395,7 +394,6 @@ describe("posRefundService", () => {
       reasonCode: "customer_request",
       refundPaymentMethod: "cash",
       lines: [{ lineIndex: 0, qty: 1 }],
-      grant: { ...grant, orgId: "99999999-9999-9999-9999-999999999999" },
       employee: MANAGER,
     });
     expect(result.ok).toBe(false);
@@ -412,7 +410,6 @@ describe("posRefundService", () => {
       reasonCode: "wrong_item",
       refundPaymentMethod: "card",
       lines: [{ lineIndex: 0, qty: 1 }],
-      grant: { ...grant, deviceId: DEVICE_B },
       employee: MANAGER,
     });
     expect(result.ok).toBe(true);
@@ -493,7 +490,6 @@ describe("posRefundService", () => {
       reasonCode: "customer_request",
       refundPaymentMethod: "card",
       lines: [{ lineIndex: 0, qty: 1 }],
-      grant,
       employee: MANAGER,
     });
     expect(result.ok).toBe(true);

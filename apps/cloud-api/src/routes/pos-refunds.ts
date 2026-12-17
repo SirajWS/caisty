@@ -1,16 +1,12 @@
 import type { FastifyInstance } from "fastify";
 
-import {
-  assertRefundGrantMatchesDevice,
-  extractRefundGrantToken,
-  verifyRefundGrant,
-} from "../lib/refundGrant.js";
-import { assertRefundGrantAccount } from "../lib/posRefundGrantService.js";
 import { authorizeEmployeeSession } from "../lib/employees/employeeAuthMiddleware.js";
 import {
   assertDeviceAlreadyAuthenticated,
   createEmployeeAuthMiddlewareDeps,
+  createEmployeeLoginDeps,
 } from "../lib/employees/employeeSessionStore.js";
+import { confirmEmployeePin } from "../lib/employees/employeePinConfirm.js";
 import {
   authenticatePosDevice,
   formatPosDeviceAuthFailure,
@@ -31,10 +27,6 @@ import {
   fetchPosReceiptHistoryPage,
   PosReceiptHistoryQueryError,
 } from "../lib/posReceiptHistory.js";
-
-function grantHttpStatus(code: string) {
-  return code === "GRANT_MISSING" || code === "GRANT_EXPIRED" ? 401 : 403;
-}
 
 type DeviceBody = {
   deviceId?: string;
@@ -72,7 +64,7 @@ async function requirePosDeviceFromRequest(
   return { ok: true as const, auth: auth.context };
 }
 
-/** EMP.1e — the employee session travels next to the owner refund grant (which uses Authorization). */
+/** EMP.1e — the employee session of the signed-in cashier. */
 export const EMPLOYEE_SESSION_HEADER = "x-employee-session";
 
 function extractEmployeeSessionToken(headers: Record<string, unknown>): string | null {
@@ -84,6 +76,7 @@ function extractEmployeeSessionToken(headers: Record<string, unknown>): string |
 
 export async function registerPosRefundRoutes(app: FastifyInstance) {
   const employeeAuthDeps = createEmployeeAuthMiddlewareDeps(assertDeviceAlreadyAuthenticated);
+  const pinConfirmDeps = createEmployeeLoginDeps();
   /**
    * REFUND.4d — organization-scoped historical receipt search.
    * Registered before /pos/receipts/:receiptId/* so "history" is not treated as an id.
@@ -290,6 +283,7 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
       reasonText?: unknown;
       refundPaymentMethod?: unknown;
       lines?: unknown;
+      employeePin?: unknown;
     };
     const params = request.params as { receiptId: string };
     const auth = await requirePosDevice(body, reply);
@@ -309,43 +303,6 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
         code: "refund_gate_disabled",
         error: "refund_gate_disabled",
         message: "Completed-sale refunds are not enabled for this organization.",
-      };
-    }
-
-    const grantToken = extractRefundGrantToken({ headers: request.headers });
-    const grant = verifyRefundGrant(grantToken);
-    if (!grant.ok) {
-      reply.code(grantHttpStatus(grant.code));
-      return {
-        ok: false,
-        code: grant.code,
-        error: grant.code,
-        message: grant.message,
-      };
-    }
-
-    const bound = assertRefundGrantMatchesDevice(grant.payload, {
-      orgId: auth.auth.orgId,
-      deviceId: auth.auth.deviceId,
-    });
-    if (!bound.ok) {
-      reply.code(403);
-      return {
-        ok: false,
-        code: bound.code,
-        error: bound.code,
-        message: bound.message,
-      };
-    }
-
-    const live = await assertRefundGrantAccount(grant.payload);
-    if (!live.ok) {
-      reply.code(live.statusCode);
-      return {
-        ok: false,
-        code: live.code,
-        error: live.code,
-        message: live.message,
       };
     }
 
@@ -374,6 +331,31 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
       };
     }
 
+    // FIX.03A QA-064 — no portal owner credentials: the signed-in employee
+    // confirms this one refund with their own PIN (same throttling/lockout as
+    // the PIN sign-in). Nothing is issued or stored; the PIN is never logged.
+    const pinConfirmed = await confirmEmployeePin(
+      {
+        orgId: auth.auth.orgId,
+        deviceId: auth.auth.deviceId,
+        employeeId: session.context.employeeId,
+        pin: body.employeePin,
+      },
+      { findCredential: pinConfirmDeps.findCredential, rateLimit: pinConfirmDeps.rateLimit },
+    );
+    if (!pinConfirmed.ok) {
+      reply.code(pinConfirmed.statusCode);
+      if (pinConfirmed.retryAfterMs) {
+        reply.header("Retry-After", String(Math.ceil(pinConfirmed.retryAfterMs / 1000)));
+      }
+      return {
+        ok: false,
+        code: pinConfirmed.code,
+        error: pinConfirmed.code,
+        message: pinConfirmed.message,
+      };
+    }
+
     try {
       const result = await executePosLineRefund({
         orgId: auth.auth.orgId,
@@ -384,7 +366,6 @@ export async function registerPosRefundRoutes(app: FastifyInstance) {
         reasonText: typeof body.reasonText === "string" ? body.reasonText : null,
         refundPaymentMethod: String(body.refundPaymentMethod || ""),
         lines: Array.isArray(body.lines) ? body.lines : [],
-        grant: grant.payload,
         employee: {
           employeeId: session.context.employeeId,
           displayName: session.context.displayName,

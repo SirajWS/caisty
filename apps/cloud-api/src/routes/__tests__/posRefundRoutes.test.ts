@@ -1,20 +1,17 @@
 import Fastify from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { signCatalogGrant } from "../../lib/catalogGrant.js";
-import { signRefundGrant } from "../../lib/refundGrant.js";
 import { registerPosRefundRoutes } from "../pos-refunds.js";
 
 const ORG_A = "11111111-1111-1111-1111-111111111111";
 const ORG_B = "99999999-9999-9999-9999-999999999999";
 const DEVICE_A = "33333333-3333-3333-3333-333333333333";
 const DEVICE_B = "44444444-4444-4444-4444-444444444444";
-const CUSTOMER = "55555555-5555-4555-8555-555555555555";
 const RECEIPT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 const mocks = vi.hoisted(() => ({
   authenticatePosDevice: vi.fn(),
-  assertRefundGrantAccount: vi.fn(),
+  confirmEmployeePin: vi.fn(),
   getPosRefundable: vi.fn(),
   executePosLineRefund: vi.fn(),
   loadReceiptByIdentity: vi.fn(),
@@ -39,9 +36,9 @@ vi.mock("../../lib/posDeviceAuth.js", async (importOriginal) => {
   };
 });
 
-vi.mock("../../lib/posRefundGrantService.js", () => ({
-  assertRefundGrantAccount: mocks.assertRefundGrantAccount,
-  issuePosRefundGrant: vi.fn(),
+// FIX.03A QA-064 — the employee's own PIN confirms each refund.
+vi.mock("../../lib/employees/employeePinConfirm.js", () => ({
+  confirmEmployeePin: mocks.confirmEmployeePin,
 }));
 
 vi.mock("../../lib/posRefundService.js", () => ({
@@ -64,6 +61,7 @@ vi.mock("../../lib/employees/employeeAuthMiddleware.js", () => ({
 vi.mock("../../lib/employees/employeeSessionStore.js", () => ({
   assertDeviceAlreadyAuthenticated: vi.fn(),
   createEmployeeAuthMiddlewareDeps: () => ({}),
+  createEmployeeLoginDeps: () => ({ findCredential: vi.fn(), rateLimit: {} }),
 }));
 
 vi.mock("../../lib/receiptSnapshot.js", () => ({
@@ -110,7 +108,7 @@ describe("POS refund routes", () => {
       source: "server",
     }));
     mocks.refundEventAlreadyRecorded.mockResolvedValue(false);
-    mocks.assertRefundGrantAccount.mockResolvedValue({ ok: true });
+    mocks.confirmEmployeePin.mockResolvedValue({ ok: true });
     mocks.authorizeEmployeeSession.mockResolvedValue(employeeOk(["refunds.partial", "refunds.full"]));
     mocks.getPosRefundable.mockResolvedValue({
       ok: true,
@@ -180,83 +178,88 @@ describe("POS refund routes", () => {
     expect(mocks.getPosRefundable).not.toHaveBeenCalled();
   });
 
-  it("rejects refund writes without a refund grant", async () => {
+  const refundPayload = (extra: Record<string, unknown> = {}) => ({
+    deviceId: DEVICE_A,
+    licenseKey: "KEY",
+    idempotencyKey: "00000000-0000-4000-8000-000000000001",
+    reasonCode: "customer_request",
+    refundPaymentMethod: "cash",
+    lines: [{ lineIndex: 0, qty: 1 }],
+    ...extra,
+  });
+
+  it("QA-064: needs no portal owner grant — the employee session + own PIN authorize the refund", async () => {
     const res = await app.inject({
       method: "POST",
       url: `/pos/receipts/${RECEIPT}/refunds`,
-      payload: {
-        deviceId: DEVICE_A,
-        licenseKey: "KEY",
-        idempotencyKey: "00000000-0000-4000-8000-000000000001",
-        reasonCode: "customer_request",
-        refundPaymentMethod: "cash",
-        lines: [{ lineIndex: 0, qty: 1 }],
-      },
+      headers: { "x-employee-session": "Bearer manager-token" },
+      payload: refundPayload({ employeePin: "1234" }),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(mocks.confirmEmployeePin).toHaveBeenCalledWith(
+      { orgId: ORG_A, deviceId: DEVICE_A, employeeId: "e-manager", pin: "1234" },
+      expect.anything(),
+    );
+    const call = mocks.executePosLineRefund.mock.calls[0][0];
+    expect(call).not.toHaveProperty("grant");
+    expect(JSON.stringify(call)).not.toContain("1234");
+  });
+
+  it("QA-064: a missing PIN blocks the refund", async () => {
+    mocks.confirmEmployeePin.mockResolvedValue({ ok: false, code: "PIN_REQUIRED", message: "x", statusCode: 400 });
+    const res = await app.inject({
+      method: "POST",
+      url: `/pos/receipts/${RECEIPT}/refunds`,
+      headers: { "x-employee-session": "Bearer manager-token" },
+      payload: refundPayload(),
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().code).toBe("PIN_REQUIRED");
+    expect(mocks.executePosLineRefund).not.toHaveBeenCalled();
+  });
+
+  it("QA-064: a wrong PIN blocks the refund", async () => {
+    mocks.confirmEmployeePin.mockResolvedValue({ ok: false, code: "PIN_INVALID", message: "x", statusCode: 401 });
+    const res = await app.inject({
+      method: "POST",
+      url: `/pos/receipts/${RECEIPT}/refunds`,
+      headers: { "x-employee-session": "Bearer manager-token" },
+      payload: refundPayload({ employeePin: "0000" }),
     });
     expect(res.statusCode).toBe(401);
-    expect(res.json().code).toBe("GRANT_MISSING");
+    expect(res.json().code).toBe("PIN_INVALID");
     expect(mocks.executePosLineRefund).not.toHaveBeenCalled();
   });
 
-  it("rejects catalog.write grants as refund authorization", async () => {
+  it("QA-064: repeated wrong PINs are throttled (429 + Retry-After)", async () => {
+    mocks.confirmEmployeePin.mockResolvedValue({
+      ok: false,
+      code: "RATE_LIMITED",
+      message: "x",
+      statusCode: 429,
+      retryAfterMs: 30_000,
+    });
     const res = await app.inject({
       method: "POST",
       url: `/pos/receipts/${RECEIPT}/refunds`,
-      headers: {
-        authorization: `Bearer ${signCatalogGrant({ customerId: CUSTOMER, orgId: ORG_A, deviceId: DEVICE_A }).token}`,
-      },
-      payload: {
-        deviceId: DEVICE_A,
-        licenseKey: "KEY",
-        idempotencyKey: "00000000-0000-4000-8000-000000000001",
-        reasonCode: "customer_request",
-        refundPaymentMethod: "cash",
-        lines: [{ lineIndex: 0, qty: 1 }],
-      },
+      headers: { "x-employee-session": "Bearer manager-token" },
+      payload: refundPayload({ employeePin: "0000" }),
     });
-    expect(res.statusCode).toBe(403);
+    expect(res.statusCode).toBe(429);
+    expect(res.headers["retry-after"]).toBe("30");
     expect(mocks.executePosLineRefund).not.toHaveBeenCalled();
   });
 
-  it("rejects a grant bound to another device", async () => {
+  it("QA-064: the PIN is checked only after the refund permission", async () => {
+    mocks.authorizeEmployeeSession.mockResolvedValue(employeeOk(["sales.create"]));
     const res = await app.inject({
       method: "POST",
       url: `/pos/receipts/${RECEIPT}/refunds`,
-      headers: {
-        authorization: `Bearer ${signRefundGrant({ customerId: CUSTOMER, orgId: ORG_A, deviceId: DEVICE_B }).token}`,
-      },
-      payload: {
-        deviceId: DEVICE_A,
-        licenseKey: "KEY",
-        idempotencyKey: "00000000-0000-4000-8000-000000000001",
-        reasonCode: "customer_request",
-        refundPaymentMethod: "cash",
-        lines: [{ lineIndex: 0, qty: 1 }],
-      },
+      headers: { "x-employee-session": "Bearer cashier" },
+      payload: refundPayload({ employeePin: "1234" }),
     });
     expect(res.statusCode).toBe(403);
-    expect(res.json().code).toBe("GRANT_WRONG_DEVICE");
-  });
-
-  it("rejects a grant bound to another organization", async () => {
-    mocks.authenticatePosDevice.mockResolvedValue(authOk({ orgId: ORG_B, deviceId: DEVICE_A }));
-    const res = await app.inject({
-      method: "POST",
-      url: `/pos/receipts/${RECEIPT}/refunds`,
-      headers: {
-        authorization: `Bearer ${signRefundGrant({ customerId: CUSTOMER, orgId: ORG_A, deviceId: DEVICE_A }).token}`,
-      },
-      payload: {
-        deviceId: DEVICE_A,
-        licenseKey: "KEY",
-        idempotencyKey: "00000000-0000-4000-8000-000000000001",
-        reasonCode: "customer_request",
-        refundPaymentMethod: "cash",
-        lines: [{ lineIndex: 0, qty: 1 }],
-      },
-    });
-    expect(res.statusCode).toBe(403);
-    expect(res.json().code).toBe("GRANT_WRONG_ORG");
+    expect(mocks.confirmEmployeePin).not.toHaveBeenCalled();
   });
 
   it("returns a targeted receipt snapshot for an authenticated device", async () => {
@@ -339,7 +342,6 @@ describe("POS refund routes", () => {
       method: "POST",
       url: `/pos/receipts/${RECEIPT}/refunds`,
       headers: {
-        authorization: `Bearer ${signRefundGrant({ customerId: CUSTOMER, orgId: ORG_A, deviceId: DEVICE_A }).token}`,
         ...headers,
       },
       payload: {
@@ -394,7 +396,6 @@ describe("POS refund routes", () => {
       method: "POST",
       url: `/pos/receipts/${RECEIPT}/refunds`,
       headers: {
-        authorization: `Bearer ${signRefundGrant({ customerId: CUSTOMER, orgId: ORG_A, deviceId: DEVICE_A }).token}`,
         "x-employee-session": "Bearer manager-token",
       },
       payload: {
@@ -417,7 +418,6 @@ describe("POS refund routes", () => {
         method: "POST",
         url: `/pos/receipts/${RECEIPT}/refunds`,
         headers: {
-          authorization: `Bearer ${signRefundGrant({ customerId: CUSTOMER, orgId: ORG_A, deviceId: DEVICE_A }).token}`,
           "x-employee-session": "Bearer manager-token",
         },
         payload: {

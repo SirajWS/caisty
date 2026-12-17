@@ -211,7 +211,6 @@ describe.skipIf(!LIVE)("RECEIPT.IMMUTABILITY.DB.1 against PostgreSQL (054)", () 
         reasonCode: "customer_request",
         refundPaymentMethod: "cash",
         lines: [{ lineIndex: 0, qty }],
-        grant: { typ: "pos_refund_grant", scope: "refund.execute", customerId: CUST, orgId: ORG, deviceId: DEV } as never,
         employee: { employeeId: EMP, displayName: "Rim Manager", permissions: ["refunds.partial", "refunds.full"] } as never,
       });
     const first = await refund(1);
@@ -299,7 +298,6 @@ describe.skipIf(!LIVE)("RECEIPT.IMMUTABILITY.DB.1 against PostgreSQL (054)", () 
     const refund = await executePosLineRefund({
       orgId: ORG, deviceId: DEV, receiptId: sale.receiptId, idempotencyKey: randomUUID(),
       reasonCode: "customer_request", refundPaymentMethod: "cash", lines: [{ lineIndex: 0, qty: 1 }],
-      grant: { typ: "pos_refund_grant", scope: "refund.execute", customerId: CUST, orgId: ORG, deviceId: DEV } as never,
       employee: { employeeId: EMP, displayName: "Rim Manager", permissions: ["refunds.partial", "refunds.full"] } as never,
     });
     expect(refund.ok).toBe(true);
