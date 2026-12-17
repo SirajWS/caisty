@@ -4,8 +4,10 @@ const mocks = vi.hoisted(() => {
   const mockSelect = vi.fn();
   const mockInsert = vi.fn();
   const mockUpdate = vi.fn();
+  // Transaction-scoped raw SQL (advisory lock + settlement check in PosSyncService).
+  const mockExecute = vi.fn();
   const cache = { hit: false as boolean, value: null as unknown };
-  return { mockSelect, mockInsert, mockUpdate, cache };
+  return { mockSelect, mockInsert, mockUpdate, mockExecute, cache };
 });
 
 vi.mock("../../db/client.js", () => ({
@@ -18,6 +20,7 @@ vi.mock("../../db/client.js", () => ({
         select: mocks.mockSelect,
         insert: mocks.mockInsert,
         update: mocks.mockUpdate,
+        execute: mocks.mockExecute,
       }),
   },
 }));
@@ -50,6 +53,17 @@ vi.mock("../../lib/shiftService.js", () => ({
 }));
 
 import { PosSyncService } from "../PosSyncService.js";
+
+/** Literal SQL text of a drizzle `sql` template (parameters omitted). */
+function sqlText(query: unknown): string {
+  const chunks = (query as { queryChunks?: unknown[] })?.queryChunks ?? [];
+  return chunks
+    .map((chunk) => {
+      const value = (chunk as { value?: unknown })?.value;
+      return Array.isArray(value) ? value.join("") : "";
+    })
+    .join("");
+}
 
 const auth = {
   orgId: "11111111-1111-1111-1111-111111111111",
@@ -170,6 +184,8 @@ describe("PosSync receipt identity acknowledgment", () => {
     mocks.mockSelect.mockReset();
     mocks.mockInsert.mockReset();
     mocks.mockUpdate.mockReset();
+    mocks.mockExecute.mockReset();
+    mocks.mockExecute.mockResolvedValue([]);
     mocks.cache.hit = false;
     mocks.cache.value = null;
     chainUpdate();
@@ -334,6 +350,9 @@ describe("PosSync receipt identity acknowledgment", () => {
     expect(result.accepted).toEqual([orderEvent.eventId]);
     expect(result.receiptIdentities).toEqual([]);
     expect(result.ok).toBe(true);
+    // The order insert stays serialized by the per-order advisory lock (c3df26b).
+    const executedSql = mocks.mockExecute.mock.calls.map(([query]) => sqlText(query));
+    expect(executedSql.some((text) => text.includes("pg_advisory_xact_lock"))).toBe(true);
   });
 
   it("rehydrates identity on a cached idempotency replay that omitted it", async () => {
