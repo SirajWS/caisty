@@ -1,4 +1,5 @@
 import React from "react";
+import { PasswordField } from "../components/auth/PasswordToggle";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { portalLogin, getGoogleAuthUrl, PortalAuthError, resendVerificationEmail } from "../lib/portalApi";
 import { useLanguage } from "../lib/LanguageContext";
@@ -19,6 +20,7 @@ export default function LoginPage() {
   // Intentionally no default email/password — avoids prefilled credentials in production bundles.
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [showResend, setShowResend] = React.useState(false);
@@ -152,15 +154,17 @@ export default function LoginPage() {
               >
                 {t.passwordLabel}
               </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={`${inputBase} ${isLight ? inputLight : inputDark}`}
-              />
+              <PasswordField shown={showPassword} onToggle={() => setShowPassword((v) => !v)} language={language}>
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${inputBase} ${isLight ? inputLight : inputDark}`}
+                />
+              </PasswordField>
             </div>
 
             {error && (

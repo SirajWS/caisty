@@ -4,7 +4,8 @@ import { useLocation, useNavigate, Link } from "react-router-dom";
 import { adminLogin } from "../lib/api";
 import { useAuth } from "../auth/AuthContext";
 import type { AuthUser } from "../auth/AuthContext";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Moon, Sun } from "lucide-react";
+import { useTheme } from "../theme/ThemeContext";
 import { Button } from "../components/ui";
 const ADMIN_MARK_LIGHT_SRC = "/brand/caisty-symbol-square.svg";
 const ADMIN_MARK_DARK_SRC = "/brand/caisty-symbol-square.svg";
@@ -18,6 +19,7 @@ type LoginResponse = {
 
 export default function LoginPage() {
   const { setAuth } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -46,7 +48,9 @@ export default function LoginPage() {
       const res = (await adminLogin(email, password)) as LoginResponse;
 
       if (!res.token || !res.user) {
-        setError(res.error || "Login failed");
+        // UI.10: a response without token/user and without an error (e.g. a frontend-only
+        // preview mock) must not look like a silent failure.
+        setError(res.error || "Sign-in failed: the server did not return a session. Check that the Admin app is connected to the correct API.");
         return;
       }
 
@@ -62,6 +66,16 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
+      <button
+        type="button"
+        className="login-theme-toggle"
+        onClick={toggleTheme}
+        aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        data-testid="admin-login-theme-toggle"
+      >
+        {theme === "dark" ? <Sun size={20} strokeWidth={1.5} aria-hidden /> : <Moon size={20} strokeWidth={1.5} aria-hidden />}
+      </button>
       <div className="login-card">
         <div className="login-brand" aria-label="Caisty Admin">
           <span className="login-logo-mark-slot brand-mark-slot">
@@ -91,9 +105,10 @@ export default function LoginPage() {
         </div>
 
         <form className="login-form" onSubmit={handleSubmit}>
-          <label className="ds-form-field">
-            Email
+          <div className="ds-form-field">
+            <label htmlFor="admin-login-email">Email</label>
             <input
+              id="admin-login-email"
               type="email"
               className="ds-input login-input"
               value={email}
@@ -101,12 +116,13 @@ export default function LoginPage() {
               autoComplete="email"
               required
             />
-          </label>
+          </div>
 
-          <label className="ds-form-field">
-            Password
+          <div className="ds-form-field">
+            <label htmlFor="admin-login-password">Password</label>
             <div className="login-input-wrap">
               <input
+                id="admin-login-password"
                 type={showPassword ? "text" : "password"}
                 className="ds-input login-input login-input--password"
                 value={password}
@@ -119,6 +135,7 @@ export default function LoginPage() {
                 className="login-password-toggle"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
               >
                 {showPassword ? (
                   <EyeOff size={18} aria-hidden />
@@ -127,10 +144,14 @@ export default function LoginPage() {
                 )}
               </button>
             </div>
-          </label>
+          </div>
 
           {sessionNotice && !error ? <div className="ds-muted" role="status">{sessionNotice}</div> : null}
-          {error ? <div className="login-error">{error}</div> : null}
+          {error ? (
+            <div className="login-error" role="alert">
+              {error}
+            </div>
+          ) : null}
 
           <button type="submit" className="login-button" disabled={loading}>
             {loading ? "Signing in…" : "Sign in"}

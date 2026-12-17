@@ -1468,3 +1468,30 @@ html[data-theme="dark"] .admin-brand-main, html[data-theme="dark"] .admin-brand-
 html[data-theme="dark"] .login-brand-main, html[data-theme="dark"] .login-brand-sub,
 .admin-root--dark .admin-brand-main, .admin-root--dark .admin-brand-sub { color: #ffffff; }
 .admin-brand-sub, .login-brand-sub { opacity: 0.72; }
+
+/* UI.10 — admin login precision: equal widths, padding, heights, focus, contrast */
+.login-page { position: relative; }
+.login-card { padding: 36px; box-sizing: border-box; }
+.login-card *, .login-card *::before, .login-card *::after { box-sizing: border-box; }
+.login-form .ds-form-field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.login-input { width: 100%; height: 46px; padding: 0 14px; font-size: 15px; }
+.login-input--password { padding-inline-end: 48px; }
+.login-password-toggle { right: 6px; width: 36px; height: 36px; border-radius: 8px; }
+.login-password-toggle:focus-visible, .login-button:focus-visible, .login-link:focus-visible, .login-theme-toggle:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--brand) 60%, transparent); outline-offset: 2px;
+}
+.login-button { height: 48px; padding: 0 24px; border-radius: var(--radius-control); }
+.login-button:hover:not(:disabled) { background: #d94312; transform: none; box-shadow: none; }
+.login-error {
+  color: #b42318; background: color-mix(in srgb, #ef4444 8%, transparent);
+  border: 1px solid color-mix(in srgb, #ef4444 30%, transparent); border-radius: var(--radius-control);
+  font-size: 13px; line-height: 1.45; padding: 10px 12px;
+}
+.dark .login-error, [data-theme="dark"] .login-error { color: #fca5a5; }
+.login-theme-toggle {
+  position: absolute; top: 20px; inset-inline-end: 20px; width: 44px; height: 44px;
+  display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 10px;
+  background: transparent; color: var(--ink); cursor: pointer;
+}
+.login-theme-toggle:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+@media (max-width: 480px) { .login-card { padding: 28px 22px; } }

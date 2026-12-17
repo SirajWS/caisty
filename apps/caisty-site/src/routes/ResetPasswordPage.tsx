@@ -1,4 +1,5 @@
 // apps/caisty-site/src/routes/ResetPasswordPage.tsx
+import { PasswordField } from "../components/auth/PasswordToggle";
 import React from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { resetPassword, setStoredPortalToken } from "../lib/portalApi";
@@ -15,6 +16,8 @@ export default function ResetPasswordPage() {
   const token = searchParams.get("token");
 
   const [newPassword, setNewPassword] = React.useState("");
+
+  const [showPassword, setShowPassword] = React.useState(false);
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -139,32 +142,36 @@ export default function ResetPasswordPage() {
             <label className="text-xs text-slate-300" htmlFor="newPassword">
               {t.newPasswordLabel}
             </label>
-            <Input
-              id="newPassword"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={6}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder={t.newPasswordPlaceholder}
-            />
+            <PasswordField shown={showPassword} onToggle={() => setShowPassword((v) => !v)} language={language}>
+              <Input
+                id="newPassword"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder={t.newPasswordPlaceholder}
+              />
+            </PasswordField>
           </div>
 
           <div className="space-y-1">
             <label className="text-xs text-slate-300" htmlFor="confirmPassword">
               {t.confirmLabel}
             </label>
-            <Input
-              id="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={6}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder={t.confirmPlaceholder}
-            />
+            <PasswordField shown={showPassword} onToggle={() => setShowPassword((v) => !v)} language={language}>
+              <Input
+                id="confirmPassword"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                minLength={6}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder={t.confirmPlaceholder}
+              />
+            </PasswordField>
           </div>
 
           {error && (

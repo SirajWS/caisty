@@ -1,4 +1,5 @@
 import React from "react";
+import { PasswordField } from "../components/auth/PasswordToggle";
 import { Link, useSearchParams } from "react-router-dom";
 import { portalRegister, getGoogleAuthUrl } from "../lib/portalApi";
 import { useLanguage } from "../lib/LanguageContext";
@@ -17,6 +18,7 @@ export default function RegisterPage() {
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [registered, setRegistered] = React.useState(false);
@@ -212,15 +214,17 @@ export default function RegisterPage() {
               >
                 {t.passwordLabel}
               </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={`${inputBase} ${isLight ? inputLight : inputDark}`}
-              />
+              <PasswordField shown={showPassword} onToggle={() => setShowPassword((v) => !v)} language={language}>
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${inputBase} ${isLight ? inputLight : inputDark}`}
+                />
+              </PasswordField>
             </div>
 
             <LegalAgreementCheckbox
