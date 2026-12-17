@@ -11,11 +11,11 @@ import { showcaseCopy } from "../lib/translations/showcase";
 import { POS_LANDING_PATH } from "../config/marketingRoutes";
 import { applyCompanySiteMeta } from "../lib/siteDocumentMeta";
 import {
-  AppFrame,
   DeviceFrame,
   FeatureSplit,
   PromoPair,
   Shot,
+  ZoomableShot,
 } from "../components/showcase/Showcase";
 
 const STEP_ICONS = [Store, RefreshCw, Cloud, MonitorSmartphone];
@@ -29,12 +29,12 @@ export default function BusinessProductPage() {
 
   useEffect(() => {
     const prev = document.title;
-    document.title = `${c.title} – ${c.subtitle}`;
+    document.title = `${c.title} – ${c.metaTitle}`;
     return () => {
       document.title = prev;
       applyCompanySiteMeta();
     };
-  }, [c.title, c.subtitle]);
+  }, [c.title, c.metaTitle]);
 
   return (
     <div
@@ -61,18 +61,16 @@ export default function BusinessProductPage() {
             </div>
           </div>
           <div className="sc-page-hero__media">
-            <AppFrame label={c.title}>
-              <Shot id="biz-dashboard" alt={c.heroAlt} priority />
-            </AppFrame>
+            <ZoomableShot id="biz-dashboard" alt={c.heroAlt} label={c.title} language={language} priority />
           </div>
         </div>
       </section>
 
       {/* B–E. Capabilities, alternating */}
-      <FeatureSplit {...c.overview} shotId="biz-reports" />
-      <FeatureSplit {...c.products} shotId="biz-products" reverse muted />
-      <FeatureSplit {...c.team} shotId="biz-employees" />
-      <FeatureSplit {...c.devicesLicenses} shotId="biz-devices" reverse muted />
+      <FeatureSplit {...c.overview} shotId="biz-reports" zoomLanguage={language} />
+      <FeatureSplit {...c.products} shotId="biz-products" zoomLanguage={language} reverse muted />
+      <FeatureSplit {...c.team} shotId="biz-employees" zoomLanguage={language} />
+      <FeatureSplit {...c.devicesLicenses} shotId="biz-devices" zoomLanguage={language} reverse muted />
 
       {/* F. Access from different devices */}
       <section className="mkt-section sc-multi" aria-labelledby="sc-multi-title">
@@ -143,16 +141,10 @@ export default function BusinessProductPage() {
           <p className="mkt-section-desc mx-auto m-0">{c.cta.text}</p>
           <div className="sc-actions sc-actions--center">
             <Link to="/register" className="mkt-btn-primary">
-              {c.cta.register}
-            </Link>
-            <Link to="/login" className="mkt-btn-secondary">
-              {c.cta.login}
+              {c.ctaPrimary}
             </Link>
             <Link to="/pricing" className="mkt-btn-secondary">
-              {c.cta.pricing}
-            </Link>
-            <Link to={POS_LANDING_PATH} className="mkt-btn-secondary">
-              {c.cta.pos}
+              {c.ctaSecondary}
             </Link>
           </div>
         </div>

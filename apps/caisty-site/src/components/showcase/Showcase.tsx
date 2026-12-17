@@ -9,7 +9,7 @@
  * 60 only in the pricing preview). The provisional fiscal price is rendered
  * only when VITE_PRICING_PREVIEW=1; normal builds drop it at compile time.
  */
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   Check,
@@ -323,18 +323,30 @@ function ShieldArt() {
 
 /* ---------------- Screenshot gallery + lightbox ---------------- */
 
-export function ShotGallery({ copy }: { copy: ShowcaseCopy["pos"] }) {
-  const [active, setActive] = useState(0);
-  const [open, setOpen] = useState(false);
-  const shots = copy.shots;
-  const go = useCallback((delta: number) => setActive((i) => (i + delta + shots.length) % shots.length), [shots.length]);
-
+/* UI.10 — shared accessible lightbox: focus moves into the dialog on open and back to the trigger on close. */
+function Lightbox({
+  src,
+  alt,
+  label,
+  closeLabel,
+  onClose,
+  nav,
+}: {
+  src: string;
+  alt: string;
+  label: string;
+  closeLabel: string;
+  onClose: () => void;
+  nav?: { prevLabel: string; nextLabel: string; position: string; go: (delta: number) => void };
+}) {
+  const closeRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
-    if (!open) return undefined;
+    const opener = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-      if (e.key === "ArrowRight") go(document.dir === "rtl" ? -1 : 1);
-      if (e.key === "ArrowLeft") go(document.dir === "rtl" ? 1 : -1);
+      if (e.key === "Escape") onClose();
+      if (nav && e.key === "ArrowRight") nav.go(document.dir === "rtl" ? -1 : 1);
+      if (nav && e.key === "ArrowLeft") nav.go(document.dir === "rtl" ? 1 : -1);
     };
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -342,11 +354,85 @@ export function ShotGallery({ copy }: { copy: ShowcaseCopy["pos"] }) {
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      opener?.focus?.();
     };
-  }, [open, go]);
+  }, [onClose, nav]);
+  return (
+    <div className="sc-lightbox" role="dialog" aria-modal="true" aria-label={label} onClick={onClose}>
+      <div className="sc-lightbox__inner" onClick={(e) => e.stopPropagation()}>
+        <img src={src} alt={alt} />
+        <div className="sc-lightbox__bar">
+          {nav ? (
+            <button type="button" onClick={() => nav.go(-1)} aria-label={nav.prevLabel}>
+              <ChevronLeft className="sc-flip-rtl" />
+            </button>
+          ) : null}
+          <span>
+            {label}
+            {nav ? ` · ${nav.position}` : ""}
+          </span>
+          {nav ? (
+            <button type="button" onClick={() => nav.go(1)} aria-label={nav.nextLabel}>
+              <ChevronRight className="sc-flip-rtl" />
+            </button>
+          ) : null}
+          <button ref={closeRef} type="button" onClick={onClose} aria-label={closeLabel} className="sc-lightbox__close">
+            <X />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** UI.10 — a framed screenshot that opens a single-image lightbox. */
+export function ZoomableShot({
+  id,
+  alt,
+  label,
+  language,
+  sizes,
+  priority,
+}: {
+  id: string;
+  alt: string;
+  label?: string;
+  language: string;
+  sizes?: string;
+  priority?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const base = useShotBase(id);
+  const g = showcaseCopy(language).pos;
+  const close = useCallback(() => setOpen(false), []);
+  return (
+    <>
+      <button type="button" className="sc-zoomable" onClick={() => setOpen(true)} aria-label={`${g.enlarge}: ${label ?? alt}`}>
+        <AppFrame label={label}>
+          <Shot id={id} alt={alt} sizes={sizes} priority={priority} />
+        </AppFrame>
+        <span className="sc-gallery__zoom" aria-hidden>
+          <Maximize2 />
+        </span>
+      </button>
+      {open ? <Lightbox src={`${base}-1600.webp`} alt={alt} label={label ?? alt} closeLabel={g.close} onClose={close} /> : null}
+    </>
+  );
+}
+
+export function ShotGallery({ copy }: { copy: ShowcaseCopy["pos"] }) {
+  const [active, setActive] = useState(0);
+  const [open, setOpen] = useState(false);
+  const shots = copy.shots;
+  const go = useCallback((delta: number) => setActive((i) => (i + delta + shots.length) % shots.length), [shots.length]);
+  const close = useCallback(() => setOpen(false), []);
 
   const shot = shots[active];
   const lightboxBase = useShotBase(shot.id);
+  const nav = useMemo(
+    () => ({ prevLabel: copy.prev, nextLabel: copy.next, position: `${active + 1}/${shots.length}`, go }),
+    [copy.prev, copy.next, active, shots.length, go],
+  );
   return (
     <div className="sc-gallery" data-testid="sc-gallery">
       <div className="sc-gallery__main">
@@ -380,25 +466,14 @@ export function ShotGallery({ copy }: { copy: ShowcaseCopy["pos"] }) {
         ))}
       </ul>
       {open ? (
-        <div className="sc-lightbox" role="dialog" aria-modal="true" aria-label={shot.title} onClick={() => setOpen(false)}>
-          <div className="sc-lightbox__inner" onClick={(e) => e.stopPropagation()}>
-            <img src={`${lightboxBase}-1600.webp`} alt={shot.alt} />
-            <div className="sc-lightbox__bar">
-              <button type="button" onClick={() => go(-1)} aria-label={copy.prev}>
-                <ChevronLeft className="sc-flip-rtl" />
-              </button>
-              <span>
-                {shot.title} · {active + 1}/{shots.length}
-              </span>
-              <button type="button" onClick={() => go(1)} aria-label={copy.next}>
-                <ChevronRight className="sc-flip-rtl" />
-              </button>
-              <button type="button" onClick={() => setOpen(false)} aria-label={copy.close} className="sc-lightbox__close">
-                <X />
-              </button>
-            </div>
-          </div>
-        </div>
+        <Lightbox
+          src={`${lightboxBase}-1600.webp`}
+          alt={shot.alt}
+          label={shot.title}
+          closeLabel={copy.close}
+          onClose={close}
+          nav={nav}
+        />
       ) : null}
     </div>
   );
@@ -414,6 +489,7 @@ export function FeatureSplit({
   alt,
   reverse = false,
   muted = false,
+  zoomLanguage,
 }: {
   title: string;
   intro: string;
@@ -422,6 +498,8 @@ export function FeatureSplit({
   alt: string;
   reverse?: boolean;
   muted?: boolean;
+  /** UI.10: when set, the screenshot can be enlarged (lightbox copy in this language). */
+  zoomLanguage?: string;
 }) {
   return (
     <section className={`mkt-section sc-split${reverse ? " sc-split--reverse" : ""}`} style={muted ? { background: "var(--mkt-bg-muted)" } : undefined}>
@@ -442,9 +520,13 @@ export function FeatureSplit({
           </ul>
         </div>
         <div className="sc-split__media">
-          <AppFrame>
-            <Shot id={shotId} alt={alt} />
-          </AppFrame>
+          {zoomLanguage ? (
+            <ZoomableShot id={shotId} alt={alt} label={title} language={zoomLanguage} />
+          ) : (
+            <AppFrame>
+              <Shot id={shotId} alt={alt} />
+            </AppFrame>
+          )}
         </div>
       </div>
     </section>

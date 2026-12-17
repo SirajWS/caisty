@@ -48,6 +48,8 @@ export type ShowcaseCopy = {
     eyebrow: string;
     title: string;
     subtitle: string;
+    /** UI.10: short browser-tab title suffix. */
+    metaTitle: string;
     heroAlt: string;
     ctaPrimary: string;
     ctaSecondary: string;
@@ -130,7 +132,8 @@ const en: ShowcaseCopy = {
   business: {
     eyebrow: "Caisty Business",
     title: "Caisty Business",
-    subtitle: "A professional cloud management platform for business owners and managers.",
+    subtitle: "Revenue, products, team and devices in one place — in your browser and connected to Caisty POS. The professional cloud management for owners and managers.",
+    metaTitle: "Cloud management for owners and managers",
     heroAlt: "Caisty Business dashboard showing revenue, orders, average receipt and payment distribution",
     ctaPrimary: "Start for free",
     ctaSecondary: "View pricing",
@@ -289,7 +292,8 @@ const de: ShowcaseCopy = {
   business: {
     eyebrow: "Caisty Business",
     title: "Caisty Business",
-    subtitle: "Die professionelle Cloud-Verwaltung für Inhaber und Führungskräfte.",
+    subtitle: "Umsatz, Produkte, Team und Geräte an einem Ort — im Browser und direkt mit Caisty POS verbunden. Die professionelle Cloud-Verwaltung für Inhaber und Führungskräfte.",
+    metaTitle: "Cloud-Verwaltung für Inhaber und Führungskräfte",
     heroAlt: "Caisty Business Dashboard mit Umsatz, Bestellungen, Durchschnittsbon und Zahlungsverteilung",
     ctaPrimary: "Kostenlos starten",
     ctaSecondary: "Preise ansehen",
@@ -448,7 +452,8 @@ const fr: ShowcaseCopy = {
   business: {
     eyebrow: "Caisty Business",
     title: "Caisty Business",
-    subtitle: "La plateforme de gestion cloud professionnelle pour les dirigeants et responsables.",
+    subtitle: "Chiffre d’affaires, produits, équipe et appareils au même endroit — dans votre navigateur et connectés à Caisty POS. La gestion cloud professionnelle pour dirigeants et responsables.",
+    metaTitle: "Gestion cloud pour dirigeants et responsables",
     heroAlt: "Tableau de bord Caisty Business avec chiffre d’affaires, commandes, ticket moyen et répartition des paiements",
     ctaPrimary: "Commencer gratuitement",
     ctaSecondary: "Voir les tarifs",
@@ -607,7 +612,8 @@ const ar: ShowcaseCopy = {
   business: {
     eyebrow: "Caisty Business",
     title: "Caisty Business",
-    subtitle: "منصة إدارة سحابية احترافية لأصحاب الأعمال والمديرين.",
+    subtitle: "الإيرادات والمنتجات والفريق والأجهزة في مكان واحد — من المتصفح ومتصلة مباشرة بـ Caisty POS. منصة إدارة سحابية احترافية لأصحاب الأعمال والمديرين.",
+    metaTitle: "إدارة سحابية لأصحاب الأعمال والمديرين",
     heroAlt: "لوحة Caisty Business تعرض الإيرادات والطلبات ومتوسط الإيصال وتوزيع المدفوعات",
     ctaPrimary: "ابدأ مجانًا",
     ctaSecondary: "عرض الأسعار",

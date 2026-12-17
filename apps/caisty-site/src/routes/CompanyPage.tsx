@@ -7,7 +7,15 @@ import { getSiteMarket } from "../lib/siteMarket";
 import { useTheme } from "../lib/theme";
 import { BUSINESS_LANDING_PATH, CONTACT_PATH, POS_LANDING_PATH, STAFF_LANDING_PATH } from "../config/marketingRoutes";
 import { DeviceShowcase, HeroShowcase, PromoPair } from "../components/showcase/Showcase";
+import { LayoutDashboard, MonitorPlay, Store, UsersRound, type LucideIcon } from "lucide-react";
 import { showcaseCopy } from "../lib/translations/showcase";
+
+const PRODUCT_ICONS: Record<string, LucideIcon> = {
+  pos: Store,
+  business: LayoutDashboard,
+  vision: MonitorPlay,
+  staff: UsersRound,
+};
 
 const PRODUCT_LINKS: Record<string, string> = {
   pos: POS_LANDING_PATH,
@@ -91,24 +99,39 @@ export default function CompanyPage() {
             <h2 className="mkt-section-title company-page__h2 m-0">{t.platform.title}</h2>
             <p className="mkt-section-desc company-page__read m-0">{t.platform.subtitle}</p>
           </div>
-          <ul className="company-page__product-rows">
-            {t.platform.products.map((product) => (
-              <li
-                key={product.id}
-                className={`company-page__product-row${product.id === "staff" || product.id === "vision" ? " company-page__product-row--soon" : ""}`}
-              >
-                <div className="company-page__product-row-head">
-                  <h3 className="company-page__product-row-title m-0">{product.title}</h3>
-                  <span className="company-page__product-row-status">{product.status}</span>
-                </div>
-                <p className="company-page__product-row-body m-0">{product.body}</p>
-                {PRODUCT_LINKS[product.id] ? (
-                  <Link to={PRODUCT_LINKS[product.id]} className="sc-text-link company-page__product-row-link">
-                    {showcaseCopy(language).links.learnMore} →
-                  </Link>
-                ) : null}
-              </li>
-            ))}
+          <ul className="company-page__product-rows cp-products" data-testid="company-product-grid">
+            {t.platform.products.map((product, index) => {
+              const Icon = PRODUCT_ICONS[product.id] ?? Store;
+              const soon = product.id === "staff" || product.id === "vision";
+              return (
+                <li
+                  key={product.id}
+                  className={`company-page__product-row cp-product${soon ? " company-page__product-row--soon cp-product--soon" : ""}`}
+                >
+                  <div className="cp-product__top">
+                    <span className="cp-product__icon" aria-hidden>
+                      <Icon />
+                    </span>
+                    <span className="cp-product__index" aria-hidden>
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                  </div>
+                  <div className="company-page__product-row-head">
+                    <h3 className="company-page__product-row-title m-0">{product.title}</h3>
+                    <span className={`company-page__product-row-status cp-status${soon ? " cp-status--soon" : " cp-status--available"}`}>
+                      {product.status}
+                    </span>
+                  </div>
+                  <p className="company-page__product-row-body m-0">{product.body}</p>
+                  {PRODUCT_LINKS[product.id] ? (
+                    <Link to={PRODUCT_LINKS[product.id]} className="sc-text-link company-page__product-row-link">
+                      {showcaseCopy(language).links.learnMore} <span aria-hidden>→</span>
+                      <span className="sr-only"> – {product.title}</span>
+                    </Link>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>

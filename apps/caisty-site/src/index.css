@@ -11179,8 +11179,9 @@ body:has(.portal-root--dark) .receipt-detail-panel {
 .pricing-addons__head h2 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
 .pricing-addons__head p { margin-top: .35rem; font-size: .875rem; color: #6b6b70; max-width: 52rem; }
 .pricing-addons--dark .pricing-addons__head p { color: #a1a1a6; }
-.pricing-addons__grid { display: grid; gap: 1rem; margin-top: 1.25rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 900px) { .pricing-addons__grid { grid-template-columns: 1fr; } }
+.pricing-addons__grid { display: grid; gap: 1rem; margin-top: 1.25rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .pricing-addons__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .pricing-addons__grid { grid-template-columns: 1fr; } }
 .pricing-addon-card { border-radius: 16px; padding: 1rem 1.1rem; border: 1px solid #e5e5e8; background: #fff; display: flex; flex-direction: column; gap: .55rem; }
 .pricing-addons--dark .pricing-addon-card { border-color: #2a2a2e; background: #1c1c1e; }
 .pricing-addon-card__top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -11201,7 +11202,6 @@ body:has(.portal-root--dark) .receipt-detail-panel {
 .pricing-addon-preview { font-size: .8rem !important; border-radius: 10px; padding: .45rem .6rem; background: #fffbeb; color: #92400e !important; border: 1px dashed #fcd34d; }
 .pricing-addons--dark .pricing-addon-preview { background: rgba(245,158,11,.1); color: #fcd34d !important; border-color: rgba(245,158,11,.4); }
 .pricing-addon-notice { font-size: .76rem !important; }
-.pricing-addons__timeline { margin-top: 1rem; font-size: .8rem; color: #6b6b70; }
 
 /* ===== UI.07 — final brand identity: the written "Caisty" is ONE colour
    (light = black, dark = white). Only the separate symbol stays orange. ===== */
@@ -11615,3 +11615,91 @@ html.dark .cs-lang__option.is-active, .portal-root--dark .cs-lang__option.is-act
 .company-page .company-page__h2,
 .sc-promo__title { text-wrap: balance; }
 .marketing-site .mkt-lead, .marketing-site .mkt-section-desc { text-wrap: pretty; }
+
+/* UI.10 — homepage product ecosystem grid (POS, Business, Vision, Staff) */
+.company-page .cp-products {
+  list-style: none; margin: 0; padding: 0; border: 0;
+  display: grid; gap: 1rem; grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 1100px) { .company-page .cp-products { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .company-page .cp-products { grid-template-columns: 1fr; } }
+.company-page .cp-product {
+  display: flex; flex-direction: column; gap: 0.75rem; padding: 1.4rem; margin: 0;
+  border: 1px solid var(--mkt-border); border-radius: var(--mkt-radius-lg); background: var(--mkt-bg-elevated);
+  grid-template-columns: none; opacity: 1;
+}
+.company-page .cp-product .company-page__product-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.company-page .cp-product .company-page__product-row-body { flex: 1; font-size: 0.92rem; color: var(--mkt-text-muted); max-width: none; }
+.company-page .cp-product .company-page__product-row-link { margin-top: 0.25rem; align-self: flex-start; }
+.cp-product__top { display: flex; align-items: center; justify-content: space-between; }
+.cp-product__icon {
+  width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+  background: rgba(244, 81, 30, 0.1); color: var(--caisty-orange-600);
+}
+.marketing-site--dark .cp-product__icon { color: #ff9a76; background: rgba(244, 81, 30, 0.16); }
+.cp-product--soon .cp-product__icon { background: var(--mkt-bg-muted); color: var(--mkt-text-muted); }
+.cp-product__icon svg { width: 22px; height: 22px; }
+.cp-product__index { font-size: 0.75rem; font-weight: 700; color: var(--mkt-text-subtle); letter-spacing: 0.06em; }
+.company-page .cp-status {
+  display: inline-flex; align-items: center; padding: 0.15rem 0.6rem; border-radius: 999px;
+  font-size: 0.72rem; font-weight: 600; border: 1px solid var(--mkt-border-strong); color: var(--mkt-text-muted); background: transparent;
+}
+.company-page .cp-status--available { color: #15803d; border-color: rgba(22, 163, 74, 0.35); background: rgba(22, 163, 74, 0.08); }
+.marketing-site--dark .company-page .cp-status--available { color: #4ade80; }
+
+/* UI.10 — footer: official mark, readable secondary text (WCAG AA on #0b0b0d/#141416) */
+.marketing-site, .marketing-site.marketing-site--dark { --mkt-footer-muted: #b4b4ba; --mkt-footer-subtle: #8e8e95; }
+.mkt-site-footer { --mkt-footer-muted: #b4b4ba; --mkt-footer-subtle: #8e8e95; }
+.mkt-footer-brand { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; }
+.mkt-footer-brand__mark { width: 32px; height: 32px; }
+.mkt-site-footer a:hover { color: var(--mkt-footer-text) !important; }
+.mkt-site-footer a:focus-visible { outline: 2px solid #f4511e; outline-offset: 3px; border-radius: 4px; }
+
+/* UI.10 — POS page: hardware cards, two-column FAQ */
+.lp-hw-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .lp-hw-grid { grid-template-columns: 1fr; } }
+.lp-hw-card {
+  display: flex; flex-direction: column; gap: 0.6rem; padding: 1.4rem;
+  border: 1px solid var(--mkt-border); border-radius: var(--mkt-radius-lg); background: var(--mkt-bg-elevated);
+}
+.lp-hw-card__icon {
+  width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+  background: rgba(244, 81, 30, 0.1); color: var(--caisty-orange-600);
+}
+.marketing-site--dark .lp-hw-card__icon { color: #ff9a76; background: rgba(244, 81, 30, 0.16); }
+.lp-hw-card__title { font-size: 1.02rem; font-weight: 700; color: var(--mkt-text); }
+.lp-hw-card__body { font-size: 0.92rem; line-height: 1.55; color: var(--mkt-text-muted); }
+.lp-hw-note { display: flex; gap: 0.55rem; align-items: flex-start; font-size: 0.88rem; color: var(--mkt-text-muted); max-width: 52rem; }
+.lp-faq-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+@media (max-width: 860px) { .lp-faq-grid { grid-template-columns: 1fr; } }
+.lp-faq-contact { font-size: 0.95rem; color: var(--mkt-text-muted); }
+/* UI.10 — POS hero rhythm: m-0 utilities cancelled space-y; explicit gaps instead */
+.lp-hero-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; }
+.lp-hero-copy > .mkt-eyebrow { width: auto; }
+.lp-hero-copy .lp-hero-lead { max-width: 36rem; line-height: 1.65; }
+.lp-hero-copy > div:has(> .mkt-btn-primary) { margin-top: 0.5rem; }
+
+/* UI.10 — Business page: content-width hero badge, zoomable screenshots */
+.sc-page-hero__copy > .mkt-eyebrow { justify-self: start; align-self: start; width: auto; max-width: 100%; }
+.sc-zoomable { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; text-align: inherit; border-radius: var(--mkt-radius-lg); }
+.sc-zoomable:focus-visible { outline: 2px solid #f4511e; outline-offset: 4px; }
+.sc-zoomable .sc-gallery__zoom { opacity: 0; transition: opacity 0.15s ease; }
+.sc-zoomable:hover .sc-gallery__zoom, .sc-zoomable:focus-visible .sc-gallery__zoom { opacity: 1; }
+
+/* UI.10 — portal: count label and hint inside table wrappers align with cell padding */
+.portal-table-wrapper > .portal-product-count,
+.portal-table-wrapper > .portal-employee-hint { padding: 0.75rem 1rem 0.25rem; margin: 0; }
+.marketing-site .mkt-plan-card__cta { margin-top: auto; width: 100%; justify-content: center; text-align: center; }
+
+/* UI.10 — customer auth: password visibility toggle (logical properties for RTL) */
+.cs-password-field { position: relative; }
+.cs-password-field > input { padding-inline-end: 2.75rem; }
+.cs-password-toggle {
+  position: absolute; inset-inline-end: 0.35rem; top: 50%; transform: translateY(-50%);
+  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 8px; background: transparent; color: #6b6b70; cursor: pointer;
+}
+.cs-password-toggle:hover { color: #1c1c1e; background: rgba(0, 0, 0, 0.05); }
+.dark .cs-password-toggle, .marketing-site--dark .cs-password-toggle { color: #a1a1a6; }
+.dark .cs-password-toggle:hover, .marketing-site--dark .cs-password-toggle:hover { color: #f4f4f5; background: rgba(255, 255, 255, 0.08); }
+.cs-password-toggle:focus-visible { outline: 2px solid #f4511e; outline-offset: 1px; }
