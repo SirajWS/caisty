@@ -13,6 +13,7 @@ import { SubscriptionLifecycleStatus } from "../components/billing/SubscriptionL
 import { BillingPlansPanel } from "../components/billing/BillingPlansPanel";
 import { InvoicesSection } from "../components/billing/InvoicesSection";
 import { BillingFooter } from "../components/billing/BillingFooter";
+import { FiscalPackAddonCard } from "../components/billing/FiscalPackAddonCard";
 import { portalPageShell, portalPageSubtitle, portalPageTitle } from "../lib/portalUi";
 import { resolvePortalReturnBase } from "../lib/portalReturnBase";
 
@@ -175,6 +176,13 @@ const PortalPlanBillingPage: React.FC = () => {
           onError={setError}
         />
       ) : null}
+
+      <FiscalPackAddonCard
+        title={c.addonsTitle}
+        packTitle={c.fiscalPackTitle}
+        description={c.fiscalPackDescription}
+        badge={c.addonComingSoon}
+      />
 
       <BillingFooter links={footerLinks} isLight={isLight} />
     </div>
