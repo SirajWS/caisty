@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 type ToolbarProps = {
-  children: ReactNode;
+  children?: ReactNode;
   footer?: ReactNode;
   className?: string;
 };

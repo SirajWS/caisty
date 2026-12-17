@@ -16,7 +16,7 @@ export function ensureLatinNumberingLocale(locale: string | null | undefined): s
   return `${withoutNu}-u-nu-latn`;
 }
 
-export function withLatinNumberingSystem<T extends Record<string, unknown>>(
+export function withLatinNumberingSystem<const T extends Record<string, unknown>>(
   options?: T,
 ): T & { numberingSystem: "latn" } {
   return {

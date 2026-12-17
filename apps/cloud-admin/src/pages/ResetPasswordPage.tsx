@@ -3,7 +3,6 @@ import { useState, useEffect } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { apiPost } from "../lib/api";
-import { useAuth } from "../auth/AuthContext";
 
 /** ADMIN.AUTH.SECURITY.1 — matches the API minimum. */
 const MIN_PASSWORD_LENGTH = 12;
@@ -34,7 +33,6 @@ function LoginBrand({ subtitle }: { subtitle: string }) {
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { setAuth } = useAuth();
   const token = searchParams.get("token");
 
   const [newPassword, setNewPassword] = useState("");

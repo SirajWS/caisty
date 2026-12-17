@@ -325,9 +325,12 @@ export default function AnalyticsPage() {
                   <AreaChart
                     data={revenueChartData}
                     onClick={(state) => {
-                      const idx = state?.activeTooltipIndex;
-                      if (idx != null && revenueBuckets[idx]) {
-                        void handleBucketClick(revenueBuckets[idx]);
+                      // recharts 3 reports the active index as a string.
+                      const raw = state?.activeTooltipIndex;
+                      const idx = raw == null ? Number.NaN : Number(raw);
+                      const bucket = Number.isInteger(idx) ? revenueBuckets[idx] : undefined;
+                      if (bucket) {
+                        void handleBucketClick(bucket);
                       }
                     }}
                   >
@@ -339,8 +342,8 @@ export default function AnalyticsPage() {
                       tickFormatter={(v) => `${v} €`}
                     />
                     <Tooltip
-                      formatter={(v: number) => [
-                        formatMoneyDE(Math.round(v * 100)),
+                      formatter={(v) => [
+                        formatMoneyDE(Math.round(Number(v) * 100)),
                         "Revenue",
                       ]}
                       contentStyle={TOOLTIP_STYLE}
