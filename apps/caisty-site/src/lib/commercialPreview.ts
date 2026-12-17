@@ -8,14 +8,15 @@ import { COMMERCIAL_PREVIEW, APPROVED_TRIAL_DAYS } from "../config/pricing";
 
 type Lang = "de" | "en" | "fr" | "ar" | "it" | "es" | "pt";
 
+/** UI.10: {{amount}} is computed from config/pricing (uniformAnnualSavings), never hard-coded. */
 export const ANNUAL_SAVE_LABEL: Record<Lang, string> = {
-  de: "Jährlich — 60 € sparen",
-  en: "Annually — Save €60",
-  fr: "Annuel — 60 € d’économie",
-  ar: "سنويًا — وفّر 60 €",
-  it: "Annuale — risparmi 60 €",
-  es: "Anual — ahorra 60 €",
-  pt: "Anual — poupe 60 €",
+  de: "Jährlich — {{amount}} sparen",
+  en: "Annually — Save {{amount}}",
+  fr: "Annuel — {{amount}} d’économie",
+  ar: "سنويًا — وفّر {{amount}}",
+  it: "Annuale — risparmi {{amount}}",
+  es: "Anual — ahorra {{amount}}",
+  pt: "Anual — poupe {{amount}}",
 };
 
 export const MONTHLY_EQUIVALENT_LABEL: Record<Lang, string> = {
@@ -28,15 +29,22 @@ export const MONTHLY_EQUIVALENT_LABEL: Record<Lang, string> = {
   pt: "equivale a {{amount}} / mês",
 };
 
+/** UI.10: per-plan saving, {{amount}} from annualSavings(plan, currency). */
 export const ANNUAL_SAVINGS_NOTE: Record<Lang, string> = {
-  de: "60 € günstiger als 12 Monatszahlungen",
-  en: "€60 less than 12 monthly payments",
-  fr: "60 € de moins que 12 paiements mensuels",
-  ar: "أقل بـ 60 € من 12 دفعة شهرية",
-  it: "60 € in meno di 12 pagamenti mensili",
-  es: "60 € menos que 12 pagos mensuales",
-  pt: "menos 60 € do que 12 pagamentos mensais",
+  de: "{{amount}} günstiger als 12 Monatszahlungen",
+  en: "{{amount}} less than 12 monthly payments",
+  fr: "{{amount}} de moins que 12 paiements mensuels",
+  ar: "أقل بـ {{amount}} من 12 دفعة شهرية",
+  it: "{{amount}} in meno di 12 pagamenti mensili",
+  es: "{{amount}} menos que 12 pagos mensuales",
+  pt: "menos {{amount}} do que 12 pagamentos mensais",
 };
+
+/** Annual-toggle label with the computed common saving, or null when plans differ / no saving. */
+export function annualSaveLabel(language: string, savingFormatted: string | null): string | null {
+  if (!COMMERCIAL_PREVIEW || !savingFormatted) return null;
+  return ANNUAL_SAVE_LABEL[langKey(language)].replace("{{amount}}", savingFormatted);
+}
 
 export function langKey(language: string): Lang {
   return (["de", "en", "fr", "ar", "it", "es", "pt"] as const).includes(language as Lang)

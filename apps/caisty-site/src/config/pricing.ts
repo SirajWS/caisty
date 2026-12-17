@@ -58,7 +58,6 @@ export const APPROVED_EUR_PRICING = {
   pro: { monthly: 24.99, yearly: 239.88 },
   business: { monthly: 34.99, yearly: 359.88 },
 } as const;
-export const APPROVED_ANNUAL_SAVINGS_EUR = 60;
 export const APPROVED_TRIAL_DAYS = 60;
 const LIVE_TRIAL_DAYS = 30;
 
@@ -194,4 +193,23 @@ export function formatCurrencyAmount(amount: number, currency: Currency, languag
 /** Monthly equivalent of an annual price, rounded to cents. */
 export function monthlyEquivalent(yearly: number): number {
   return Math.round((yearly / 12) * 100) / 100;
+}
+
+/**
+ * UI.10 — annual saving per plan, derived from this config (12 × monthly − yearly),
+ * rounded to cents. null when either price is missing or there is no saving.
+ */
+export function annualSavings(plan: PaidPlanKey, currency: Currency): number | null {
+  const monthly = PRICING[currency][plan].monthly;
+  const yearly = PRICING[currency][plan].yearly;
+  if (typeof monthly !== "number" || typeof yearly !== "number") return null;
+  const saving = Math.round((monthly * 12 - yearly) * 100) / 100;
+  return saving > 0 ? saving : null;
+}
+
+/** The common saving when every paid plan saves exactly the same amount, else null. */
+export function uniformAnnualSavings(currency: Currency): number | null {
+  const values = (["starter", "pro", "business"] as const).map((p) => annualSavings(p, currency));
+  if (values.some((v) => v === null)) return null;
+  return values.every((v) => v === values[0]) ? values[0] : null;
 }

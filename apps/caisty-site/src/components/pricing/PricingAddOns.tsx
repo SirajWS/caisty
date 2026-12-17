@@ -17,7 +17,8 @@ type Copy = {
   core: { name: string; text: string };
   fiscal: { name: string; text: string; de: string; notice: string };
   vision: { name: string; text: string; modules: string[] };
-  timeline: string;
+  /** UI.10: Caisty Staff in the outlook; no release dates are shown. */
+  staff: { name: string; text: string };
 };
 
 const COPY: Record<BaseLanguage, Copy> = {
@@ -33,7 +34,7 @@ const COPY: Record<BaseLanguage, Copy> = {
       notice: "Noch nicht buchbar. Es wird keine Zertifizierung, TSE-Verfügbarkeit oder Konformität zugesichert.",
     },
     vision: { name: "Caisty Vision", text: "Geplante kostenpflichtige Erweiterung: Bildschirm-Lösungen rund um die Kasse.", modules: ["Digitales Menü", "Digitale Werbung", "Küchenmonitor", "Abholmonitor", "Vision Box"] },
-    timeline: "Die Integration beginnt schrittweise ab Januar 2027.",
+    staff: { name: "Caisty Staff", text: "Geplantes eigenständiges Produkt: Zeiterfassung, Schichtplanung und Mitarbeiter-Check-in – nicht Teil der Pläne oben." },
   },
   en: {
     title: "Core, add-ons and outlook",
@@ -47,7 +48,7 @@ const COPY: Record<BaseLanguage, Copy> = {
       notice: "Not yet available to book. No certification, TSE availability or compliance is claimed.",
     },
     vision: { name: "Caisty Vision", text: "Planned paid extension: screen solutions around the register.", modules: ["Digital Menu", "Digital Advertising", "Kitchen Display", "Pickup Monitor", "Vision Box"] },
-    timeline: "Integration begins progressively from January 2027.",
+    staff: { name: "Caisty Staff", text: "Planned standalone product: time tracking, shift planning and staff check-in – not part of the plans above." },
   },
   fr: {
     title: "Base, extensions et perspectives",
@@ -61,7 +62,7 @@ const COPY: Record<BaseLanguage, Copy> = {
       notice: "Pas encore réservable. Aucune certification, disponibilité TSE ni conformité n’est revendiquée.",
     },
     vision: { name: "Caisty Vision", text: "Extension payante prévue : solutions d’affichage autour de la caisse.", modules: ["Menu numérique", "Publicité numérique", "Écran cuisine", "Écran de retrait", "Vision Box"] },
-    timeline: "L’intégration commence progressivement à partir de janvier 2027.",
+    staff: { name: "Caisty Staff", text: "Produit autonome prévu : pointage, planning des équipes et check-in du personnel – non inclus dans les plans ci-dessus." },
   },
   ar: {
     title: "الأساس والإضافات والخطط القادمة",
@@ -75,7 +76,7 @@ const COPY: Record<BaseLanguage, Copy> = {
       notice: "غير متاح للحجز بعد. لا يُدّعى وجود أي شهادة أو توفر TSE أو امتثال تنظيمي.",
     },
     vision: { name: "Caisty Vision", text: "إضافة مدفوعة مخطط لها: حلول شاشات حول نقطة البيع.", modules: ["القائمة الرقمية", "الإعلانات الرقمية", "شاشة المطبخ", "شاشة الاستلام", "Vision Box"] },
-    timeline: "يبدأ الدمج تدريجيًا اعتبارًا من يناير 2027.",
+    staff: { name: "Caisty Staff", text: "منتج مستقل مخطط له: تسجيل الوقت وجدولة المناوبات وتسجيل حضور الموظفين – غير مشمول في الخطط أعلاه." },
   },
 };
 
@@ -136,8 +137,14 @@ export function PricingAddOns({ language: rawLanguage, isLight }: { language: st
             ))}
           </ul>
         </article>
+        <article className="pricing-addon-card">
+          <div className="pricing-addon-card__top">
+            <h3>{c.staff.name}</h3>
+            <StatusBadge kind="comingSoon" label={c.status.comingSoon} />
+          </div>
+          <p>{c.staff.text}</p>
+        </article>
       </div>
-      <p className="pricing-addons__timeline">{c.timeline}</p>
     </section>
   );
 }

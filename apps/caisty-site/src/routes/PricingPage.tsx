@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check } from "lucide-react";
+import { Check, Info } from "lucide-react";
 import {
   MAX_DEVICES,
   resolvePlanPrice,
@@ -8,6 +8,8 @@ import {
   COMMERCIAL_PREVIEW,
   formatCurrencyAmount,
   monthlyEquivalent,
+  annualSavings,
+  uniformAnnualSavings,
   type Currency,
   type PaidPlanKey,
 } from "../config/pricing";
@@ -18,11 +20,12 @@ import { useTheme } from "../lib/theme";
 import { PricingAddOns } from "../components/pricing/PricingAddOns";
 import { FiscalGermanyCard, TrialCard } from "../components/showcase/Showcase";
 import {
-  ANNUAL_SAVE_LABEL,
   ANNUAL_SAVINGS_NOTE,
   MONTHLY_EQUIVALENT_LABEL,
+  annualSaveLabel,
   langKey,
 } from "../lib/commercialPreview";
+import { uiCopy } from "../lib/uiCopy";
 
 type BillingPeriod = "monthly" | "yearly";
 
@@ -34,6 +37,9 @@ export default function PricingPage() {
   const isLight = theme === "light";
   const t = translations[language].pricing;
   const isTnd = currency === "TND";
+  // UI.10: the toggle names a saving only when it is computed from config and equal for every plan.
+  const commonSaving = isTnd ? null : uniformAnnualSavings("EUR");
+  const saveLabel = annualSaveLabel(language, commonSaving === null ? null : formatCurrencyAmount(commonSaving, "EUR", language));
 
   const pageBg = isLight ? "bg-white text-slate-900" : "bg-[#0b0b0d] text-slate-50";
 
@@ -105,8 +111,8 @@ export default function PricingPage() {
                     : "text-slate-400",
               ].join(" ")}
             >
-              {COMMERCIAL_PREVIEW && !isTnd ? (
-                <span data-testid="pricing-annual-save">{ANNUAL_SAVE_LABEL[langKey(language)]}</span>
+              {saveLabel ? (
+                <span data-testid="pricing-annual-save">{saveLabel}</span>
               ) : (
                 <>
                   {t.billing.yearly}
@@ -123,7 +129,7 @@ export default function PricingPage() {
           </div>
         </section>
 
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-3 items-stretch" data-testid="pricing-plan-grid">
           <PlanCard
             title={t.plans.starter.title}
             badge={t.plans.starter.badge}
@@ -133,7 +139,6 @@ export default function PricingPage() {
             description={t.plans.starter.description}
             devicesLabel={planDevicesLabel("starter")}
             features={t.plans.starter.features}
-            planNote={t.planNote}
             highlight
           />
 
@@ -146,7 +151,6 @@ export default function PricingPage() {
             description={t.plans.pro.description}
             devicesLabel={planDevicesLabel("pro")}
             features={t.plans.pro.features}
-            planNote={t.planNote}
           />
 
           <PlanCard
@@ -158,9 +162,18 @@ export default function PricingPage() {
             description={t.plans.business.description}
             devicesLabel={planDevicesLabel("business")}
             features={t.plans.business.features}
-            planNote={t.planNote}
           />
         </div>
+
+        <p
+          className={`pricing-plan-note flex items-start gap-2 rounded-2xl border px-4 py-3 text-xs sm:text-sm m-0 ${
+            isLight ? "border-slate-200 bg-slate-50/80 text-slate-600" : "border-slate-700/80 bg-slate-900/50 text-slate-300"
+          }`}
+          data-testid="pricing-plan-change-note"
+        >
+          <Info className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />
+          <span>{t.planNote}</span>
+        </p>
 
         <div className="sc-promo-pair__grid sc-promo-pair__grid--pricing" data-testid="pricing-promo-pair">
           <TrialCard language={language} variant="full" />
@@ -229,7 +242,6 @@ interface PlanCardProps {
   description: string;
   devicesLabel: string;
   features: string[];
-  planNote: string;
   highlight?: boolean;
 }
 
@@ -242,7 +254,6 @@ function PlanCard({
   description,
   devicesLabel,
   features,
-  planNote,
   highlight,
 }: PlanCardProps) {
   const { language } = useLanguage();
@@ -258,7 +269,7 @@ function PlanCard({
 
   const amount = resolved?.amount;
   const priceCurrency = resolved?.currency ?? displayCurrency;
-  const currencySymbol = priceCurrency === "EUR" ? "€" : "TND";
+  const saving = billing === "yearly" && !showYearlyUnavailable ? annualSavings(plan, priceCurrency as Currency) : null;
   const suffix =
     showYearlyUnavailable || billing === "monthly"
       ? tp.priceMonthlySuffix
@@ -300,9 +311,7 @@ function PlanCard({
           {typeof amount === "number" ? (
             <>
               <div className={`text-3xl font-semibold tracking-tight ${isLight ? "text-[#141416]" : "text-white"}`}>
-                {COMMERCIAL_PREVIEW
-                  ? formatCurrencyAmount(amount, priceCurrency as Currency, language)
-                  : `${amount} ${currencySymbol}`}
+                {formatCurrencyAmount(amount, priceCurrency as Currency, language)}
                 <span className={`text-base font-medium align-baseline ${isLight ? "text-slate-600" : "text-slate-300"}`}>
                   {suffix}
                 </span>
@@ -313,7 +322,14 @@ function PlanCard({
                     "{{amount}}",
                     formatCurrencyAmount(monthlyEquivalent(amount), "EUR", language),
                   )}{" "}
-                  · <span className={isLight ? "text-[#bb350d]" : "text-[#ff9a70]"}>{ANNUAL_SAVINGS_NOTE[langKey(language)]}</span>
+                  {saving !== null ? (
+                    <>
+                      ·{" "}
+                      <span className={isLight ? "text-[#bb350d]" : "text-[#ff9a70]"} data-testid={`pricing-saving-${plan}`}>
+                        {ANNUAL_SAVINGS_NOTE[langKey(language)].replace("{{amount}}", formatCurrencyAmount(saving, "EUR", language))}
+                      </span>
+                    </>
+                  ) : null}
                 </div>
               ) : null}
             </>
@@ -339,9 +355,20 @@ function PlanCard({
           ))}
         </ul>
       </div>
-      <p className={`mt-4 text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-500"}`}>
-        {planNote}
-      </p>
+      <Link
+        to="/register"
+        className={`mt-6 inline-flex w-full items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold transition ${
+          highlight
+            ? "bg-orange-600 text-white hover:bg-orange-700"
+            : isLight
+              ? "border border-slate-300 bg-white text-slate-900 hover:border-slate-400"
+              : "border border-slate-600 bg-transparent text-slate-50 hover:border-slate-400"
+        }`}
+        data-testid={`pricing-cta-${plan}`}
+        aria-label={`${uiCopy("planCta", language)} – ${title}`}
+      >
+        {uiCopy("planCta", language)}
+      </Link>
     </div>
   );
 }

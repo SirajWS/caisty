@@ -2,31 +2,41 @@ import { useEffect, useId, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   Building2,
+  Info,
   Languages,
   LayoutGrid,
   Minus,
   Monitor,
   Plus,
+  Printer,
   Shield,
   ShoppingBag,
+  Vault,
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
-import { COMMERCIAL_PREVIEW, formatLandingPlanPriceLine, resolvePlanPrice, isYearlyPlanAvailable, type PaidPlanKey } from "../config/pricing";
+import { annualSavings, formatCurrencyAmount, uniformAnnualSavings, formatLandingPlanPriceLine, resolvePlanPrice, isYearlyPlanAvailable, type PaidPlanKey } from "../config/pricing";
 import { useLanguage } from "../lib/LanguageContext";
 import { translations } from "../lib/translations/index";
 import { landingTn } from "../lib/translations/landingTn";
 import { getSiteMarket } from "../lib/siteMarket";
 import { useTheme } from "../lib/theme";
+import { uiCopy } from "../lib/uiCopy";
 import { useCurrency } from "../lib/useCurrency";
 import { applyCaistyPosProductMeta, applyCompanySiteMeta } from "../lib/siteDocumentMeta";
 import { DeviceShowcase, PromoPair, Shot, ShotGallery } from "../components/showcase/Showcase";
 import { showcaseCopy } from "../lib/translations/showcase";
 import { BUSINESS_LANDING_PATH } from "../config/marketingRoutes";
-import { ANNUAL_SAVE_LABEL, langKey } from "../lib/commercialPreview";
+import { ANNUAL_SAVINGS_NOTE, annualSaveLabel, langKey } from "../lib/commercialPreview";
 
 type BillingPeriod = "monthly" | "yearly";
 
+
+const HARDWARE_ICONS: Record<string, LucideIcon> = {
+  pc: Monitor,
+  printer: Printer,
+  drawer: Vault,
+};
 
 const BENTO_ICONS: Record<string, LucideIcon> = {
   offline: WifiOff,
@@ -42,6 +52,9 @@ export default function LandingPage() {
   const location = useLocation();
   const { theme } = useTheme();
   const { currency } = useCurrency();
+  // UI.10: annual-toggle saving computed from config/pricing (preview build only).
+  const commonSaving = currency !== "TND" ? uniformAnnualSavings("EUR") : null;
+  const annualSaveLabelText = annualSaveLabel(language, commonSaving === null ? null : formatCurrencyAmount(commonSaving, "EUR", language));
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>("monthly");
   const market = getSiteMarket();
   const isLight = theme === "light";
@@ -69,6 +82,12 @@ export default function LandingPage() {
   const planPriceSuffix =
     billingPeriod === "monthly" ? pricingCopy.priceMonthlySuffix : pricingCopy.priceYearlySuffix;
 
+  // UI.10: same per-plan saving note as /pricing, computed from config (preview EUR only).
+  const planSavingNote = (plan: PaidPlanKey): string | undefined => {
+    if (!annualSaveLabelText || billingPeriod !== "yearly") return undefined;
+    const saving = annualSavings(plan, "EUR");
+    return saving === null ? undefined : ANNUAL_SAVINGS_NOTE[langKey(language)].replace("{{amount}}", formatCurrencyAmount(saving, "EUR", language));
+  };
   const landingPlanPriceLine = (plan: PaidPlanKey) => {
     const yearlyOk = isYearlyPlanAvailable(plan, currency);
     if (billingPeriod === "yearly" && !yearlyOk) {
@@ -102,13 +121,13 @@ export default function LandingPage() {
       <section id="product" className="mkt-section scroll-mt-24 border-b" style={{ borderColor: "var(--mkt-border)" }}>
         <div className="mkt-shell">
           <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-14 items-center">
-            <div className="space-y-8 min-w-0">
+            <div className="lp-hero-copy min-w-0">
               <div className="mkt-eyebrow">
                 <span className="mkt-eyebrow-dot" aria-hidden />
                 {t.hero.badge}
               </div>
               <h1 className="mkt-display m-0">{t.hero.title}</h1>
-              <p className="mkt-lead m-0">{t.hero.description}</p>
+              <p className="mkt-lead lp-hero-lead m-0">{t.hero.description}</p>
               <div className="flex flex-col sm:flex-row flex-wrap gap-3">
                 <Link to="/register" className="mkt-btn-primary mkt-btn-primary--flat">
                   {t.hero.ctaPrimary}
@@ -235,8 +254,8 @@ export default function LandingPage() {
                   fontWeight: billingPeriod === "yearly" ? 700 : 600,
                 }}
               >
-                {COMMERCIAL_PREVIEW && currency !== "TND" ? (
-                  <span data-testid="pos-annual-save">{ANNUAL_SAVE_LABEL[langKey(language)]}</span>
+                {annualSaveLabelText ? (
+                  <span data-testid="pos-annual-save">{annualSaveLabelText}</span>
                 ) : (
                   <>
                     {pricingCopy.billing.yearly}
@@ -249,7 +268,7 @@ export default function LandingPage() {
             </div>
           </div>
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-            <PlanCard name={t.plans.trial.name} badge={t.plans.trial.badge} priceLine={t.plans.trial.priceLine} subline={t.plans.trial.subline} features={t.plans.trial.features} />
+            <PlanCard name={t.plans.trial.name} badge={t.plans.trial.badge} priceLine={t.plans.trial.priceLine} subline={t.plans.trial.subline} features={t.plans.trial.features} ctaLabel={uiCopy("planCta", language)} />
             <PlanCard
               name={t.plans.starter.name}
               badge={t.plans.starter.badge}
@@ -257,15 +276,19 @@ export default function LandingPage() {
               priceLine={landingPlanPriceLine("starter")}
               subline={t.plans.starter.subline}
               features={t.plans.starter.features}
+              savingNote={planSavingNote("starter")}
+              ctaLabel={uiCopy("planCta", language)}
               highlight
             />
-            <PlanCard name={t.plans.pro.name} badge={t.plans.pro.badge} priceLine={landingPlanPriceLine("pro")} subline={t.plans.pro.subline} features={t.plans.pro.features} />
+            <PlanCard name={t.plans.pro.name} badge={t.plans.pro.badge} priceLine={landingPlanPriceLine("pro")} subline={t.plans.pro.subline} features={t.plans.pro.features} savingNote={planSavingNote("pro")} ctaLabel={uiCopy("planCta", language)} />
             <PlanCard
               name={t.plans.business.name}
               badge={t.plans.business.badge}
               priceLine={landingPlanPriceLine("business")}
               subline={t.plans.business.subline}
               features={t.plans.business.features}
+              savingNote={planSavingNote("business")}
+              ctaLabel={uiCopy("planCta", language)}
             />
           </div>
           <p className="text-sm m-0 max-w-3xl" style={{ color: "var(--mkt-text-subtle)" }}>
@@ -296,16 +319,28 @@ export default function LandingPage() {
       <DeviceShowcase language={language} />
 
       <section id="hardware" className="mkt-section scroll-mt-24 border-b" style={{ borderColor: "var(--mkt-border)" }}>
-        <div className="mkt-shell space-y-6 max-w-2xl">
-          <h2 className="mkt-section-title m-0">{t.supportedHardware.title}</h2>
-          <p className="mkt-section-desc m-0">{t.supportedHardware.intro}</p>
-          <ul className="mkt-list-check">
-            {t.supportedHardware.items.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
+        <div className="mkt-shell space-y-8">
+          <div className="space-y-4 max-w-2xl">
+            <h2 className="mkt-section-title m-0">{t.supportedHardware.title}</h2>
+            <p className="mkt-section-desc m-0">{t.supportedHardware.intro}</p>
+          </div>
+          <ul className="lp-hw-grid" data-testid="pos-hardware-cards">
+            {t.supportedHardware.items.map((item) => {
+              const Icon = HARDWARE_ICONS[item.id] ?? Monitor;
+              return (
+                <li key={item.id} className="lp-hw-card">
+                  <span className="lp-hw-card__icon" aria-hidden>
+                    <Icon className="h-5 w-5" strokeWidth={1.8} />
+                  </span>
+                  <h3 className="lp-hw-card__title m-0">{item.title}</h3>
+                  <p className="lp-hw-card__body m-0">{item.body}</p>
+                </li>
+              );
+            })}
           </ul>
-          <p className="text-sm m-0" style={{ color: "var(--mkt-text-subtle)" }}>
-            {t.supportedHardware.note}
+          <p className="lp-hw-note m-0">
+            <Info className="h-4 w-4 shrink-0" aria-hidden />
+            <span>{t.supportedHardware.note}</span>
           </p>
         </div>
       </section>
@@ -320,7 +355,7 @@ export default function LandingPage() {
                 <p className="mkt-section-desc m-0">{t.deployment.subtitle}</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {t.deployment.platforms.map((p) => (
+                {t.deployment.platforms.filter((p) => p.status === "available").map((p) => (
                   <span key={p.label} className={`mkt-platform-pill ${p.status === "available" ? "is-available" : ""}`}>
                     {p.label}
                   </span>
@@ -358,7 +393,7 @@ export default function LandingPage() {
       <section id="faq" className="mkt-section scroll-mt-24" style={{ background: "var(--mkt-bg-muted)" }}>
         <div className="mkt-shell space-y-8">
           <h2 className="mkt-section-title m-0">{t.faq.title}</h2>
-          <div className="max-w-3xl space-y-3">
+          <div className="lp-faq-grid" data-testid="pos-faq-grid">
             {t.faq.items.map((item, idx) => (
               <FaqItem
                 key={item.q}
@@ -369,6 +404,12 @@ export default function LandingPage() {
               />
             ))}
           </div>
+          <p className="lp-faq-contact m-0">
+            {uiCopy("faqMoreQuestions", language)}{" "}
+            <Link to="/contact" className="sc-text-link">
+              {uiCopy("faqContactUs", language)} →
+            </Link>
+          </p>
         </div>
       </section>
 
@@ -456,6 +497,8 @@ function PlanCard(props: {
   features: string[];
   highlight?: boolean;
   recommended?: string;
+  savingNote?: string;
+  ctaLabel?: string;
 }) {
   return (
     <div className={`mkt-plan-card ${props.highlight ? "is-highlight" : ""}`}>
@@ -473,6 +516,11 @@ function PlanCard(props: {
         <div className="text-sm" style={{ color: "var(--mkt-text-muted)" }}>
           {props.subline}
         </div>
+        {props.savingNote ? (
+          <div className="text-xs font-semibold" style={{ color: "var(--mkt-accent-hover)" }}>
+            {props.savingNote}
+          </div>
+        ) : null}
       </div>
       {props.features.length > 0 ? (
         <ul className="mkt-list-check">
@@ -480,6 +528,15 @@ function PlanCard(props: {
             <li key={d}>{d}</li>
           ))}
         </ul>
+      ) : null}
+      {props.ctaLabel ? (
+        <Link
+          to="/register"
+          className={`${props.highlight ? "mkt-btn-primary mkt-btn-primary--flat" : "mkt-btn-secondary"} mkt-plan-card__cta`}
+          aria-label={`${props.ctaLabel} – ${props.name}`}
+        >
+          {props.ctaLabel}
+        </Link>
       ) : null}
     </div>
   );

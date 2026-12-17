@@ -24,6 +24,26 @@ const COPY = {
     de: "Helles Design aktivieren", en: "Switch to light mode", fr: "Activer le mode clair", ar: "تفعيل الوضع الفاتح",
     it: "Passa alla modalità chiara", es: "Cambiar a modo claro", pt: "Mudar para modo claro",
   },
+  faqMoreQuestions: {
+    de: "Noch Fragen?", en: "Still have questions?", fr: "Encore des questions ?", ar: "هل لديك أسئلة أخرى؟",
+    it: "Hai altre domande?", es: "¿Más preguntas?", pt: "Ainda tem dúvidas?",
+  },
+  showPassword: {
+    de: "Passwort anzeigen", en: "Show password", fr: "Afficher le mot de passe", ar: "إظهار كلمة المرور",
+    it: "Mostra password", es: "Mostrar contraseña", pt: "Mostrar palavra-passe",
+  },
+  hidePassword: {
+    de: "Passwort verbergen", en: "Hide password", fr: "Masquer le mot de passe", ar: "إخفاء كلمة المرور",
+    it: "Nascondi password", es: "Ocultar contraseña", pt: "Ocultar palavra-passe",
+  },
+  planCta: {
+    de: "Kostenlos starten", en: "Start for free", fr: "Commencer gratuitement", ar: "ابدأ مجانًا",
+    it: "Inizia gratis", es: "Empieza gratis", pt: "Comece grátis",
+  },
+  faqContactUs: {
+    de: "Kontakt aufnehmen", en: "Contact us", fr: "Nous contacter", ar: "تواصل معنا",
+    it: "Contattaci", es: "Contáctanos", pt: "Contacte-nos",
+  },
 } as const;
 export type UiCopyKey = keyof typeof COPY;
 export function uiCopy(key: UiCopyKey, language: string): string {
