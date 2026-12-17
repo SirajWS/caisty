@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 
 import { db } from "../db/client.js";
+import { sameMillisecond } from "./timestampMillis.js";
 import { businessProfiles } from "../db/schema/businessProfiles.js";
 import {
   catalogCategories,
@@ -496,6 +497,8 @@ export async function createCatalogProduct(
         taxRateBps: tax.taxRateBps,
         baseUnit: baseUnit.value,
         saleUnitLabel: saleUnit.value,
+        // QA-056 — millisecond timestamps like every later update.
+        updatedAt: new Date(),
       })
       .returning();
     if (createMode === AVAILABILITY_SELECTED_DEVICES) {
@@ -623,7 +626,9 @@ export async function updateCatalogProduct(
           eq(catalogProducts.orgId, actor.orgId),
           eq(catalogProducts.id, productId),
           isNull(catalogProducts.deletedAt),
-          eq(catalogProducts.updatedAt, currentUpdatedAt),
+          // QA-056 — millisecond compare: rows written by DEFAULT NOW() keep
+          // microseconds the API never sees (was: always STALE_UPDATE).
+          sameMillisecond(catalogProducts.updatedAt, currentUpdatedAt),
         ),
       )
       .returning();
