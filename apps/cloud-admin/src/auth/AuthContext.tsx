@@ -1,13 +1,10 @@
 import {
     createContext,
     useContext,
-    useEffect,
     useState,
   } from "react";
 import type { ReactNode } from "react";
-  
-  const TOKEN_KEY = "caisty.admin.token";
-  const USER_KEY = "caisty.admin.user";
+import { readStoredAuth, TOKEN_KEY, USER_KEY } from "./storedAuth";
   
   export type AuthUser = {
     id: string;
@@ -26,25 +23,10 @@ import type { ReactNode } from "react";
   const AuthContext = createContext<AuthContextValue | undefined>(undefined);
   
   export function AuthProvider({ children }: { children: ReactNode }) {
-    const [user, setUser] = useState<AuthUser | null>(null);
-    const [token, setToken] = useState<string | null>(null);
-  
-    // Beim Start: aus localStorage laden
-    useEffect(() => {
-      if (typeof window === "undefined") return;
-  
-      try {
-        const storedToken = window.localStorage.getItem(TOKEN_KEY);
-        const storedUser = window.localStorage.getItem(USER_KEY);
-        if (storedToken && storedUser) {
-          setToken(storedToken);
-          setUser(JSON.parse(storedUser));
-        }
-      } catch {
-        window.localStorage.removeItem(TOKEN_KEY);
-        window.localStorage.removeItem(USER_KEY);
-      }
-    }, []);
+    // BUG-06 — restored before the first render (no redirect to /login on F5).
+    const [initial] = useState(() => readStoredAuth());
+    const [user, setUser] = useState<AuthUser | null>(initial.user);
+    const [token, setToken] = useState<string | null>(initial.token);
   
     const setAuth = (newToken: string, newUser: AuthUser) => {
       setToken(newToken);
