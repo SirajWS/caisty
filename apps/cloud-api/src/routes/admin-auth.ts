@@ -1,5 +1,5 @@
 // apps/cloud-api/src/routes/admin-auth.ts
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { db } from "../db/client.js";
 import { adminUsers, type AdminUser } from "../db/schema/adminUsers.js";
 import { adminPasswordResets } from "../db/schema/adminPasswordResets.js";
@@ -15,6 +15,9 @@ import {
   ADMIN_PASSWORD_MAX_LENGTH,
   ADMIN_PASSWORD_MIN_LENGTH,
   adminChangePasswordFailureLimiter,
+  ADMIN_LOGIN_WINDOW_MS,
+  adminLoginFailureLimiter,
+  adminLoginIpLimiter,
   adminResetEmailLimiter,
   adminResetIpLimiter,
   type SlidingWindowLimiter,
@@ -204,6 +207,8 @@ export type AdminAuthRouteDeps = {
   ipLimiter?: SlidingWindowLimiter;
   emailLimiter?: SlidingWindowLimiter;
   changeFailureLimiter?: SlidingWindowLimiter;
+  loginIpLimiter?: SlidingWindowLimiter;
+  loginFailureLimiter?: SlidingWindowLimiter;
 };
 
 const RESET_REQUEST_MESSAGE =
@@ -219,6 +224,13 @@ export async function registerAdminAuthRoutes(
   const ipLimiter = deps.ipLimiter ?? adminResetIpLimiter;
   const emailLimiter = deps.emailLimiter ?? adminResetEmailLimiter;
   const changeFailureLimiter = deps.changeFailureLimiter ?? adminChangePasswordFailureLimiter;
+  const loginIpLimiter = deps.loginIpLimiter ?? adminLoginIpLimiter;
+  const loginFailureLimiter = deps.loginFailureLimiter ?? adminLoginFailureLimiter;
+  const loginThrottled = (reply: FastifyReply) => {
+    reply.code(429);
+    reply.header("Retry-After", String(Math.ceil(ADMIN_LOGIN_WINDOW_MS / 1000)));
+    return { ok: false, error: "Zu viele Anmeldeversuche. Bitte später erneut versuchen." };
+  };
 
   // POST /admin/auth/login
   app.post("/admin/auth/login", async (request, reply) => {
@@ -232,20 +244,25 @@ export async function registerAdminAuthRoutes(
       return { ok: false, error: "E-Mail und Passwort sind erforderlich" };
     }
 
+    // CORE-38 — throttled before the account lookup and the password check;
+    // same answer for existing and unknown accounts (no enumeration signal).
+    const failureKey = `login:${email}`;
+    if (!loginIpLimiter.hit(`login-ip:${request.ip}`) || loginFailureLimiter.isBlocked(failureKey)) {
+      app.log.warn("Admin login rate-limited");
+      return loginThrottled(reply);
+    }
+
     try {
       const found = await store.findAdminByEmail(email);
       const admin = found && found.isActive ? found : null;
 
-      if (!admin) {
+      const valid = admin ? await verifyPassword(password, admin.passwordHash) : false;
+      if (!admin || !valid) {
+        if (!loginFailureLimiter.hit(failureKey)) return loginThrottled(reply);
         reply.code(401);
         return { ok: false, error: "E-Mail oder Passwort falsch" };
       }
-
-      const valid = await verifyPassword(password, admin.passwordHash);
-      if (!valid) {
-        reply.code(401);
-        return { ok: false, error: "E-Mail oder Passwort falsch" };
-      }
+      loginFailureLimiter.clear(failureKey);
 
       const token = signAdminToken({
         adminUserId: admin.id,

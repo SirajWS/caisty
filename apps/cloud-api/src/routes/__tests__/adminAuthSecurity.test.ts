@@ -202,6 +202,8 @@ async function buildAuthApp(
     emailLimit?: number;
     ipLimit?: number;
     changeLimit?: number;
+    loginIpLimit?: number;
+    loginFailureLimit?: number;
     resolveSession?: Parameters<typeof registerAdminAuthRoutes>[1] extends infer D
       ? D extends { resolveSession?: infer R } ? R : never
       : never;
@@ -225,6 +227,8 @@ async function buildAuthApp(
     changeFailureLimiter: createSlidingWindowLimiter(opts.changeLimit ?? 5, 60_000),
     ipLimiter: createSlidingWindowLimiter(opts.ipLimit ?? 100, 60_000),
     emailLimiter: createSlidingWindowLimiter(opts.emailLimit ?? 100, 60_000),
+    loginIpLimiter: createSlidingWindowLimiter(opts.loginIpLimit ?? 100, 60_000),
+    loginFailureLimiter: createSlidingWindowLimiter(opts.loginFailureLimit ?? 5, 60_000),
   });
   return { app, logs, sent };
 }
@@ -381,6 +385,45 @@ describe("/admin/auth/me uses the current session check", () => {
     });
     expect(res.statusCode).toBe(401);
     await app.close();
+  });
+});
+
+describe("CORE-38 admin login: rate limit and lockout", () => {
+  const PASSWORD = "correct-password-123";
+  const login = (app: Awaited<ReturnType<typeof buildAuthApp>>["app"], email: string, password: string) =>
+    app.inject({ method: "POST", url: "/admin/auth/login", payload: { email, password } });
+
+  it("locks an account after 5 failed sign-ins, even with the right password, without revealing the account", async () => {
+    const { app } = await buildAuthApp(createFakeStore(adminRow(await hashPassword(PASSWORD))));
+    for (let i = 0; i < 5; i++) {
+      expect((await login(app, EMAIL, "wrong-password-000")).statusCode).toBe(401);
+    }
+    const locked = await login(app, EMAIL, PASSWORD);
+    expect(locked.statusCode).toBe(429);
+    expect(locked.headers["retry-after"]).toBe("900");
+    expect(locked.json()).not.toHaveProperty("token");
+    // unknown accounts are throttled the same way (no enumeration)
+    for (let i = 0; i < 5; i++) await login(app, "nobody@caisty.com", "x-password-000");
+    expect((await login(app, "nobody@caisty.com", "x-password-000")).statusCode).toBe(429);
+  });
+
+  it("a successful sign-in clears earlier failures", async () => {
+    const { app } = await buildAuthApp(createFakeStore(adminRow(await hashPassword(PASSWORD))));
+    for (let i = 0; i < 4; i++) await login(app, EMAIL, "wrong-password-000");
+    expect((await login(app, EMAIL, PASSWORD)).statusCode).toBe(200);
+    for (let i = 0; i < 4; i++) {
+      expect((await login(app, EMAIL, "wrong-password-000")).statusCode).toBe(401);
+    }
+  });
+
+  it("limits sign-in attempts per client IP across accounts", async () => {
+    const { app } = await buildAuthApp(createFakeStore(adminRow(await hashPassword(PASSWORD))), {
+      loginIpLimit: 3,
+    });
+    await login(app, "a@caisty.com", "x-password-000");
+    await login(app, "b@caisty.com", "x-password-000");
+    await login(app, "c@caisty.com", "x-password-000");
+    expect((await login(app, EMAIL, PASSWORD)).statusCode).toBe(429);
   });
 });
 

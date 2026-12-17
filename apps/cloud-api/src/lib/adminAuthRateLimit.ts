@@ -49,6 +49,15 @@ export const adminResetIpLimiter = createSlidingWindowLimiter(10, 15 * 60_000);
 /** Per e-mail (existing or not): 3 reset requests per hour. */
 export const adminResetEmailLimiter = createSlidingWindowLimiter(3, 60 * 60_000);
 
+/** CORE-38 — admin sign-in attempts per client IP: 30 per 15 minutes. */
+export const ADMIN_LOGIN_WINDOW_MS = 15 * 60_000;
+export const adminLoginIpLimiter = createSlidingWindowLimiter(30, ADMIN_LOGIN_WINDOW_MS);
+/**
+ * CORE-38 — failed sign-ins per admin e-mail (existing or not): after 5 the
+ * account is locked for the rest of the 15-minute window; a success clears it.
+ */
+export const adminLoginFailureLimiter = createSlidingWindowLimiter(5, ADMIN_LOGIN_WINDOW_MS);
+
 /** Failed current-password checks per admin account: 5 per 15 minutes. */
 export const adminChangePasswordFailureLimiter = createSlidingWindowLimiter(5, 15 * 60_000);
 
