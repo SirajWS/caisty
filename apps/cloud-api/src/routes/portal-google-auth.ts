@@ -6,6 +6,7 @@ import { customers } from "../db/schema/customers.js";
 import { customerAuthProviders } from "../db/schema/customerAuthProviders.js";
 import { signPortalToken } from "../lib/portalJwt.js";
 import { ENV } from "../config/env.js";
+import { resolveOAuthPortalBaseUrl } from "../lib/oauthPortalBaseUrl.js";
 import { recordInitialOrganizationOwner } from "../lib/employees/organizationOwnership.js";
 import {
   createOrganizationWithFinancialDefaults,
@@ -29,31 +30,11 @@ function makeSlug(name: string): string {
 const GOOGLE_CLIENT_ID = ENV.GOOGLE_CLIENT_ID;
 const GOOGLE_CLIENT_SECRET = ENV.GOOGLE_CLIENT_SECRET;
 const GOOGLE_REDIRECT_URI = ENV.GOOGLE_REDIRECT_URI;
-// FORCE: Stelle sicher, dass PORTAL_BASE_URL auf 5173 zeigt (nicht 5175)
-// HARD FIX: In Development IMMER 5173 verwenden
-const PORTAL_BASE_URL = (() => {
-  // In Development: IMMER 5173 (Kundenportal), nie 5175 (Admin)
-  if (process.env.NODE_ENV !== "production") {
-    const hardcoded = "http://localhost:5173";
-    const envUrl = ENV.PORTAL_BASE_URL;
-    if (envUrl !== hardcoded) {
-      console.error("❌ PORTAL_BASE_URL ist nicht 5173!");
-      console.error("   ENV sagt:", envUrl);
-      console.error("   FORCE: Verwende", hardcoded);
-    }
-    return hardcoded;
-  }
-  // Production: Verwende ENV-Wert; niemals localhost erzwingen (OAuth-Redirects!)
-  const url = ENV.PORTAL_BASE_URL;
-  if (url.includes("5175") || url.includes("admin")) {
-    console.error("❌ CRITICAL: PORTAL_BASE_URL zeigt auf Admin/5175 — OAuth würde ins Leere laufen");
-    if (process.env.NODE_ENV === "production") {
-      return "https://www.caisty.com";
-    }
-    return "http://localhost:5173";
-  }
-  return url;
-})();
+// Portal origin for OAuth redirects (see lib/oauthPortalBaseUrl.ts).
+const PORTAL_BASE_URL = resolveOAuthPortalBaseUrl(ENV.PORTAL_BASE_URL, process.env.NODE_ENV);
+if (PORTAL_BASE_URL !== ENV.PORTAL_BASE_URL.replace(/\/+$/, "")) {
+  console.error("❌ PORTAL_BASE_URL zeigt auf Admin/5175 — verwende", PORTAL_BASE_URL);
+}
 
 // Node-Fetch Alias
 const nodeFetch: any = (globalThis as any).fetch;
@@ -134,9 +115,9 @@ export async function registerPortalGoogleAuthRoutes(app: FastifyInstance) {
     
     // Warnung, wenn PORTAL_BASE_URL auf Admin-Port zeigt
     if (PORTAL_BASE_URL.includes("5175") || PORTAL_BASE_URL.includes("admin")) {
-      app.log.error({ portalBaseUrl: PORTAL_BASE_URL }, "❌ CRITICAL: PORTAL_BASE_URL zeigt auf Admin-Port! Sollte auf Port 5173 (Kundenportal) zeigen.");
+      app.log.error({ portalBaseUrl: PORTAL_BASE_URL }, "❌ CRITICAL: PORTAL_BASE_URL zeigt auf Admin-Port! Sollte auf das Kundenportal zeigen.");
     } else {
-      app.log.info({ portalBaseUrl: PORTAL_BASE_URL }, "✅ PORTAL_BASE_URL ist korrekt (5173)");
+      app.log.info({ portalBaseUrl: PORTAL_BASE_URL }, "✅ PORTAL_BASE_URL ist gesetzt");
     }
 
     if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
