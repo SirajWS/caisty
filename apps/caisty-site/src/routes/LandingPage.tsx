@@ -2,6 +2,8 @@ import { useEffect, useId, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   Building2,
+  Check,
+  Download,
   Info,
   Languages,
   LayoutGrid,
@@ -15,7 +17,9 @@ import {
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
-import { annualSavings, formatCurrencyAmount, uniformAnnualSavings, formatLandingPlanPriceLine, resolvePlanPrice, isYearlyPlanAvailable, type PaidPlanKey } from "../config/pricing";
+import { COMMERCIAL_PREVIEW, formatCurrencyAmount, uniformAnnualSavings, type PaidPlanKey } from "../config/pricing";
+import { presentPlanPrice } from "../lib/pricingPresentation";
+import { productPagesCopy } from "../lib/translations/productPages";
 import { useLanguage } from "../lib/LanguageContext";
 import { translations } from "../lib/translations/index";
 import { landingTn } from "../lib/translations/landingTn";
@@ -62,6 +66,7 @@ export default function LandingPage() {
   const pricingCopy = translations[language].pricing;
   const [openFaq, setOpenFaq] = useState(0);
   const sc = showcaseCopy(language);
+  const pp = productPagesCopy(language);
 
   useEffect(() => {
     applyCaistyPosProductMeta();
@@ -79,37 +84,26 @@ export default function LandingPage() {
     }
   }, [location.hash, location.pathname]);
 
-  const planPriceSuffix =
-    billingPeriod === "monthly" ? pricingCopy.priceMonthlySuffix : pricingCopy.priceYearlySuffix;
-
-  // UI.10: same per-plan saving note as /pricing, computed from config (preview EUR only).
-  const planSavingNote = (plan: PaidPlanKey): string | undefined => {
-    if (!annualSaveLabelText || billingPeriod !== "yearly") return undefined;
-    const saving = annualSavings(plan, "EUR");
-    return saving === null ? undefined : ANNUAL_SAVINGS_NOTE[langKey(language)].replace("{{amount}}", formatCurrencyAmount(saving, "EUR", language));
-  };
+  // CLOUD.01: same price presentation as /pricing and Caisty Business (lib/pricingPresentation).
+  const planPrice = (plan: PaidPlanKey) => presentPlanPrice(plan, billingPeriod, currency, language);
   const landingPlanPriceLine = (plan: PaidPlanKey) => {
-    const yearlyOk = isYearlyPlanAvailable(plan, currency);
-    if (billingPeriod === "yearly" && !yearlyOk) {
-      const monthly = resolvePlanPrice(plan, "monthly", currency);
-      if (!monthly) return pricingCopy.yearlyNotAvailableShort;
-      return `${formatLandingPlanPriceLine(
-        monthly.amount,
-        monthly.currency,
-        language,
-        "monthly",
-        pricingCopy.priceMonthlySuffix,
-      )} · ${pricingCopy.yearlyNotAvailable}`;
+    const price = planPrice(plan);
+    if (!price) return pricingCopy.yearlyNotAvailableShort;
+    const suffix = price.headlineUnit === "year" ? pricingCopy.priceYearlySuffix : pricingCopy.priceMonthlySuffix;
+    const line = `${price.headline}${suffix}`;
+    return price.yearlyUnavailable ? `${line} · ${pricingCopy.yearlyNotAvailable}` : line;
+  };
+  const planSubline = (plan: PaidPlanKey): string => {
+    const price = planPrice(plan);
+    const registers = price?.registers ? pp.pricing.registers(price.registers) : "";
+    if (price?.period === "yearly" && price.annualTotal) {
+      return `${registers} · ${pp.pricing.billedAnnually.replace("{{amount}}", price.annualTotal)}`;
     }
-    const resolved = resolvePlanPrice(plan, billingPeriod, currency);
-    if (!resolved) return pricingCopy.yearlyNotAvailableShort;
-    return formatLandingPlanPriceLine(
-      resolved.amount,
-      resolved.currency,
-      language,
-      billingPeriod,
-      planPriceSuffix,
-    );
+    return registers;
+  };
+  const planSavingNote = (plan: PaidPlanKey): string | undefined => {
+    const saving = planPrice(plan)?.saving;
+    return saving ? ANNUAL_SAVINGS_NOTE[langKey(language)].replace("{{amount}}", saving) : undefined;
   };
 
   return (
@@ -173,6 +167,29 @@ export default function LandingPage() {
             <p className="mkt-section-desc m-0">{sc.pos.gallerySubtitle}</p>
           </div>
           <ShotGallery copy={sc.pos} />
+        </div>
+      </section>
+
+      {/* CLOUD.01 — verified Caisty POS Desktop functions */}
+      <section id="functions" className="mkt-section scroll-mt-24 border-b" style={{ borderColor: "var(--mkt-border)" }} aria-labelledby="pos-functions-title">
+        <div className="mkt-shell">
+          <div className="sc-section-intro">
+            <p className="sc-eyebrow">{pp.posDesktop.featuresEyebrow}</p>
+            <h2 id="pos-functions-title" className="mkt-section-title m-0">{pp.posDesktop.featuresTitle}</h2>
+            <p className="mkt-section-desc m-0">{pp.posDesktop.featuresSubtitle}</p>
+          </div>
+          <ul className="pp-features" data-testid="pos-desktop-features">
+            {pp.posDesktop.features.map((f) => (
+              <li key={f.title} className="pp-feature">
+                <h3>{f.title}</h3>
+                <p>{f.body}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="pp-note">
+            <Info aria-hidden />
+            <span>{pp.posDesktop.hardwareNote}</span>
+          </p>
         </div>
       </section>
 
@@ -274,25 +291,26 @@ export default function LandingPage() {
               badge={t.plans.starter.badge}
               recommended={t.plans.starter.recommended}
               priceLine={landingPlanPriceLine("starter")}
-              subline={t.plans.starter.subline}
-              features={t.plans.starter.features}
+              subline={planSubline("starter")}
+              features={pp.pricing.planFeatures.starter}
               savingNote={planSavingNote("starter")}
               ctaLabel={uiCopy("planCta", language)}
               highlight
             />
-            <PlanCard name={t.plans.pro.name} badge={t.plans.pro.badge} priceLine={landingPlanPriceLine("pro")} subline={t.plans.pro.subline} features={t.plans.pro.features} savingNote={planSavingNote("pro")} ctaLabel={uiCopy("planCta", language)} />
+            <PlanCard name={t.plans.pro.name} badge={t.plans.pro.badge} priceLine={landingPlanPriceLine("pro")} subline={planSubline("pro")} features={pp.pricing.planFeatures.pro} savingNote={planSavingNote("pro")} ctaLabel={uiCopy("planCta", language)} />
             <PlanCard
               name={t.plans.business.name}
               badge={t.plans.business.badge}
               priceLine={landingPlanPriceLine("business")}
-              subline={t.plans.business.subline}
-              features={t.plans.business.features}
+              subline={planSubline("business")}
+              features={pp.pricing.planFeatures.business}
               savingNote={planSavingNote("business")}
               ctaLabel={uiCopy("planCta", language)}
             />
           </div>
-          <p className="text-sm m-0 max-w-3xl" style={{ color: "var(--mkt-text-subtle)" }}>
-            {t.plans.note}
+          <p className="text-sm m-0 max-w-3xl" style={{ color: "var(--mkt-text-subtle)" }} data-testid="pos-plans-note">
+            {pp.pricing.sharedLicence}{" "}
+            {COMMERCIAL_PREVIEW ? pp.pricing.netNote : t.plans.note}
           </p>
         </div>
       </section>
@@ -386,6 +404,34 @@ export default function LandingPage() {
               ))}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* CLOUD.01 — Windows download entry: the installer is delivered through Caisty Business
+          (GET /portal/pos/release, official release channel). No public or legacy EXE link. */}
+      <section id="download" className="mkt-section scroll-mt-24 border-b" style={{ borderColor: "var(--mkt-border)" }} aria-labelledby="pos-download-title">
+        <div className="mkt-shell pp-download" data-testid="pos-download">
+          <div className="sc-section-intro" style={{ marginBottom: 0 }}>
+            <p className="sc-eyebrow">{pp.posDesktop.download.eyebrow}</p>
+            <h2 id="pos-download-title" className="mkt-section-title m-0">{pp.posDesktop.download.title}</h2>
+            <p className="mkt-section-desc m-0">{pp.posDesktop.download.text}</p>
+            <div className="sc-actions">
+              <Link to="/register" className="mkt-btn-primary mkt-btn-primary--flat" data-testid="pos-download-register">
+                <Download className="h-4 w-4" aria-hidden /> {pp.posDesktop.download.primary}
+              </Link>
+              <Link to="/login" className="mkt-btn-secondary" data-testid="pos-download-login">
+                {pp.posDesktop.download.secondary}
+              </Link>
+            </div>
+            <p className="text-sm m-0" style={{ color: "var(--mkt-text-subtle)" }}>
+              <Check className="inline h-4 w-4 align-text-bottom" aria-hidden /> {pp.posDesktop.download.note}
+            </p>
+          </div>
+          <ol className="pp-download__steps">
+            {pp.posDesktop.download.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
         </div>
       </section>
 

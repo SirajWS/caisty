@@ -1,30 +1,22 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Info } from "lucide-react";
+import { Check, Info, KeyRound } from "lucide-react";
 import {
-  MAX_DEVICES,
-  resolvePlanPrice,
-  isYearlyPlanAvailable,
   COMMERCIAL_PREVIEW,
   formatCurrencyAmount,
-  monthlyEquivalent,
-  annualSavings,
   uniformAnnualSavings,
   type Currency,
   type PaidPlanKey,
 } from "../config/pricing";
+import { presentPlanPrice } from "../lib/pricingPresentation";
+import { productPagesCopy } from "../lib/translations/productPages";
 import { useCurrency } from "../lib/useCurrency";
 import { useLanguage } from "../lib/LanguageContext";
 import { translations } from "../lib/translations/index";
 import { useTheme } from "../lib/theme";
 import { PricingAddOns } from "../components/pricing/PricingAddOns";
 import { FiscalGermanyCard, TrialCard } from "../components/showcase/Showcase";
-import {
-  ANNUAL_SAVINGS_NOTE,
-  MONTHLY_EQUIVALENT_LABEL,
-  annualSaveLabel,
-  langKey,
-} from "../lib/commercialPreview";
+import { ANNUAL_SAVINGS_NOTE, annualSaveLabel, langKey } from "../lib/commercialPreview";
 import { uiCopy } from "../lib/uiCopy";
 
 type BillingPeriod = "monthly" | "yearly";
@@ -42,18 +34,7 @@ export default function PricingPage() {
   const saveLabel = annualSaveLabel(language, commonSaving === null ? null : formatCurrencyAmount(commonSaving, "EUR", language));
 
   const pageBg = isLight ? "bg-white text-slate-900" : "bg-[#0b0b0d] text-slate-50";
-
-  function planDevicesLabel(plan: PaidPlanKey): string {
-    const max = MAX_DEVICES[plan];
-    if (max === null) return t.plans.business.devicesUnlimited;
-    const unit =
-      plan === "starter"
-        ? t.plans.starter.devicesLabel
-        : plan === "pro"
-          ? t.plans.pro.devicesLabel
-          : t.plans.business.devicesLabel;
-    return `${max} ${unit}`;
-  }
+  const pp = productPagesCopy(language);
 
   return (
     <div className={`min-h-screen ${pageBg}`}>
@@ -73,16 +54,30 @@ export default function PricingPage() {
           >
             {t.description}
           </p>
+          {COMMERCIAL_PREVIEW ? (
+            <p className="m-0" data-testid="pricing-preview-badge">
+              <span
+                className={`inline-flex items-center rounded-full border border-dashed px-3 py-1 text-[11px] font-semibold ${
+                  isLight ? "border-orange-400/70 bg-orange-50 text-orange-800" : "border-orange-400/50 bg-orange-500/10 text-orange-200"
+                }`}
+              >
+                {pp.pricing.previewBadge}
+              </span>
+            </p>
+          ) : null}
         </header>
 
         <section className="flex justify-center">
           <div
+            role="group"
+            aria-label={`${t.billing.monthly} / ${t.billing.yearly}`}
             className={`inline-flex items-center rounded-full border p-1 text-[11px] sm:text-xs ${
               isLight ? "border-slate-200 bg-slate-50" : "border-slate-700 bg-slate-900/80"
             }`}
           >
             <button
               type="button"
+              aria-pressed={billing === "monthly"}
               onClick={() => setBilling("monthly")}
               className={[
                 "px-3 py-1.5 rounded-full transition",
@@ -99,6 +94,7 @@ export default function PricingPage() {
             </button>
             <button
               type="button"
+              aria-pressed={billing === "yearly"}
               onClick={() => setBilling("yearly")}
               className={[
                 "px-3 py-1.5 rounded-full transition flex items-center gap-1",
@@ -137,8 +133,7 @@ export default function PricingPage() {
             plan="starter"
             displayCurrency={currency}
             description={t.plans.starter.description}
-            devicesLabel={planDevicesLabel("starter")}
-            features={t.plans.starter.features}
+            features={pp.pricing.planFeatures.starter}
             highlight
           />
 
@@ -149,8 +144,7 @@ export default function PricingPage() {
             plan="pro"
             displayCurrency={currency}
             description={t.plans.pro.description}
-            devicesLabel={planDevicesLabel("pro")}
-            features={t.plans.pro.features}
+            features={pp.pricing.planFeatures.pro}
           />
 
           <PlanCard
@@ -160,9 +154,33 @@ export default function PricingPage() {
             plan="business"
             displayCurrency={currency}
             description={t.plans.business.description}
-            devicesLabel={planDevicesLabel("business")}
-            features={t.plans.business.features}
+            features={pp.pricing.planFeatures.business}
           />
+        </div>
+
+        <div
+          className={`flex flex-col gap-4 rounded-2xl border px-5 py-5 sm:flex-row sm:items-start sm:gap-8 ${
+            isLight ? "border-orange-200 bg-orange-50/50" : "border-orange-500/25 bg-orange-500/5"
+          }`}
+          data-testid="pricing-included"
+        >
+          <div className="space-y-2 sm:max-w-sm">
+            <div className={`flex items-center gap-2 text-sm font-semibold ${isLight ? "text-[#0b0b0d]" : "text-slate-50"}`}>
+              <KeyRound className="h-4 w-4 text-orange-600" aria-hidden />
+              {pp.pricing.includedTitle}
+            </div>
+            <p className={`m-0 text-xs leading-relaxed ${isLight ? "text-slate-600" : "text-slate-300"}`} data-testid="pricing-shared-licence">
+              {pp.pricing.sharedLicence}
+            </p>
+          </div>
+          <ul className={`m-0 grid flex-1 list-none gap-2 p-0 text-sm sm:grid-cols-2 ${isLight ? "text-slate-800" : "text-slate-200"}`}>
+            {pp.pricing.included.map((item) => (
+              <li key={item} className="flex items-start gap-2">
+                <Check className="mt-[2px] h-4 w-4 shrink-0 text-orange-600" strokeWidth={3} aria-hidden />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <p
@@ -186,7 +204,9 @@ export default function PricingPage() {
               {t.tndBillingNote}
             </p>
           )}
-          <p className={isLight ? "text-slate-600" : "text-slate-400"}>{t.amountsNote}</p>
+          <p className={isLight ? "text-slate-600" : "text-slate-400"} data-testid="pricing-amounts-note">
+            {COMMERCIAL_PREVIEW ? pp.pricing.netNote : t.amountsNote}
+          </p>
         </div>
 
         <PricingAddOns language={language} isLight={isLight} />
@@ -240,7 +260,6 @@ interface PlanCardProps {
   plan: PaidPlanKey;
   displayCurrency: Currency;
   description: string;
-  devicesLabel: string;
   features: string[];
   highlight?: boolean;
 }
@@ -252,7 +271,6 @@ function PlanCard({
   plan,
   displayCurrency,
   description,
-  devicesLabel,
   features,
   highlight,
 }: PlanCardProps) {
@@ -260,25 +278,11 @@ function PlanCard({
   const { theme } = useTheme();
   const isLight = theme === "light";
   const tp = translations[language].pricing;
-  const yearlyAvailable = isYearlyPlanAvailable(plan, displayCurrency);
-  const showYearlyUnavailable = billing === "yearly" && !yearlyAvailable;
-
-  const resolved = showYearlyUnavailable
-    ? resolvePlanPrice(plan, "monthly", displayCurrency)
-    : resolvePlanPrice(plan, billing, displayCurrency);
-
-  const amount = resolved?.amount;
-  const priceCurrency = resolved?.currency ?? displayCurrency;
-  // UI.10: savings only with the approved preview prices; live yearly prices (149/299/349 EUR)
-  // are not aligned yet and would show uneven savings (e.g. 0.88 EUR for Pro).
-  const saving =
-    COMMERCIAL_PREVIEW && billing === "yearly" && !showYearlyUnavailable
-      ? annualSavings(plan, priceCurrency as Currency)
-      : null;
-  const suffix =
-    showYearlyUnavailable || billing === "monthly"
-      ? tp.priceMonthlySuffix
-      : tp.priceYearlySuffix;
+  const pp = productPagesCopy(language);
+  // CLOUD.01: one price presentation for website and Caisty Business (lib/pricingPresentation).
+  const price = presentPlanPrice(plan, billing, displayCurrency, language);
+  const suffix = price?.headlineUnit === "year" ? tp.priceYearlySuffix : tp.priceMonthlySuffix;
+  const muted = isLight ? "text-slate-600" : "text-slate-300";
 
   return (
     <div
@@ -292,10 +296,11 @@ function PlanCard({
             ? "border-slate-200 bg-slate-50/50"
             : "border-slate-700/80 bg-slate-900/40",
       ].join(" ")}
+      data-testid={`pricing-plan-${plan}`}
     >
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
             <h2 className={`text-lg font-semibold ${isLight ? "text-[#0b0b0d]" : "text-slate-50"}`}>
               {title}
             </h2>
@@ -303,7 +308,7 @@ function PlanCard({
           </div>
           {badge && (
             <span
-              className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] uppercase tracking-wide ${
+              className={`inline-flex shrink-0 items-center rounded-full px-3 py-1 text-[11px] uppercase tracking-wide ${
                 isLight ? "bg-orange-50 text-orange-800 border border-orange-200/80" : "bg-orange-500/15 text-orange-200 border border-orange-500/30"
               }`}
             >
@@ -313,28 +318,30 @@ function PlanCard({
         </div>
 
         <div className="space-y-1">
-          {typeof amount === "number" ? (
+          {price ? (
             <>
-              <div className={`text-3xl font-semibold tracking-tight ${isLight ? "text-[#141416]" : "text-white"}`}>
-                {formatCurrencyAmount(amount, priceCurrency as Currency, language)}
-                <span className={`text-base font-medium align-baseline ${isLight ? "text-slate-600" : "text-slate-300"}`}>
-                  {suffix}
-                </span>
+              <div
+                className={`text-3xl font-semibold tracking-tight ${isLight ? "text-[#141416]" : "text-white"}`}
+                data-testid={`pricing-headline-${plan}`}
+              >
+                {price.headline}
+                <span className={`text-base font-medium align-baseline ${muted}`}>{suffix}</span>
               </div>
-              {COMMERCIAL_PREVIEW && billing === "yearly" && !showYearlyUnavailable && priceCurrency === "EUR" ? (
-                <div className={`text-xs ${isLight ? "text-slate-600" : "text-slate-300"}`} data-testid="pricing-monthly-equivalent">
-                  {MONTHLY_EQUIVALENT_LABEL[langKey(language)].replace(
-                    "{{amount}}",
-                    formatCurrencyAmount(monthlyEquivalent(amount), "EUR", language),
-                  )}{" "}
-                  {saving !== null ? (
-                    <>
-                      ·{" "}
-                      <span className={isLight ? "text-[#bb350d]" : "text-[#ff9a70]"} data-testid={`pricing-saving-${plan}`}>
-                        {ANNUAL_SAVINGS_NOTE[langKey(language)].replace("{{amount}}", formatCurrencyAmount(saving, "EUR", language))}
-                      </span>
-                    </>
-                  ) : null}
+              {price.effectiveMonthly ? (
+                <div className={`text-xs ${muted}`} data-testid="pricing-monthly-equivalent">
+                  {pp.pricing.effectiveMonthly}
+                </div>
+              ) : null}
+              {price.period === "yearly" && price.annualTotal ? (
+                <div className={`text-sm font-medium ${isLight ? "text-slate-800" : "text-slate-100"}`} data-testid={`pricing-annual-total-${plan}`}>
+                  {pp.pricing.billedAnnually.replace("{{amount}}", price.annualTotal)}
+                </div>
+              ) : (
+                <div className={`text-xs ${muted}`}>{pp.pricing.billedMonthly}</div>
+              )}
+              {price.saving ? (
+                <div className={`text-xs font-semibold ${isLight ? "text-[#bb350d]" : "text-[#ff9a70]"}`} data-testid={`pricing-saving-${plan}`}>
+                  {ANNUAL_SAVINGS_NOTE[langKey(language)].replace("{{amount}}", price.saving)}
                 </div>
               ) : null}
             </>
@@ -343,12 +350,16 @@ function PlanCard({
               {tp.yearlyNotAvailableShort}
             </div>
           )}
-          {showYearlyUnavailable ? (
+          {price?.yearlyUnavailable ? (
             <div className={`text-[11px] font-medium ${isLight ? "text-amber-700" : "text-amber-300/90"}`}>
               {tp.yearlyNotAvailable}
             </div>
           ) : null}
-          <div className={`text-[11px] ${isLight ? "text-slate-600" : "text-slate-400"}`}>{devicesLabel}</div>
+          {price?.registers ? (
+            <div className={`pt-1 text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-200"}`} data-testid={`pricing-registers-${plan}`}>
+              {pp.pricing.registers(price.registers)}
+            </div>
+          ) : null}
         </div>
 
         <ul className={`mt-4 space-y-2 text-sm ${isLight ? "text-slate-800" : "text-slate-200"}`}>

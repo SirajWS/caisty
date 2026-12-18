@@ -101,11 +101,11 @@ export const landingTn: LandingCopy = {
     ],
   },
   supportedHardware: {
-    title: "Matériel pris en charge",
-    intro: "Compatible avec le matériel essentiel utilisé au comptoir.",
+    title: "Le matériel au comptoir",
+    intro: "Comment Caisty POS Desktop fonctionne aujourd’hui avec le matériel du comptoir. Aucun modèle n’est encore certifié — testez vos appareils avant la mise en service.",
     items: [
       { id: "pc", title: "PC Windows tactiles", body: "Caisty POS fonctionne comme application de bureau Windows, optimisée pour le tactile au comptoir." },
-      { id: "printer", title: "Imprimantes tickets compatibles", body: "Imprimantes tickets 80 mm installées comme imprimante Windows, impression via la boîte de dialogue Windows." },
+      { id: "printer", title: "Imprimantes tickets", body: "Imprimantes tickets 80 mm installées comme imprimante Windows, impression via la boîte de dialogue Windows." },
       { id: "drawer", title: "Tiroirs-caisses", body: "Tiroirs-caisses reliés à l’imprimante tickets. L’ouverture du tiroir depuis Caisty est encore en développement." },
     ],
     note: "Non pris en charge aujourd’hui : terminaux de paiement, balances, afficheurs client. Vérifiez votre matériel avec nous avant l’achat.",

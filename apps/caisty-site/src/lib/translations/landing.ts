@@ -123,11 +123,11 @@ const landingLocales = {
       ],
     },
     supportedHardware: {
-      title: "Supported hardware",
-      intro: "Works with the essential hardware used at the counter.",
+      title: "Hardware at the counter",
+      intro: "How Caisty POS Desktop works with counter hardware today. Specific models have not been certified yet — please test your devices before going live.",
       items: [
         { id: "pc", title: "Touchscreen Windows PCs", body: "Caisty POS runs as a Windows desktop application, optimised for touch at the counter." },
-        { id: "printer", title: "Compatible receipt printers", body: "80 mm receipt printers installed as a Windows printer, printed through the Windows print dialog." },
+        { id: "printer", title: "Receipt printers", body: "80 mm receipt printers installed as a Windows printer, printed through the Windows print dialog." },
         { id: "drawer", title: "Cash drawers", body: "Cash drawers connected to the receipt printer. Opening the drawer from Caisty is still being developed." },
       ],
       note: "Not supported today: payment terminals, scales, customer displays. Please check your hardware with us before purchasing.",
@@ -516,11 +516,11 @@ const landingLocales = {
       ],
     },
     supportedHardware: {
-      title: "Matériel pris en charge",
-      intro: "Compatible avec le matériel essentiel utilisé au comptoir.",
+      title: "Le matériel au comptoir",
+      intro: "Comment Caisty POS Desktop fonctionne aujourd’hui avec le matériel du comptoir. Aucun modèle n’est encore certifié — testez vos appareils avant la mise en service.",
       items: [
         { id: "pc", title: "PC Windows tactiles", body: "Caisty POS fonctionne comme application de bureau Windows, optimisée pour le tactile au comptoir." },
-        { id: "printer", title: "Imprimantes tickets compatibles", body: "Imprimantes tickets 80 mm installées comme imprimante Windows, impression via la boîte de dialogue Windows." },
+        { id: "printer", title: "Imprimantes tickets", body: "Imprimantes tickets 80 mm installées comme imprimante Windows, impression via la boîte de dialogue Windows." },
         { id: "drawer", title: "Tiroirs-caisses", body: "Tiroirs-caisses reliés à l’imprimante tickets. L’ouverture du tiroir depuis Caisty est encore en développement." },
       ],
       note: "Non pris en charge aujourd’hui : terminaux de paiement, balances, afficheurs client. Vérifiez votre matériel avec nous avant l’achat.",
@@ -911,11 +911,11 @@ const landingLocales = {
       ],
     },
     supportedHardware: {
-      title: "Unterstützte Hardware",
-      intro: "Funktioniert mit der wichtigsten Hardware am Counter.",
+      title: "Hardware an der Kasse",
+      intro: "So arbeitet Caisty POS Desktop heute mit Kassenhardware. Einzelne Modelle sind noch nicht zertifiziert – bitte testen Sie Ihre Geräte vor dem Echtbetrieb.",
       items: [
         { id: "pc", title: "Touchscreen-PCs mit Windows", body: "Caisty POS läuft als Windows-Desktop-Anwendung, optimiert für Touch-Bedienung am Counter." },
-        { id: "printer", title: "Kompatible Bondrucker", body: "80-mm-Bondrucker, als Windows-Drucker eingerichtet; gedruckt wird über den Windows-Druckdialog." },
+        { id: "printer", title: "Bondrucker", body: "80-mm-Bondrucker, als Windows-Drucker eingerichtet; gedruckt wird über den Windows-Druckdialog." },
         { id: "drawer", title: "Kassenschubladen", body: "Kassenschubladen am Bondrucker. Das Öffnen der Schublade direkt aus Caisty ist noch in Entwicklung." },
       ],
       note: "Heute nicht unterstützt: Zahlungsterminals, Waagen, Kundendisplays. Bitte prüfe deine Hardware vor dem Kauf mit uns.",
@@ -1300,11 +1300,11 @@ const landingLocales = {
       ],
     },
     supportedHardware: {
-      title: "الأجهزة المدعومة",
-      intro: "يعمل مع الأجهزة الأساسية المستخدمة عند الكاشير.",
+      title: "الأجهزة عند نقطة البيع",
+      intro: "كيف يعمل Caisty POS Desktop حاليًا مع أجهزة نقطة البيع. لم يتم اعتماد طرازات محددة بعد — يُرجى اختبار أجهزتك قبل التشغيل الفعلي.",
       items: [
         { id: "pc", title: "أجهزة Windows تعمل باللمس", body: "يعمل Caisty POS كتطبيق سطح مكتب على Windows، مُحسَّن للّمس عند الكاشير." },
-        { id: "printer", title: "طابعات إيصالات متوافقة", body: "طابعات إيصالات 80 مم مثبّتة كطابعة Windows، والطباعة عبر نافذة الطباعة في Windows." },
+        { id: "printer", title: "طابعات الإيصالات", body: "طابعات إيصالات 80 مم مثبّتة كطابعة Windows، والطباعة عبر نافذة الطباعة في Windows." },
         { id: "drawer", title: "أدراج النقد", body: "أدراج نقد موصولة بطابعة الإيصالات. فتح الدرج مباشرة من Caisty لا يزال قيد التطوير." },
       ],
       note: "غير مدعوم حالياً: أجهزة الدفع، الموازين، شاشات العملاء. يُرجى التحقق من أجهزتك معنا قبل الشراء.",

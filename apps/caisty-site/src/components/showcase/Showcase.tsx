@@ -201,8 +201,9 @@ export function DeviceShowcase({ language, compact = false }: { language: string
 
 /* ---------------- Trial + fiscal promo cards ---------------- */
 
-const PROVISIONAL_FISCAL_PRICE: string | null =
-  import.meta.env.VITE_PRICING_PREVIEW === "1" ? "19,99 €|19.99 €" : null;
+// CLOUD.01: Fiscal Pack Germany is Coming Soon without any price — also in the
+// pricing preview (owner brief: no active price, no checkout).
+const PROVISIONAL_FISCAL_PRICE: string | null = null;
 
 function provisionalPrice(language: string): string | null {
   if (!PROVISIONAL_FISCAL_PRICE) return null;
