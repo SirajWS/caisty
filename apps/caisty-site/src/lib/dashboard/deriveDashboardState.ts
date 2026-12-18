@@ -91,7 +91,6 @@ function latestHeartbeat(devices: DashboardData["devices"]): string | null {
 function deriveHealth(input: DeriveDashboardInput): DashboardHealth {
   const h = input.t.dashboard.live;
   const { data } = input;
-  const fiscal = deriveFiscalVisibility(data.business);
 
   const licenseDone = isStepLicensePlanDone(
     data.licenses,

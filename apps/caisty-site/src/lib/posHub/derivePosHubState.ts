@@ -274,7 +274,6 @@ function deriveNotifications(
   input: DerivePosHubInput,
   version: PosHubVersionView,
   license: PosHubLicenseView,
-  fiscalVisibility: ReturnType<typeof deriveFiscalVisibility>,
 ): PosHubNotification[] {
   const { data, t } = input;
   const p = t.pos;
@@ -381,7 +380,6 @@ export function derivePosHubState(input: DerivePosHubInput): PosHubDerivedState 
     input,
     version,
     license,
-    fiscalVisibility,
   );
   const system = deriveSystemStatus(input);
 

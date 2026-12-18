@@ -20,6 +20,8 @@ type ChecklistItem = {
   done: boolean;
   tone: PosHubTone;
   href: string;
+  /** F-06 — the fiscal item shows its own status ("Not required" / "Not available yet"). */
+  statusLabel?: string;
 };
 
 export function PosLaunchChecklist({
@@ -76,7 +78,7 @@ export function PosLaunchChecklist({
             <span className="pos-checklist-status">
               {loading
                 ? dash
-                : item.id === "fiscal" && "statusLabel" in item
+                : item.id === "fiscal" && item.statusLabel
                   ? item.statusLabel
                   : item.done
                     ? p.statusReady
