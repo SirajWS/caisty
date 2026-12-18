@@ -14,6 +14,9 @@ import { BillingPlansPanel } from "../components/billing/BillingPlansPanel";
 import { InvoicesSection } from "../components/billing/InvoicesSection";
 import { BillingFooter } from "../components/billing/BillingFooter";
 import { FiscalPackAddonCard } from "../components/billing/FiscalPackAddonCard";
+import { VisionDiscoveryCard } from "../components/billing/VisionDiscoveryCard";
+import { RegisterSeatsCard } from "../components/billing/RegisterSeatsCard";
+import { useRegisterSeats } from "../lib/billing/registerSeats";
 import { portalPageShell, portalPageSubtitle, portalPageTitle } from "../lib/portalUi";
 import { resolvePortalReturnBase } from "../lib/portalReturnBase";
 
@@ -31,6 +34,7 @@ const PortalPlanBillingPage: React.FC = () => {
   const [busyBillingPortal, setBusyBillingPortal] = React.useState(false);
 
   const data = usePortalBillingData(customer, setCustomer);
+  const seats = useRegisterSeats();
   const primaryLicense = React.useMemo(
     () => pickBillingPrimaryLicense(data.licenses),
     [data.licenses],
@@ -147,6 +151,20 @@ const PortalPlanBillingPage: React.FC = () => {
         onUpgrade={scrollToPlans}
       />
 
+      <RegisterSeatsCard
+        seats={seats}
+        labels={{
+          title: c.seatsTitle,
+          used: c.seatsUsed,
+          available: c.seatsAvailable,
+          full: c.seatsFull,
+          none: c.seatsNone,
+          unavailable: c.seatsUnavailable,
+          shared: c.seatsShared,
+          manage: c.seatsManage,
+        }}
+      />
+
       <SubscriptionLifecycleStatus
         language={language}
         locale={locale}
@@ -174,15 +192,24 @@ const PortalPlanBillingPage: React.FC = () => {
           currency={currency}
           paidPeriod={data.customer.paidBillingPeriod}
           onError={setError}
+          language={language}
         />
       ) : null}
 
-      <FiscalPackAddonCard
-        title={c.addonsTitle}
-        packTitle={c.fiscalPackTitle}
-        description={c.fiscalPackDescription}
-        badge={c.addonComingSoon}
-      />
+      <div className="billing-upcoming-grid">
+        <FiscalPackAddonCard
+          title={c.addonsTitle}
+          packTitle={c.fiscalPackTitle}
+          description={c.fiscalPackDescription}
+          badge={c.addonComingSoon}
+        />
+        <VisionDiscoveryCard
+          title={c.visionTitle}
+          body={c.visionBody}
+          badge={c.addonComingSoon}
+          learnMore={c.visionLearnMore}
+        />
+      </div>
 
       <BillingFooter links={footerLinks} isLight={isLight} />
     </div>

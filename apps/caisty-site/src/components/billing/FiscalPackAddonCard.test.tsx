@@ -26,7 +26,9 @@ describe("F-06 Fiscal Pack add-on card", () => {
 
   it("German wording", () => {
     const html = render(portalDe.billing.center);
-    expect(html).toContain("Fiskal-Paket");
+    // CLOUD.01: product name "Fiscal Pack Germany" is not translated; no compliance claim.
+    expect(html).toContain("Fiscal Pack Germany");
+    expect(html).toContain("Caisty Core 1.0 bietet keine Fiskalisierung");
     expect(html).toContain("Demnächst");
   });
 });

@@ -5,12 +5,13 @@ import {
   type PortalLicense,
 } from "../../lib/portalApi";
 import {
-  CURRENCY_SYMBOLS,
-  resolvePlanPrice,
+  COMMERCIAL_PREVIEW,
+  formatCurrencyAmount,
   isYearlyPlanAvailable,
   type Currency,
   type PaidPlanKey,
 } from "../../config/pricing";
+import { presentPlanPrice } from "../../lib/pricingPresentation";
 import type { PortalTranslations } from "../../lib/translations/portal";
 import {
   evaluateCheckoutEligibility,
@@ -34,6 +35,7 @@ export function BillingPlansPanel({
   currency,
   paidPeriod,
   onError,
+  language = "en",
 }: {
   licenses: PortalLicense[];
   setLicenses: React.Dispatch<React.SetStateAction<PortalLicense[]>>;
@@ -43,53 +45,50 @@ export function BillingPlansPanel({
   currency: Currency;
   paidPeriod: "monthly" | "yearly" | null | undefined;
   onError: (message: string | null) => void;
+  /** UI language for locale-aware amounts. */
+  language?: string;
 }) {
   const c = t.billing.center;
   const [billingPeriod, setBillingPeriod] = React.useState<BillingPeriod>("monthly");
   const [busyTrial, setBusyTrial] = React.useState(false);
   const [busyPlan, setBusyPlan] = React.useState<PaidPlanKey | null>(null);
-  const currencySymbol = CURRENCY_SYMBOLS[currency];
+  // CLOUD.01: approved preview prices are shown net and can never be bought here —
+  // checkout stays disabled until backend/Stripe charge exactly these amounts.
+  const previewPricing = COMMERCIAL_PREVIEW;
 
-  const planPeriodLabelFor = (period: BillingPeriod, displayCurrency: Currency = currency) =>
-    period === "yearly"
+  const planPeriodLabelFor = (period: BillingPeriod, displayCurrency: Currency = currency) => {
+    if (previewPricing) return period === "yearly" ? t.labels.perYear : t.labels.perMonth;
+    return period === "yearly"
       ? displayCurrency === "EUR"
         ? t.labels.perYearInclVat
         : t.labels.perYear
       : displayCurrency === "EUR"
         ? t.labels.perMonthInclVat
         : t.labels.perMonth;
+  };
 
   function planPriceDisplay(plan: PaidPlanKey): {
     value: string;
     note?: string;
-    currencySym: string;
     periodLabel: string;
+    annualLine?: string;
   } {
-    const resolved = resolvePlanPrice(plan, billingPeriod, currency);
-    if (!resolved) {
-      if (billingPeriod === "yearly") {
-        const monthly = resolvePlanPrice(plan, "monthly", currency);
-        if (monthly) {
-          return {
-            value: monthly.amount.toFixed(2),
-            note: t.plan.planCtaPeriodNotAvailable,
-            currencySym: CURRENCY_SYMBOLS[monthly.currency],
-            periodLabel: planPeriodLabelFor("monthly", monthly.currency),
-          };
-        }
-      }
+    const price = presentPlanPrice(plan, billingPeriod, currency, language);
+    if (!price) {
       return {
         value: "—",
         note: t.plan.planCtaPeriodNotAvailable,
-        currencySym: currencySymbol,
         periodLabel: planPeriodLabelFor(billingPeriod),
       };
     }
-    const decimals = billingPeriod === "yearly" ? 0 : 2;
     return {
-      value: resolved.amount.toFixed(decimals),
-      currencySym: CURRENCY_SYMBOLS[resolved.currency],
-      periodLabel: planPeriodLabelFor(billingPeriod, resolved.currency),
+      value: price.headline,
+      note: price.yearlyUnavailable ? t.plan.planCtaPeriodNotAvailable : undefined,
+      periodLabel: price.effectiveMonthly ? c.effectiveMonthly : planPeriodLabelFor(price.period, price.currency),
+      annualLine:
+        price.effectiveMonthly && price.annualTotal
+          ? c.billedAnnually.replace("{{amount}}", price.annualTotal)
+          : undefined,
     };
   }
 
@@ -133,9 +132,9 @@ export function BillingPlansPanel({
     activeCheckoutCtx.period === "yearly" &&
     billingPeriod === "monthly";
 
-  const starterPlanDisabled = loading || !starterCheckoutElig.ok;
-  const proPlanDisabled = loading || !proCheckoutElig.ok || proBlockedYearlyStarterRule;
-  const businessPlanDisabled = loading || !businessCheckoutElig.ok;
+  const starterPlanDisabled = previewPricing || loading || !starterCheckoutElig.ok;
+  const proPlanDisabled = previewPricing || loading || !proCheckoutElig.ok || proBlockedYearlyStarterRule;
+  const businessPlanDisabled = previewPricing || loading || !businessCheckoutElig.ok;
 
   function starterPlanCtaText(): string {
     if (busyPlan === "starter") return t.plan.starterBtnBusy;
@@ -214,6 +213,7 @@ export function BillingPlansPanel({
   }
 
   async function handleUpgradePlan(plan: PaidPlanKey) {
+    if (previewPricing) return;
     try {
       onError(null);
       setBusyPlan(plan);
@@ -246,11 +246,11 @@ export function BillingPlansPanel({
     </ul>
   );
 
-  const priceBlock = (value: string, sym: string = currencySymbol, periodLabel: string, note?: string) => (
+  const priceBlock = (value: string, periodLabel: string, note?: string, annualLine?: string) => (
     <div className="billing-plan-price">
       <span className="billing-plan-price-value">{value}</span>
-      <span className="billing-plan-price-cur">{sym}</span>
       <span className="billing-plan-price-period">{periodLabel}</span>
+      {annualLine ? <span className="billing-plan-price-note text-xs font-medium">{annualLine}</span> : null}
       {note ? (
         <span className={`billing-plan-price-note text-xs ${isLight ? "text-amber-700" : "text-amber-300"}`}>
           {note}
@@ -316,7 +316,7 @@ export function BillingPlansPanel({
               <div className="billing-plan-name-row">
                 <span className="billing-plan-name">{t.plan.trialTitle}</span>
               </div>
-              {priceBlock("0", currencySymbol, planPeriodLabelFor("monthly"))}
+              {priceBlock(formatCurrencyAmount(0, currency, language), planPeriodLabelFor("monthly"))}
               {featureList(c.trialFeatures)}
             </div>
             <button
@@ -348,7 +348,7 @@ export function BillingPlansPanel({
                 <span className="billing-plan-badge">{t.labels.recommended}</span>
               ) : null}
             </div>
-            {priceBlock(starterPrice.value, starterPrice.currencySym, starterPrice.periodLabel, starterPrice.note)}
+            {priceBlock(starterPrice.value, starterPrice.periodLabel, starterPrice.note, starterPrice.annualLine)}
             {featureList(c.starterFeatures)}
           </div>
           <button
@@ -377,7 +377,7 @@ export function BillingPlansPanel({
                 <span className="billing-plan-badge">{c.currentPlanBadge}</span>
               ) : null}
             </div>
-            {priceBlock(proPrice.value, proPrice.currencySym, proPrice.periodLabel, proPrice.note)}
+            {priceBlock(proPrice.value, proPrice.periodLabel, proPrice.note, proPrice.annualLine)}
             {featureList(c.proFeatures)}
           </div>
           <button
@@ -406,12 +406,7 @@ export function BillingPlansPanel({
                 <span className="billing-plan-badge">{c.currentPlanBadge}</span>
               ) : null}
             </div>
-            {priceBlock(
-              businessPrice.value,
-              businessPrice.currencySym,
-              businessPrice.periodLabel,
-              businessPrice.note,
-            )}
+            {priceBlock(businessPrice.value, businessPrice.periodLabel, businessPrice.note, businessPrice.annualLine)}
             {featureList(c.businessFeatures)}
           </div>
           <button
@@ -429,8 +424,16 @@ export function BillingPlansPanel({
         </div>
       </div>
 
-      <p className={`billing-plans-footnote text-xs ${isLight ? "text-slate-500" : "text-slate-500"}`}>
-        {t.plan.vatFootnote}
+      {previewPricing ? (
+        <p
+          className={`billing-plans-footnote text-xs font-medium ${isLight ? "text-amber-700" : "text-amber-300"}`}
+          data-testid="billing-preview-checkout-disabled"
+        >
+          {c.previewBadge} · {c.previewCheckoutDisabled}
+        </p>
+      ) : null}
+      <p className={`billing-plans-footnote text-xs ${isLight ? "text-slate-500" : "text-slate-500"}`} data-testid="billing-vat-footnote">
+        {previewPricing ? c.netNote : t.plan.vatFootnote}
       </p>
     </section>
   );
