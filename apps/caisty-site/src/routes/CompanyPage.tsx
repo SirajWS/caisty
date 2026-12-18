@@ -5,23 +5,38 @@ import { translations } from "../lib/translations/index";
 import { companyTn } from "../lib/translations/companyTn";
 import { getSiteMarket } from "../lib/siteMarket";
 import { useTheme } from "../lib/theme";
-import { BUSINESS_LANDING_PATH, CONTACT_PATH, POS_LANDING_PATH, STAFF_LANDING_PATH } from "../config/marketingRoutes";
+import { CONTACT_PATH, STAFF_LANDING_PATH } from "../config/marketingRoutes";
 import { DeviceShowcase, HeroShowcase, PromoPair } from "../components/showcase/Showcase";
-import { LayoutDashboard, MonitorPlay, Store, UsersRound, type LucideIcon } from "lucide-react";
+import { Globe, LayoutDashboard, MonitorPlay, Store, UsersRound, type LucideIcon } from "lucide-react";
 import { showcaseCopy } from "../lib/translations/showcase";
+import { productPagesCopy } from "../lib/translations/productPages";
+import { productCatalog } from "../config/products";
 
 const PRODUCT_ICONS: Record<string, LucideIcon> = {
-  pos: Store,
+  posDesktop: Store,
+  web: Globe,
   business: LayoutDashboard,
   vision: MonitorPlay,
   staff: UsersRound,
 };
 
-const PRODUCT_LINKS: Record<string, string> = {
-  pos: POS_LANDING_PATH,
-  business: BUSINESS_LANDING_PATH,
-  staff: STAFF_LANDING_PATH,
-};
+type HomeProduct = { id: string; title: string; body: string; status: string; soon: boolean; link: string };
+
+/** CLOUD.01 — homepage products from the central catalog (POS Desktop, Web, Business, Vision) plus Caisty Staff. */
+function homeProducts(language: string, staff: { title: string; body: string; status: string } | undefined): HomeProduct[] {
+  const pp = productPagesCopy(language);
+  const rows: HomeProduct[] = productCatalog().map((p) => ({
+    id: p.id,
+    title: p.name,
+    body: pp.products[p.id].body,
+    status:
+      p.availability === "available" ? pp.status.available : p.availability === "preparing" ? pp.status.preparing : pp.status.soon,
+    soon: p.availability !== "available",
+    link: p.path,
+  }));
+  if (staff) rows.push({ id: "staff", title: staff.title, body: staff.body, status: staff.status, soon: true, link: STAFF_LANDING_PATH });
+  return rows;
+}
 import { applyCompanySiteMeta } from "../lib/siteDocumentMeta";
 
 export default function CompanyPage() {
@@ -100,9 +115,9 @@ export default function CompanyPage() {
             <p className="mkt-section-desc company-page__read m-0">{t.platform.subtitle}</p>
           </div>
           <ul className="company-page__product-rows cp-products" data-testid="company-product-grid">
-            {t.platform.products.map((product, index) => {
+            {homeProducts(language, t.platform.products.find((p) => p.id === "staff")).map((product, index) => {
               const Icon = PRODUCT_ICONS[product.id] ?? Store;
-              const soon = product.id === "staff" || product.id === "vision";
+              const soon = product.soon;
               return (
                 <li
                   key={product.id}
@@ -123,12 +138,10 @@ export default function CompanyPage() {
                     </span>
                   </div>
                   <p className="company-page__product-row-body m-0">{product.body}</p>
-                  {PRODUCT_LINKS[product.id] ? (
-                    <Link to={PRODUCT_LINKS[product.id]} className="sc-text-link company-page__product-row-link">
-                      {showcaseCopy(language).links.learnMore} <span aria-hidden>→</span>
-                      <span className="sr-only"> – {product.title}</span>
-                    </Link>
-                  ) : null}
+                  <Link to={product.link} className="sc-text-link company-page__product-row-link">
+                    {showcaseCopy(language).links.learnMore} <span aria-hidden>→</span>
+                    <span className="sr-only"> – {product.title}</span>
+                  </Link>
                 </li>
               );
             })}

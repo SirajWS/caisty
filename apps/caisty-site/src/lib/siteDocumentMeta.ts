@@ -10,11 +10,11 @@ const COMPANY_OG_DESCRIPTION =
 export const COMPANY_OG_IMAGE_PATH = "/og/company-default.svg";
 
 /** Caisty POS product landing (`/caisty-pos`). */
-export const POS_PRODUCT_SITE_TITLE = "Caisty POS – Modern cloud POS software";
+export const POS_PRODUCT_SITE_TITLE = "Caisty POS Desktop – Cash register software for Windows";
 const POS_META_DESCRIPTION =
-  "Modern POS software for restaurants, cafés and small shops. Offline-first checkout, cloud portal and device sync.";
+  "Caisty POS Desktop: Windows cash register for restaurants, cafés and shops — employee PIN login, shifts, refunds, inventory, reports and cloud sync with Caisty Business.";
 const POS_OG_DESCRIPTION =
-  "Touchscreen POS with offline mode, customer portal and cloud device management — built for restaurants and retail.";
+  "Touch-optimised Windows cash register that keeps selling offline, synchronised with Caisty Business in the browser.";
 
 export const POS_OG_IMAGE_PATH = "/og/pos-default.svg";
 
@@ -116,4 +116,27 @@ export function applyCaistyPosProductMeta() {
   setMetaContentById("seo-twitter-title", POS_PRODUCT_SITE_TITLE);
   setMetaContentById("seo-twitter-description", POS_OG_DESCRIPTION);
   applyMarketingHreflang(POS_LANDING_PATH);
+}
+
+/**
+ * CLOUD.01 — generic marketing page meta (title, description, OG/Twitter, canonical
+ * hreflang). Pages restore the company defaults with applyCompanySiteMeta() on unmount.
+ */
+export function applyMarketingPageMeta(opts: {
+  title: string;
+  description: string;
+  path: string;
+  ogImagePath?: string;
+}) {
+  const url = `${siteOrigin()}${opts.path}`;
+  document.title = opts.title;
+  setMetaContentById("seo-meta-description", opts.description);
+  setMetaContentById("seo-og-title", opts.title);
+  setMetaContentById("seo-og-description", opts.description);
+  setMetaContentById("seo-og-url", url);
+  setMetaContentById("seo-og-type", "website");
+  setOgImage(opts.ogImagePath ?? COMPANY_OG_IMAGE_PATH);
+  setMetaContentById("seo-twitter-title", opts.title);
+  setMetaContentById("seo-twitter-description", opts.description);
+  applyMarketingHreflang(opts.path);
 }

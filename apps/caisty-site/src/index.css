@@ -11703,3 +11703,148 @@ html.dark .cs-lang__option.is-active, .portal-root--dark .cs-lang__option.is-act
 .dark .cs-password-toggle, .marketing-site--dark .cs-password-toggle { color: #a1a1a6; }
 .dark .cs-password-toggle:hover, .marketing-site--dark .cs-password-toggle:hover { color: #f4f4f5; background: rgba(255, 255, 255, 0.08); }
 .cs-password-toggle:focus-visible { outline: 2px solid #f4511e; outline-offset: 1px; }
+
+/* ================================================================
+   CLOUD.01 — product overview, Caisty Web, Caisty Vision, POS Desktop
+   additions and pricing additions. Uses the existing --mkt-* tokens so
+   light/dark follow marketing-site--dark; logical properties for RTL.
+   ================================================================ */
+.company-page .cp-products { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+.pp-hero__inner { display: grid; gap: 1.15rem; max-width: 46rem; }
+.pp-hero__split { display: grid; gap: clamp(2rem, 5vw, 3.5rem); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+@media (max-width: 900px) { .pp-hero__split { grid-template-columns: 1fr; } }
+.pp-hero__status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.pp-hero__status-text { font-size: 0.9rem; color: var(--mkt-text-muted); }
+
+.pp-status {
+  display: inline-flex; align-items: center; padding: 0.2rem 0.65rem; border-radius: 999px;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+}
+.pp-status--available { background: rgba(22, 163, 74, 0.12); color: #15803d; }
+.pp-status--included { background: rgba(244, 81, 30, 0.12); color: #bb350d; }
+.pp-status--preparing, .pp-status--soon { background: transparent; color: #bb350d; border: 1px solid rgba(244, 81, 30, 0.4); }
+.marketing-site--dark .pp-status--available { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+.marketing-site--dark .pp-status--included,
+.marketing-site--dark .pp-status--preparing,
+.marketing-site--dark .pp-status--soon { color: #ff9a76; }
+
+.pp-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.pp-cards--two { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.pp-cards--four { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.pp-card {
+  display: flex; flex-direction: column; gap: 0.6rem; padding: 1.4rem; min-width: 0;
+  border: 1px solid var(--mkt-border); border-radius: var(--mkt-radius-lg); background: var(--mkt-bg-elevated);
+}
+.pp-card--soon { border-style: dashed; }
+.pp-card__top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.25rem; }
+.pp-card__icon, .pp-licence__icon {
+  width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0;
+  background: rgba(244, 81, 30, 0.1); color: var(--caisty-orange-600);
+}
+.marketing-site--dark .pp-card__icon, .marketing-site--dark .pp-licence__icon { color: #ff9a76; background: rgba(244, 81, 30, 0.16); }
+.pp-card__icon svg, .pp-licence__icon svg { width: 21px; height: 21px; }
+.pp-card__title { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.015em; color: var(--mkt-text); }
+.pp-card__tagline { font-size: 0.85rem; font-weight: 600; color: var(--caisty-orange-600); }
+.marketing-site--dark .pp-card__tagline { color: #ff9a76; }
+.pp-card__body { font-size: 0.9rem; line-height: 1.55; color: var(--mkt-text-muted); }
+.pp-card__link { margin-top: auto; padding-top: 0.4rem; }
+
+.pp-licence {
+  margin-top: clamp(1.5rem, 4vw, 2.5rem); display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center; padding: clamp(1.25rem, 3vw, 2rem); border-radius: var(--mkt-radius-lg);
+  border: 1px solid rgba(244, 81, 30, 0.25); background: rgba(244, 81, 30, 0.05);
+}
+.pp-licence:first-child { margin-top: 0; }
+@media (max-width: 800px) { .pp-licence { grid-template-columns: 1fr; } }
+.pp-licence__copy { display: grid; gap: 0.6rem; justify-items: start; }
+.pp-licence__copy h2, .pp-licence__copy h3 { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; color: var(--mkt-text); }
+.pp-licence__copy p { font-size: 0.95rem; line-height: 1.6; color: var(--mkt-text-muted); }
+.pp-checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; font-size: 0.92rem; color: var(--mkt-text); }
+.pp-checklist li { display: flex; gap: 0.55rem; align-items: flex-start; }
+.pp-checklist svg { width: 1.05rem; height: 1.05rem; color: var(--caisty-orange-600); flex-shrink: 0; margin-top: 0.18rem; }
+
+.pp-two-col { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.pp-panel {
+  display: grid; gap: 0.7rem; align-content: start; padding: 1.4rem; border-radius: var(--mkt-radius-lg);
+  border: 1px solid var(--mkt-border); background: var(--mkt-bg-elevated);
+}
+.pp-panel--note { border-color: rgba(244, 81, 30, 0.3); }
+.pp-panel__title { font-size: 1.1rem; font-weight: 800; color: var(--mkt-text); }
+.pp-panel__text { font-size: 0.92rem; line-height: 1.6; color: var(--mkt-text-muted); }
+.pp-dash-list { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: 0.35rem; font-size: 0.92rem; color: var(--mkt-text); }
+
+/* Caisty Web abstract browser illustration (no screenshot) */
+.pp-web-art { position: relative; }
+.pp-web-art__window { border-radius: 16px; border: 1px solid var(--mkt-border-strong); background: var(--mkt-bg-elevated); box-shadow: var(--mkt-shadow); overflow: hidden; }
+.pp-web-art__bar { display: flex; align-items: center; gap: 0.4rem; padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--mkt-border); }
+.pp-web-art__bar span { width: 10px; height: 10px; border-radius: 50%; background: var(--mkt-border-strong); }
+.pp-web-art__bar em { margin-inline-start: 0.75rem; font-style: normal; font-size: 0.78rem; color: var(--mkt-text-subtle); padding: 0.15rem 0.75rem; border-radius: 999px; background: var(--mkt-bg-muted); }
+.pp-web-art__body { display: grid; grid-template-columns: 1.6fr 1fr; gap: 0.9rem; padding: 1rem; }
+.pp-web-art__tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.55rem; }
+.pp-web-art__tiles i { aspect-ratio: 4 / 3; border-radius: 10px; background: var(--mkt-bg-muted); border: 1px solid var(--mkt-border); }
+.pp-web-art__tiles i:nth-child(3n + 1) { background: rgba(244, 81, 30, 0.14); border-color: rgba(244, 81, 30, 0.25); }
+.pp-web-art__cart { display: grid; gap: 0.5rem; align-content: start; padding: 0.75rem; border-radius: 12px; background: var(--mkt-bg-muted); }
+.pp-web-art__cart b { height: 10px; border-radius: 5px; background: var(--mkt-border-strong); }
+.pp-web-art__cart strong { height: 34px; margin-top: 0.5rem; border-radius: 999px; background: #f4511e; }
+.pp-web-art__globe { position: absolute; inset-inline-end: -12px; bottom: -16px; width: 56px; height: 56px; padding: 12px; border-radius: 50%; background: #f4511e; color: #fff; box-shadow: var(--mkt-shadow); }
+
+/* Caisty Vision concept drawing */
+.pp-vision-art__svg { width: 100%; height: auto; display: block; }
+.pp-vision-art .pv-frame { fill: #1c1917; stroke: #3f3f46; stroke-width: 2; }
+.pp-vision-art .pv-zone { fill: #292524; }
+.pp-vision-art .pv-zone--menu { fill: #26221f; }
+.pp-vision-art .pv-zone--ads { fill: rgba(244, 81, 30, 0.22); }
+.pp-vision-art .pv-zone--pickup { fill: #f4511e; }
+.pp-vision-art .pv-zone--kitchen { fill: #2f2b28; }
+.pp-vision-art .pv-ink { fill: #e7e5e4; }
+.pp-vision-art .pv-accent { fill: #f4511e; }
+.pp-vision-art .pv-soft { opacity: 0.55; }
+.pp-vision-art .pv-stand { fill: var(--mkt-border-strong); }
+.pp-vision-art .pv-label { font: 700 12px/1 Inter, "Noto Sans Arabic", system-ui, sans-serif; fill: #fafaf9; }
+.pp-vision-art .pv-num { font: 800 18px/1 Inter, system-ui, sans-serif; fill: #ffffff; letter-spacing: 0.5px; }
+.pp-vision-art .pv-caption { font: 600 13px/1 Inter, "Noto Sans Arabic", system-ui, sans-serif; fill: var(--mkt-text-muted); }
+
+/* POS Desktop feature grid + download */
+.pp-features { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.pp-feature { padding: 1.1rem 1.2rem; border-radius: var(--mkt-radius-lg); border: 1px solid var(--mkt-border); background: var(--mkt-bg-elevated); }
+.pp-feature h3 { margin: 0; font-size: 0.98rem; font-weight: 700; color: var(--mkt-text); }
+.pp-feature p { margin: 0.35rem 0 0; font-size: 0.87rem; line-height: 1.5; color: var(--mkt-text-muted); }
+.pp-note { margin: 1.25rem 0 0; font-size: 0.85rem; color: var(--mkt-text-muted); display: flex; gap: 0.5rem; align-items: flex-start; }
+.pp-note svg { width: 1rem; height: 1rem; flex-shrink: 0; margin-top: 0.15rem; color: var(--caisty-orange-600); }
+.pp-download { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+@media (max-width: 860px) { .pp-download { grid-template-columns: 1fr; } }
+.pp-download__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; counter-reset: ppstep; }
+.pp-download__steps li {
+  counter-increment: ppstep; display: flex; gap: 0.75rem; align-items: center; padding: 0.8rem 1rem;
+  border-radius: 14px; border: 1px solid var(--mkt-border); background: var(--mkt-bg-elevated); font-size: 0.92rem; color: var(--mkt-text);
+}
+.pp-download__steps li::before {
+  content: counter(ppstep); width: 1.75rem; height: 1.75rem; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+  background: #f4511e; color: #fff; font-weight: 700; font-size: 0.85rem;
+}
+
+/* Pricing additions */
+.pricing-preview-badge {
+  display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.8rem; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 600; border: 1px dashed rgba(244, 81, 30, 0.55); color: #bb350d; background: rgba(244, 81, 30, 0.06);
+}
+html.dark .pricing-preview-badge, .pricing-dark .pricing-preview-badge { color: #ff9a76; }
+
+/* CLOUD.01 — Plans & Billing: upcoming products row + Vision discovery card */
+.billing-upcoming-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.billing-upcoming-grid > .dashboard-panel { margin: 0; }
+.billing-discovery { display: flex; gap: 1rem; align-items: flex-start; }
+.billing-discovery__art { position: relative; flex-shrink: 0; width: 96px; }
+.billing-discovery__svg { width: 100%; height: auto; display: block; }
+.billing-discovery .bd-frame { fill: #1c1917; }
+.billing-discovery .bd-zone { fill: #2f2b28; }
+.billing-discovery .bd-accent { fill: #f4511e; }
+.billing-discovery .bd-soft { opacity: 0.45; }
+.billing-discovery .bd-ink { fill: #e7e5e4; }
+.billing-discovery .bd-stand { fill: #a8a29e; }
+.billing-discovery__icon { position: absolute; inset-inline-end: -6px; bottom: 2px; padding: 3px; border-radius: 6px; background: #f4511e; color: #fff; }
+.billing-discovery__body { display: grid; gap: 0.45rem; min-width: 0; justify-items: start; }
+.billing-discovery__link { font-size: 0.85rem; font-weight: 600; color: var(--caisty-orange-600, #ea4b00); text-decoration: none; }
+.billing-discovery__link:hover { text-decoration: underline; }
+@media (max-width: 480px) { .billing-discovery { flex-direction: column; } }

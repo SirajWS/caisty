@@ -64,7 +64,10 @@ describe("Phase 2 marketing chrome", () => {
 
   it("lists POS, Business and Staff in the products menu with Staff coming soon", () => {
     expect(productsNavSource).toContain("POS_LANDING_PATH");
-    expect(productsNavSource).toContain("#products");
+    // CLOUD.01: Caisty Vision and Caisty Web have their own pages; overview at /products.
+    expect(productsNavSource).toContain("VISION_LANDING_PATH");
+    expect(productsNavSource).toContain("WEB_LANDING_PATH");
+    expect(productsNavSource).toContain("PRODUCTS_PATH");
     expect(productsNavSource).toContain("STAFF_LANDING_PATH");
     expect(productsNavSource).toContain("aria-expanded");
     expect(productsNavSource).toContain("aria-controls");
@@ -105,7 +108,8 @@ describe("Phase 2 marketing chrome", () => {
     expect(siteLayoutSource).toContain("colCompany");
     expect(siteLayoutSource).toContain("colProducts");
     expect(siteLayoutSource).toContain("colLegal");
-    expect(siteLayoutSource).toContain("productPosName");
+    // CLOUD.01: product names come from the central catalog (config/products.ts).
+    expect(siteLayoutSource).toContain("PRODUCT_NAMES.posDesktop");
     expect(siteLayoutSource).toContain("worktrackTitle");
     expect(siteLayoutSource).toContain("worktrackStatus");
     expect(siteLayoutSource).not.toContain("productWorktrackSoon");

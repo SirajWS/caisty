@@ -149,9 +149,9 @@ describe("CompanyPage Phase 2.1 layout boundaries", () => {
     expect(companyPageSource).toContain('id="products"');
     expect(companyPageSource).toContain("CONTACT_PATH");
     expect(companyPageSource).toContain("t.cta.ctaContact");
-    // UI.08: product rows link to the public product pages.
-    expect(companyPageSource).toContain("POS_LANDING_PATH");
-    expect(companyPageSource).toContain("BUSINESS_LANDING_PATH");
+    // UI.08 / CLOUD.01: product rows link to the public product pages via the central catalog.
+    expect(companyPageSource).toContain("productCatalog()");
+    expect(companyPageSource).toContain("product.link");
     expect(companyPageSource).not.toContain("TechStackCardGrid");
   });
 

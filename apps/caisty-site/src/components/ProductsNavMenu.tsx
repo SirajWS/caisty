@@ -1,19 +1,26 @@
 import { useEffect, useId, useRef, useState, type FocusEvent } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   BUSINESS_LANDING_PATH,
-  COMPANY_HOME,
   POS_LANDING_PATH,
+  PRODUCTS_PATH,
   STAFF_LANDING_PATH,
+  VISION_LANDING_PATH,
+  WEB_LANDING_PATH,
 } from "../config/marketingRoutes";
 
 const CLOSE_DELAY_MS = 140;
-const BUSINESS_HREF = BUSINESS_LANDING_PATH;
 
 export type ProductsNavCopy = {
   productsLabel: string;
   posTitle: string;
   posStatus: string;
+  webTitle: string;
+  webStatus: string;
+  /** true while Caisty Web is not launched (VITE_POS_WEB_ENABLED off). */
+  webSoon: boolean;
+  overviewTitle: string;
+  overviewHint: string;
   businessTitle: string;
   businessStatus: string;
   staffTitle: string;
@@ -22,8 +29,28 @@ export type ProductsNavCopy = {
   visionStatus: string;
 };
 
-/** UI.09 — Caisty Vision has no product page yet: point to its description on the homepage. */
-const VISION_HREF = `${COMPANY_HOME}#products`;
+type MenuEntry = { to: string; name: string; status: string; soon: boolean; testId: string };
+
+/** CLOUD.01 — one ordered list for desktop and mobile: overview, POS Desktop, Web, Business, Vision, Staff. */
+function menuEntries(copy: ProductsNavCopy): MenuEntry[] {
+  return [
+    { to: PRODUCTS_PATH, name: copy.overviewTitle, status: copy.overviewHint, soon: false, testId: "nav-products-overview" },
+    { to: POS_LANDING_PATH, name: copy.posTitle, status: copy.posStatus, soon: false, testId: "nav-products-pos" },
+    { to: WEB_LANDING_PATH, name: copy.webTitle, status: copy.webStatus, soon: copy.webSoon, testId: "nav-products-web" },
+    { to: BUSINESS_LANDING_PATH, name: copy.businessTitle, status: copy.businessStatus, soon: false, testId: "nav-products-business" },
+    { to: VISION_LANDING_PATH, name: copy.visionTitle, status: copy.visionStatus, soon: true, testId: "nav-products-vision" },
+    { to: STAFF_LANDING_PATH, name: copy.staffTitle, status: copy.staffStatus, soon: true, testId: "nav-products-staff" },
+  ];
+}
+
+export const PRODUCT_MENU_PATHS = [
+  PRODUCTS_PATH,
+  POS_LANDING_PATH,
+  WEB_LANDING_PATH,
+  BUSINESS_LANDING_PATH,
+  VISION_LANDING_PATH,
+  STAFF_LANDING_PATH,
+];
 
 function useMenuOpenState() {
   const [open, setOpen] = useState(false);
@@ -74,17 +101,13 @@ function statusClass(soon: boolean): string {
   return soon ? "mkt-products-menu__status mkt-products-menu__status--soon" : "mkt-products-menu__status";
 }
 
-/** Desktop Products dropdown: POS, Business, Staff. */
+/** Desktop Products dropdown: overview, POS Desktop, Web, Business, Vision, Staff. */
 export function DesktopProductsNavMenu(props: { copy: ProductsNavCopy }) {
-  const { pathname, hash } = useLocation();
+  const { pathname } = useLocation();
   const menuId = useId();
   const { open, setOpen, wrapRef, openMenu, scheduleClose, clearLeave, handleFocusOut } =
     useMenuOpenState();
-  const productsActive =
-    pathname === POS_LANDING_PATH ||
-    pathname === BUSINESS_LANDING_PATH ||
-    pathname === STAFF_LANDING_PATH ||
-    (pathname === COMPANY_HOME && hash === "#products");
+  const productsActive = PRODUCT_MENU_PATHS.includes(pathname);
 
   return (
     <div
@@ -139,50 +162,21 @@ export function DesktopProductsNavMenu(props: { copy: ProductsNavCopy }) {
               boxShadow: "var(--mkt-shadow)",
             }}
           >
-            <li role="none">
-              <NavLink
-                to={POS_LANDING_PATH}
-                role="menuitem"
-                className="mkt-products-menu__item"
-                onClick={() => setOpen(false)}
-              >
-                <span className="mkt-products-menu__name">{props.copy.posTitle}</span>
-                <span className={statusClass(false)}>{props.copy.posStatus}</span>
-              </NavLink>
-            </li>
-            <li role="none">
-              <Link
-                to={BUSINESS_HREF}
-                role="menuitem"
-                className="mkt-products-menu__item"
-                onClick={() => setOpen(false)}
-              >
-                <span className="mkt-products-menu__name">{props.copy.businessTitle}</span>
-                <span className={statusClass(false)}>{props.copy.businessStatus}</span>
-              </Link>
-            </li>
-            <li role="none">
-              <Link
-                to={VISION_HREF}
-                role="menuitem"
-                className="mkt-products-menu__item mkt-products-menu__item--soon"
-                onClick={() => setOpen(false)}
-              >
-                <span className="mkt-products-menu__name">{props.copy.visionTitle}</span>
-                <span className={statusClass(true)}>{props.copy.visionStatus}</span>
-              </Link>
-            </li>
-            <li role="none">
-              <NavLink
-                to={STAFF_LANDING_PATH}
-                role="menuitem"
-                className="mkt-products-menu__item mkt-products-menu__item--soon"
-                onClick={() => setOpen(false)}
-              >
-                <span className="mkt-products-menu__name">{props.copy.staffTitle}</span>
-                <span className={statusClass(true)}>{props.copy.staffStatus}</span>
-              </NavLink>
-            </li>
+            {menuEntries(props.copy).map((entry) => (
+              <li role="none" key={entry.to}>
+                <NavLink
+                  to={entry.to}
+                  end
+                  role="menuitem"
+                  data-testid={entry.testId}
+                  className={`mkt-products-menu__item${entry.soon ? " mkt-products-menu__item--soon" : ""}`}
+                  onClick={() => setOpen(false)}
+                >
+                  <span className="mkt-products-menu__name">{entry.name}</span>
+                  <span className={statusClass(entry.soon)}>{entry.status}</span>
+                </NavLink>
+              </li>
+            ))}
           </ul>
         </div>
       ) : null}
@@ -227,34 +221,19 @@ export function MobileProductsNavMenu(props: {
       </button>
       {open ? (
         <ul id={menuId} className="mkt-products-mobile__list">
-          <li>
-            <NavLink to={POS_LANDING_PATH} className="mkt-products-menu__item" onClick={props.onNavigate}>
-              <span className="mkt-products-menu__name">{props.copy.posTitle}</span>
-              <span className={statusClass(false)}>{props.copy.posStatus}</span>
-            </NavLink>
-          </li>
-          <li>
-            <Link to={BUSINESS_HREF} className="mkt-products-menu__item" onClick={props.onNavigate}>
-              <span className="mkt-products-menu__name">{props.copy.businessTitle}</span>
-              <span className={statusClass(false)}>{props.copy.businessStatus}</span>
-            </Link>
-          </li>
-          <li>
-            <Link to={VISION_HREF} className="mkt-products-menu__item mkt-products-menu__item--soon" onClick={props.onNavigate}>
-              <span className="mkt-products-menu__name">{props.copy.visionTitle}</span>
-              <span className={statusClass(true)}>{props.copy.visionStatus}</span>
-            </Link>
-          </li>
-          <li>
-            <NavLink
-              to={STAFF_LANDING_PATH}
-              className="mkt-products-menu__item mkt-products-menu__item--soon"
-              onClick={props.onNavigate}
-            >
-              <span className="mkt-products-menu__name">{props.copy.staffTitle}</span>
-              <span className={statusClass(true)}>{props.copy.staffStatus}</span>
-            </NavLink>
-          </li>
+          {menuEntries(props.copy).map((entry) => (
+            <li key={entry.to}>
+              <NavLink
+                to={entry.to}
+                end
+                className={`mkt-products-menu__item${entry.soon ? " mkt-products-menu__item--soon" : ""}`}
+                onClick={props.onNavigate}
+              >
+                <span className="mkt-products-menu__name">{entry.name}</span>
+                <span className={statusClass(entry.soon)}>{entry.status}</span>
+              </NavLink>
+            </li>
+          ))}
         </ul>
       ) : null}
     </div>

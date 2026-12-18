@@ -14,10 +14,15 @@ import {
   LEGAL_PATHS,
   POS_LANDING_PATH,
   BUSINESS_LANDING_PATH,
+  PRODUCTS_PATH,
   STAFF_LANDING_PATH,
+  VISION_LANDING_PATH,
+  WEB_LANDING_PATH,
 } from "../config/marketingRoutes";
 import { DesktopProductsNavMenu, MobileProductsNavMenu } from "../components/ProductsNavMenu";
 import { CaistyLogo } from "../components/CaistyLogo";
+import { productPagesCopy } from "../lib/translations/productPages";
+import { PRODUCT_NAMES, isCaistyWebLaunched } from "../config/products";
 
 /**
  * Phase 1B.2 / 1C.4 — header uses mark PNG + HTML wordmark/tagline.
@@ -54,16 +59,24 @@ export default function SiteLayout() {
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     ["mkt-nav-link", isActive ? "is-active" : ""].filter(Boolean).join(" ");
 
+  // CLOUD.01: product names come from the central catalog (brand names, never translated).
+  const pp = productPagesCopy(language);
+  const webLaunched = isCaistyWebLaunched();
   const productsCopy = {
     productsLabel: t.nav.product,
-    posTitle: productMenu.posTitle,
+    overviewTitle: pp.nav.overview,
+    overviewHint: pp.nav.overviewHint,
+    posTitle: PRODUCT_NAMES.posDesktop,
     posStatus: productMenu.posStatus,
-    businessTitle: productMenu.businessTitle,
+    webTitle: PRODUCT_NAMES.web,
+    webStatus: webLaunched ? pp.status.available : pp.status.preparing,
+    webSoon: !webLaunched,
+    businessTitle: PRODUCT_NAMES.business,
     businessStatus: productMenu.businessStatus,
     staffTitle: productMenu.worktrackTitle,
     staffStatus: productMenu.worktrackStatus,
-    visionTitle: "Caisty Vision",
-    visionStatus: productMenu.worktrackStatus,
+    visionTitle: PRODUCT_NAMES.vision,
+    visionStatus: pp.status.soon,
   };
 
   const footerTextClass = "text-sm transition-colors no-underline";
@@ -284,15 +297,26 @@ export default function SiteLayout() {
                 {t.footer.colProducts}
               </h3>
               <nav className="flex flex-col gap-2" aria-label={t.footer.colProducts}>
+                <Link to={PRODUCTS_PATH} className={footerTextClass} style={footerMuted}>
+                  {pp.nav.overview}
+                </Link>
                 <Link to={POS_LANDING_PATH} className={footerTextClass} style={footerMuted}>
-                  {t.footer.productPosName}
+                  {PRODUCT_NAMES.posDesktop}
+                </Link>
+                <Link
+                  to={WEB_LANDING_PATH}
+                  className={`${footerTextClass}${webLaunched ? "" : " mkt-footer-soon"}`}
+                  style={footerMuted}
+                >
+                  <span>{PRODUCT_NAMES.web}</span>
+                  {webLaunched ? null : <span className="mkt-footer-soon__badge">{pp.status.preparing}</span>}
                 </Link>
                 <Link to={BUSINESS_LANDING_PATH} className={footerTextClass} style={footerMuted}>
-                  {productMenu.businessTitle}
+                  {PRODUCT_NAMES.business}
                 </Link>
-                <Link to={`${COMPANY_HOME}#products`} className={`${footerTextClass} mkt-footer-soon`} style={footerMuted}>
-                  <span>Caisty Vision</span>
-                  <span className="mkt-footer-soon__badge">{productMenu.worktrackStatus}</span>
+                <Link to={VISION_LANDING_PATH} className={`${footerTextClass} mkt-footer-soon`} style={footerMuted}>
+                  <span>{PRODUCT_NAMES.vision}</span>
+                  <span className="mkt-footer-soon__badge">{pp.status.soon}</span>
                 </Link>
                 <Link to={STAFF_LANDING_PATH} className={`${footerTextClass} mkt-footer-soon`} style={footerMuted}>
                   <span>{productMenu.worktrackTitle}</span>

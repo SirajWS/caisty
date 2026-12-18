@@ -13,6 +13,15 @@ export const STAFF_LANDING_PATH = "/worktrack";
 /** UI.08 — public Caisty Business product page (marketing, no auth). */
 export const BUSINESS_LANDING_PATH = "/caisty-business";
 
+/** CLOUD.01 — product overview (all Caisty products and their status). */
+export const PRODUCTS_PATH = "/products";
+
+/** CLOUD.01 — Caisty Web (browser register, shares the POS licence). */
+export const WEB_LANDING_PATH = "/caisty-web";
+
+/** CLOUD.01 — Caisty Vision informational page (Coming Soon, not purchasable). */
+export const VISION_LANDING_PATH = "/caisty-vision";
+
 /** Public contact page. */
 export const CONTACT_PATH = "/contact";
 
