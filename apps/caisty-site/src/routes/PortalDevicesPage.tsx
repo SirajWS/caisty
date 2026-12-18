@@ -4,7 +4,7 @@ import { useTheme } from "../lib/theme";
 import { useLanguage } from "../lib/LanguageContext";
 import { getPortalTranslations } from "../lib/translations";
 import { portalLocaleTag } from "../lib/portalLocale";
-import { getPosReleaseConfig } from "../config/posConfig";
+import { usePosRelease } from "../lib/posHub/posReleaseCloud";
 import { deriveDeviceManagementState } from "../lib/devices/deriveDeviceManagementState";
 import { usePortalDeviceManagement } from "../lib/devices/usePortalDeviceManagement";
 import {
@@ -45,7 +45,8 @@ const PortalDevicesPage: React.FC = () => {
   const locale = portalLocaleTag(language);
   const isLight = theme === "light";
 
-  const release = React.useMemo(() => getPosReleaseConfig(), []);
+  // CLOUD.01: official release from Caisty Cloud (GET /portal/pos/release), build config as fallback.
+  const release = usePosRelease().release;
   const mgmt = usePortalDeviceManagement();
 
   const [dialog, setDialog] = React.useState<DeviceDialogState>(null);
@@ -350,6 +351,7 @@ const PortalDevicesPage: React.FC = () => {
           ctaLabel={d.emptyCta}
           downloadLabel={d.emptyDownload}
           release={release}
+          unavailableLabel={t.pos.downloadUnavailable}
         />
       ) : (
         <>

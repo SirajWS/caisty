@@ -14,6 +14,7 @@ const release: PosReleaseConfig = {
     downloadUrl: "/downloads/Caisty.PoS_0.3.3_x64-setup.exe",
     sizeBytes: null,
     sha256: null,
+    available: true,
   },
   web: { enabled: false, url: null, plannedUrl: "https://pos.caisty.com" },
   desktop: { protocol: "caisty", openUrl: "caisty://open" },

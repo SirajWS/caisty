@@ -10,6 +10,13 @@ export type PosInstallerConfig = {
   downloadUrl: string;
   sizeBytes: number | null;
   sha256: string | null;
+  /**
+   * CLOUD.01: true only for an official release — an explicit VITE_POS_WINDOWS_URL
+   * or a published Cloud release (posReleaseCloud.mergeCloudRelease). Without one
+   * the UI shows an honest "no release available" state instead of linking the
+   * legacy installers in public/downloads.
+   */
+  available: boolean;
 };
 
 export type PosWebConfig = {
@@ -82,9 +89,13 @@ function resolveLatestVersion(): string {
   return DEFAULT_FALLBACK_VERSION;
 }
 
-function resolveDownloadUrl(version: string): string {
-  const envUrl = env("VITE_POS_WINDOWS_URL");
-  if (envUrl) return envUrl;
+function resolveDownloadUrl(): string {
+  // CLOUD.01: no implicit fallback to the legacy installers in public/downloads.
+  return env("VITE_POS_WINDOWS_URL");
+}
+
+/** Path the legacy installers used; kept for reference/tests only, never linked. */
+export function legacyInstallerRelativePath(version: string): string {
   return buildInstallerRelativePath(version);
 }
 
@@ -97,7 +108,7 @@ function parseOptionalInt(raw: string): number | null {
 /** Full POS release configuration for portal surfaces. */
 export function getPosReleaseConfig(): PosReleaseConfig {
   const latestVersion = resolveLatestVersion();
-  const downloadUrl = resolveDownloadUrl(latestVersion);
+  const downloadUrl = resolveDownloadUrl();
   const webPlanned = env("VITE_POS_WEB_URL") || "https://pos.caisty.com";
   const webEnabled = envBool("VITE_POS_WEB_ENABLED");
   const protocol = env("VITE_POS_DESKTOP_PROTOCOL") || DEFAULT_DESKTOP_PROTOCOL;
@@ -113,6 +124,7 @@ export function getPosReleaseConfig(): PosReleaseConfig {
       downloadUrl,
       sizeBytes: parseOptionalInt(env("VITE_POS_INSTALLER_SIZE_BYTES")),
       sha256: env("VITE_POS_INSTALLER_SHA256") || null,
+      available: Boolean(downloadUrl),
     },
     web: {
       enabled: webEnabled,

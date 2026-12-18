@@ -309,13 +309,19 @@ export function PosHubActionPanel({
           </span>
           <h3 className="pos-hub-action-title">{p.downloadLatest}</h3>
           <p className="pos-hub-action-desc">{p.downloadLatestDesc}</p>
-          <a
-            href={release.installer.downloadUrl}
-            download={release.installer.fileName}
-            className="pos-hub-action-btn no-underline"
-          >
-            {p.updatesDownload} ({release.latestVersion})
-          </a>
+          {release.installer.available ? (
+            <a
+              href={release.installer.downloadUrl}
+              download={release.installer.fileName}
+              className="pos-hub-action-btn no-underline"
+            >
+              {p.updatesDownload} ({release.latestVersion})
+            </a>
+          ) : (
+            <button type="button" disabled aria-disabled className="pos-hub-action-btn" data-testid="pos-download-unavailable">
+              {p.downloadUnavailable}
+            </button>
+          )}
         </div>
       </div>
     </section>
@@ -539,13 +545,19 @@ export function PosHubReleaseCenter({
             {p.releaseNotesView}
           </a>
         ) : null}
-        <a
-          href={release.installer.downloadUrl}
-          download={release.installer.fileName}
-          className="dashboard-quick-btn dashboard-quick-btn--primary no-underline"
-        >
-          {p.updatesDownload}
-        </a>
+        {release.installer.available ? (
+          <a
+            href={release.installer.downloadUrl}
+            download={release.installer.fileName}
+            className="dashboard-quick-btn dashboard-quick-btn--primary no-underline"
+          >
+            {p.updatesDownload}
+          </a>
+        ) : (
+          <span className="dashboard-quick-btn" aria-disabled="true">
+            {p.downloadUnavailable}
+          </span>
+        )}
       </div>
     </section>
   );

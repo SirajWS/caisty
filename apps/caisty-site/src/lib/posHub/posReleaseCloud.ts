@@ -74,6 +74,7 @@ export function mergeCloudRelease(base: PosReleaseConfig, cloud: CloudPosRelease
         downloadUrl: cloud.downloadUrl,
         sizeBytes: cloud.sizeBytes,
         sha256: cloud.sha256,
+        available: true,
       },
     },
   };
