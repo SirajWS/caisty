@@ -8,6 +8,7 @@ import { licenses } from "../db/schema/licenses.js";
 import { licenseEvents } from "../db/schema/licenseEvents.js";
 import { notificationService } from "../billing/NotificationService.js";
 import { generateLicenseKey } from "../lib/licenseKey.js";
+import { customerHasUsedTrial } from "../lib/finalizePaidLicenseAfterPayment.js";
 import { hasUsablePaidLicenseForCustomer } from "../lib/hasUsablePaidLicense.js";
 import { verifyPortalToken } from "../lib/portalJwt.js";
 import {
@@ -68,20 +69,9 @@ export async function registerPortalTrialLicenseRoutes(app: FastifyInstance) {
     }
 
     try {
-      // 1) Hat dieses Konto schon eine Trial-Lizenz?
-      const existingTrial = await db
-        .select({ id: licenses.id })
-        .from(licenses)
-        .where(
-          and(
-            eq(licenses.orgId, orgId),
-            eq(licenses.customerId, customerId),
-            eq(licenses.plan, "trial"),
-          ),
-        )
-        .limit(1);
-
-      if (existingTrial.length > 0) {
+      // 1) Hatte dieses Konto schon eine Trial-Lizenz? Auch eine später an Ort und Stelle
+      //    in einen Bezahlplan umgewandelte Trial zählt (dauerhafte Historie, CLOUD.01D.2).
+      if (await customerHasUsedTrial(String(orgId), String(customerId))) {
         reply.code(409);
         return {
           ok: false,

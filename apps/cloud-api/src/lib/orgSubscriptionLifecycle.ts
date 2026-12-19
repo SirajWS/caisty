@@ -16,6 +16,7 @@ import {
   applyLifecycleAction,
   evaluateEntitlement,
   isLifecycleState,
+  isPaidPlan,
   validateLifecycleReason,
   type Entitlement,
   type LifecycleAction,
@@ -179,7 +180,50 @@ export type EntitlementCheck =
 export async function loadOrgEntitlement(orgId: string, now: Date = new Date()): Promise<EntitlementCheck> {
   const stored = await loadOrgSubscriptionLifecycle(orgId);
   if (stored.source === "unavailable") return { status: "unavailable" };
-  return { status: "ok", entitlement: evaluateEntitlement(stored.record, now), source: stored.source };
+  const record = await withPaidLicenseOverTrial(stored.record, orgId, now);
+  if (record === "unavailable") return { status: "unavailable" };
+  return { status: "ok", entitlement: evaluateEntitlement(record, now), source: stored.source };
+}
+
+/**
+ * CLOUD.01D.2: a payment converts the trial licence in place, but the lifecycle row can
+ * only be changed by an administrator (058 source check). Until a payment-driven
+ * lifecycle write exists, a TRIAL lifecycle (trialing or expired, never suspended or
+ * cancelled) is read as active on the paid plan while the organization holds a currently
+ * valid, active, subscription-backed paid licence. Stored data is not modified.
+ */
+async function withPaidLicenseOverTrial(
+  record: LifecycleRecord | null,
+  orgId: string,
+  now: Date,
+): Promise<LifecycleRecord | null | "unavailable"> {
+  if (!record || record.plan !== "trial" || (record.state !== "trialing" && record.state !== "expired")) {
+    return record;
+  }
+  try {
+    const paid = rowsOf<{ plan: string; valid_until: unknown }>(
+      await exec(sql`
+        SELECT plan, valid_until FROM licenses
+         WHERE org_id = ${orgId} AND status = 'active' AND subscription_id IS NOT NULL
+           AND plan IN ('starter', 'pro', 'business')
+           AND (valid_until IS NULL OR valid_until > ${now.toISOString()})
+         ORDER BY valid_until DESC NULLS FIRST
+         LIMIT 1`),
+    )[0];
+    if (!paid || !isPaidPlan(paid.plan)) return record;
+    return {
+      ...record,
+      state: "active",
+      plan: paid.plan,
+      currentPeriodStart: null,
+      currentPeriodEnd: toDate(paid.valid_until),
+      graceEndsAt: null,
+      accessEndsAt: null,
+      suspendedFrom: null,
+    };
+  } catch {
+    return "unavailable";
+  }
 }
 
 export async function listOrgSubscriptionLifecycleEvents(orgId: string): Promise<LifecycleEvent[]> {

@@ -97,12 +97,26 @@ export class WebhookProcessor {
       };
     }
 
-    // Wenn bereits bezahlt, nichts tun (idempotent)
+    // Bereits bezahlt: keine zweite Zahlung buchen. Die Lizenz-Umwandlung ist idempotent
+    // und wird erneut sichergestellt, damit ein zuvor fehlgeschlagener Lizenzschritt bei
+    // einer Webhook-Wiederholung nachgeholt wird (CLOUD.01D.2).
     if (inv.status === "paid") {
+      let ensuredLicenseId: string | undefined;
+      if (inv.customerId && inv.orgId && inv.subscriptionId) {
+        ensuredLicenseId = await ensurePaidLicenseAfterSuccessfulPayment({
+          orgId: String(inv.orgId),
+          customerId: String(inv.customerId),
+          subscriptionId: String(inv.subscriptionId),
+          invoiceId: String(inv.id),
+          source: "paypal_webhook",
+          orderId: orderId || resource.id,
+        });
+      }
       return {
         success: true,
         message: `Invoice ${invoiceId} already paid`,
         updatedInvoiceId: invoiceId,
+        createdLicenseId: ensuredLicenseId,
       };
     }
 
@@ -398,10 +412,23 @@ export class WebhookProcessor {
     });
 
     if (inv.status === "paid" && !ensured.created) {
+      // Idempotent licence step (CLOUD.01D.2): a retried event completes a failed conversion.
+      let ensuredLicenseId: string | undefined;
+      if (inv.customerId && inv.orgId && inv.subscriptionId) {
+        ensuredLicenseId = await ensurePaidLicenseAfterSuccessfulPayment({
+          orgId: String(inv.orgId),
+          customerId: String(inv.customerId),
+          subscriptionId: String(inv.subscriptionId),
+          invoiceId: String(inv.id),
+          source: "stripe_webhook",
+          sessionId: session?.id ? String(session.id) : undefined,
+        });
+      }
       return {
         success: true,
         message: `Invoice ${invoiceId} already paid (amounts synced from Stripe)`,
         updatedInvoiceId: invoiceId,
+        createdLicenseId: ensuredLicenseId,
       };
     }
 
