@@ -21,10 +21,11 @@ Business mit Fixture: im Browser auf 127.0.0.1:5382 in der Konsole `localStorage
 Screenshots erneut erzeugen: `node C:\Users\LenovoT560\Desktop\caisty-verify\CLOUD01\shoot.mjs "" de,en,ar` (benötigt laufende Server).
 
 ## Website
-- [ ] `/products`: 3 Core-Karten (POS Desktop „Verfügbar“, Web „In Vorbereitung“, Business „Inklusive“), Lizenz-Hinweis, „Demnächst“: Vision + Fiscal Pack Germany ohne Preis.
+- [ ] `/products`: 3 Core-Karten (POS Desktop „Verfügbar“, Web „Verfügbar“ – korrigiert in CLOUD.01B, Business „Inklusive“), Lizenz-Hinweis, „Demnächst“: Vision + Fiscal Pack Germany ohne Preis.
 - [ ] Produkte-Menü: Übersicht, POS Desktop, Web, Business, Vision, Staff; nur ein Eintrag aktiv.
 - [ ] `/caisty-pos`: Funktionsliste, Hardware-Hinweis, Download-Abschnitt ohne EXE-Link (Registrieren / Login).
-- [ ] `/caisty-web`: Status „In Vorbereitung“, keine Aussagen zu Offline-Neustart/PWA/Tablet/Drucker, kein „Öffnen“-Link.
+- [ ] `/caisty-web` (CLOUD.01B): Status „Verfügbar“, Hauptaktion „Caisty Business öffnen“ → `/portal/pos`, kein direkter Kassen-Link, keine Aussagen zu Offline-Kaltstart/PWA/Tablet/Smartphone/Hardware.
+- [ ] Business `/portal/pos` (CLOUD.01B): bei gesetztem Schalter „Caisty Web öffnen“ (neuer Tab, konfigurierte URL, keine Token/Lizenzschlüssel in der URL); ohne Schalter „Nicht konfiguriert“, nie „Demnächst“.
 - [ ] `/caisty-vision`: Coming Soon, Grafik (öffentlicher Bildschirm mit Bereichen + separates Küchendisplay), 4 Module, kein Preis.
 - [ ] `/pricing` (5382): Badge „Staging-Vorschau“; Monat 14,99/24,99/34,99 €; Jahr 9,99/19,99/29,99 € mit 119,88/239,88/359,88 € jährlich und „60 € sparen“; 1/3/5 Kassen; „netto zzgl. MwSt.“.
 - [ ] `/pricing` (5381): Jahr 149/299/349 € ohne Ersparnis, keine Vorschau-Badge.
