@@ -403,178 +403,60 @@ export type ApproveDeviceSuccess = {
   };
 };
 
+/**
+ * CLOUD.03B: carries a failure result out of the approval transaction.
+ * Returning a failure from the callback would COMMIT writes already made
+ * (device set active, seat taken, licence event) — throwing rolls them back.
+ */
+class ApprovalRolledBack extends Error {
+  constructor(readonly failure: PortalDeviceFailure) {
+    super(failure.code);
+  }
+}
+
 export async function approvePortalDevice(
   deviceId: string,
   actor: PortalDeviceActor,
 ): Promise<ApproveDeviceSuccess | PortalDeviceFailure> {
   try {
     return await db.transaction(async (tx) => {
-      const [device] = await tx
-        .select()
-        .from(devices)
-        .where(eq(devices.id, deviceId))
-        .for("update")
-        .limit(1);
+      const outcome = await approvePortalDeviceInTx(tx, deviceId, actor);
+      if (!outcome.ok) throw new ApprovalRolledBack(outcome);
+      return outcome;
+    });
+  } catch (err) {
+    if (err instanceof ApprovalRolledBack) return err.failure;
+    console.error("approvePortalDevice failed:", err);
+    throw err;
+  }
+}
 
-      if (!device || !tenantMatchesDevice(device, actor)) {
-        return deviceNotFound();
-      }
+async function approvePortalDeviceInTx(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  deviceId: string,
+  actor: PortalDeviceActor,
+): Promise<ApproveDeviceSuccess | PortalDeviceFailure> {
+  const [device] = await tx
+    .select()
+    .from(devices)
+    .where(eq(devices.id, deviceId))
+    .for("update")
+    .limit(1);
 
-      if (device.status === DEVICE_STATUS.ACTIVE) {
-        if (device.licenseId) {
-          const used = await countBoundDevicesForLicenseInTx(
-            tx,
-            device.licenseId,
-          );
-          const seatSummary = await getLicenseSeatSummary(device.licenseId);
-          const limit = seatSummary.unlimitedDevices
-            ? null
-            : (seatSummary.limit ?? 1);
-          const locked = await lockBusinessCurrencyIfNeeded(
-            String(device.orgId),
-            tx,
-          );
-          if (!locked.ok) {
-            return failure(locked.code, locked.message);
-          }
-          const station = await assignStationCodeIfNeeded(
-            String(device.orgId),
-            device.id,
-            tx,
-          );
-          if (!station.ok) {
-            return failure("DEVICE_INVALID_TRANSITION", station.message);
-          }
-          return {
-            ok: true,
-            deviceId: device.id,
-            status: "active",
-            licenseId: device.licenseId,
-            idempotent: true,
-            seatSummary: {
-              used,
-              maxDevices: limit,
-              remainingSeats: seatSummary.unlimitedDevices
-                ? Number.MAX_SAFE_INTEGER
-                : Math.max(0, (limit ?? 1) - used),
-            },
-          };
-        }
-        return failure(
-          "DEVICE_INVALID_TRANSITION",
-          "Active device is not bound to a license.",
-        );
-      }
+  if (!device || !tenantMatchesDevice(device, actor)) {
+    return deviceNotFound();
+  }
 
-      if (device.status !== DEVICE_STATUS.PENDING_APPROVAL) {
-        return failure(
-          "DEVICE_INVALID_TRANSITION",
-          `Device cannot be approved from status "${device.status}".`,
-        );
-      }
-
-      if (device.licenseId) {
-        return failure(
-          "DEVICE_INVALID_TRANSITION",
-          "Pending device already has an active license binding.",
-        );
-      }
-
-      const pendingLicenseId = device.pendingLicenseId?.trim();
-      if (!pendingLicenseId) {
-        return failure(
-          "DEVICE_LICENSE_INVALID",
-          "Pending device has no target license.",
-        );
-      }
-
-      const [license] = await tx
-        .select()
-        .from(licenses)
-        .where(eq(licenses.id, pendingLicenseId))
-        .for("update")
-        .limit(1);
-
-      if (!license || !licenseBelongsToActor(license, actor)) {
-        return failure(
-          "DEVICE_LICENSE_INVALID",
-          "Target license is not available for this account.",
-        );
-      }
-
-      if (!isLicenseUsable(license)) {
-        return failure(
-          "DEVICE_LICENSE_INVALID",
-          "Target license is not valid or has expired.",
-        );
-      }
-
-      if (String(license.orgId) !== String(device.orgId)) {
-        return failure(
-          "DEVICE_ORG_MISMATCH",
-          "Device organization does not match the target license.",
-        );
-      }
-
-      const usedSeats = await countBoundDevicesForLicenseInTx(
+  if (device.status === DEVICE_STATUS.ACTIVE) {
+    if (device.licenseId) {
+      const used = await countBoundDevicesForLicenseInTx(
         tx,
-        pendingLicenseId,
+        device.licenseId,
       );
-      const maxDevices = license.maxDevices;
-      const unlimited = isUnlimitedDeviceLimit(maxDevices);
-
-      if (!canAcceptAdditionalDevice(usedSeats, maxDevices)) {
-        const limit = unlimited ? null : Math.trunc(maxDevices ?? 1);
-        return failure(
-          "DEVICE_LIMIT_REACHED",
-          "Device seat limit reached for this license.",
-          {
-            maxDevices: limit,
-            usedSeats,
-            remainingSeats: 0,
-          },
-        );
-      }
-
-      const now = new Date();
-      const [updated] = await tx
-        .update(devices)
-        .set({
-          status: DEVICE_STATUS.ACTIVE,
-          licenseId: pendingLicenseId,
-          pendingLicenseId: null,
-          approvedAt: now,
-          blockedAt: null,
-          rejectedAt: null,
-          releasedAt: null,
-        } as typeof devices.$inferInsert)
-        .where(
-          and(
-            eq(devices.id, device.id),
-            eq(devices.status, DEVICE_STATUS.PENDING_APPROVAL),
-          ),
-        )
-        .returning();
-
-      if (!updated) {
-        return failure(
-          "DEVICE_INVALID_TRANSITION",
-          "Device approval conflict — refresh and retry.",
-        );
-      }
-
-      await tx.insert(licenseEvents).values({
-        orgId: String(device.orgId),
-        licenseId: pendingLicenseId,
-        type: "device_approved",
-        metadata: {
-          deviceId: device.id,
-          deviceName: device.name,
-          actorType: "portal_customer",
-          actorId: actor.customerId,
-        },
-      });
-
+      const seatSummary = await getLicenseSeatSummary(device.licenseId);
+      const limit = seatSummary.unlimitedDevices
+        ? null
+        : (seatSummary.limit ?? 1);
       const locked = await lockBusinessCurrencyIfNeeded(
         String(device.orgId),
         tx,
@@ -590,29 +472,169 @@ export async function approvePortalDevice(
       if (!station.ok) {
         return failure("DEVICE_INVALID_TRANSITION", station.message);
       }
-
-      const usedAfter = usedSeats + 1;
-      const limitAfter = unlimited ? null : Math.trunc(maxDevices ?? 1);
-
       return {
         ok: true,
-        deviceId: updated.id,
+        deviceId: device.id,
         status: "active",
-        licenseId: pendingLicenseId,
-        idempotent: false,
+        licenseId: device.licenseId,
+        idempotent: true,
         seatSummary: {
-          used: usedAfter,
-          maxDevices: limitAfter,
-          remainingSeats: unlimited
+          used,
+          maxDevices: limit,
+          remainingSeats: seatSummary.unlimitedDevices
             ? Number.MAX_SAFE_INTEGER
-            : Math.max(0, (limitAfter ?? 1) - usedAfter),
+            : Math.max(0, (limit ?? 1) - used),
         },
       };
-    });
-  } catch (err) {
-    console.error("approvePortalDevice failed:", err);
-    throw err;
+    }
+    return failure(
+      "DEVICE_INVALID_TRANSITION",
+      "Active device is not bound to a license.",
+    );
   }
+
+  if (device.status !== DEVICE_STATUS.PENDING_APPROVAL) {
+    return failure(
+      "DEVICE_INVALID_TRANSITION",
+      `Device cannot be approved from status "${device.status}".`,
+    );
+  }
+
+  if (device.licenseId) {
+    return failure(
+      "DEVICE_INVALID_TRANSITION",
+      "Pending device already has an active license binding.",
+    );
+  }
+
+  const pendingLicenseId = device.pendingLicenseId?.trim();
+  if (!pendingLicenseId) {
+    return failure(
+      "DEVICE_LICENSE_INVALID",
+      "Pending device has no target license.",
+    );
+  }
+
+  const [license] = await tx
+    .select()
+    .from(licenses)
+    .where(eq(licenses.id, pendingLicenseId))
+    .for("update")
+    .limit(1);
+
+  if (!license || !licenseBelongsToActor(license, actor)) {
+    return failure(
+      "DEVICE_LICENSE_INVALID",
+      "Target license is not available for this account.",
+    );
+  }
+
+  if (!isLicenseUsable(license)) {
+    return failure(
+      "DEVICE_LICENSE_INVALID",
+      "Target license is not valid or has expired.",
+    );
+  }
+
+  if (String(license.orgId) !== String(device.orgId)) {
+    return failure(
+      "DEVICE_ORG_MISMATCH",
+      "Device organization does not match the target license.",
+    );
+  }
+
+  const usedSeats = await countBoundDevicesForLicenseInTx(
+    tx,
+    pendingLicenseId,
+  );
+  const maxDevices = license.maxDevices;
+  const unlimited = isUnlimitedDeviceLimit(maxDevices);
+
+  if (!canAcceptAdditionalDevice(usedSeats, maxDevices)) {
+    const limit = unlimited ? null : Math.trunc(maxDevices ?? 1);
+    return failure(
+      "DEVICE_LIMIT_REACHED",
+      "Device seat limit reached for this license.",
+      {
+        maxDevices: limit,
+        usedSeats,
+        remainingSeats: 0,
+      },
+    );
+  }
+
+  const now = new Date();
+  const [updated] = await tx
+    .update(devices)
+    .set({
+      status: DEVICE_STATUS.ACTIVE,
+      licenseId: pendingLicenseId,
+      pendingLicenseId: null,
+      approvedAt: now,
+      blockedAt: null,
+      rejectedAt: null,
+      releasedAt: null,
+    } as typeof devices.$inferInsert)
+    .where(
+      and(
+        eq(devices.id, device.id),
+        eq(devices.status, DEVICE_STATUS.PENDING_APPROVAL),
+      ),
+    )
+    .returning();
+
+  if (!updated) {
+    return failure(
+      "DEVICE_INVALID_TRANSITION",
+      "Device approval conflict — refresh and retry.",
+    );
+  }
+
+  await tx.insert(licenseEvents).values({
+    orgId: String(device.orgId),
+    licenseId: pendingLicenseId,
+    type: "device_approved",
+    metadata: {
+      deviceId: device.id,
+      deviceName: device.name,
+      actorType: "portal_customer",
+      actorId: actor.customerId,
+    },
+  });
+
+  const locked = await lockBusinessCurrencyIfNeeded(
+    String(device.orgId),
+    tx,
+  );
+  if (!locked.ok) {
+    return failure(locked.code, locked.message);
+  }
+  const station = await assignStationCodeIfNeeded(
+    String(device.orgId),
+    device.id,
+    tx,
+  );
+  if (!station.ok) {
+    return failure("DEVICE_INVALID_TRANSITION", station.message);
+  }
+
+  const usedAfter = usedSeats + 1;
+  const limitAfter = unlimited ? null : Math.trunc(maxDevices ?? 1);
+
+  return {
+    ok: true,
+    deviceId: updated.id,
+    status: "active",
+    licenseId: pendingLicenseId,
+    idempotent: false,
+    seatSummary: {
+      used: usedAfter,
+      maxDevices: limitAfter,
+      remainingSeats: unlimited
+        ? Number.MAX_SAFE_INTEGER
+        : Math.max(0, (limitAfter ?? 1) - usedAfter),
+    },
+  };
 }
 
 export type SimpleDeviceMutationSuccess = {
