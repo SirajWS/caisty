@@ -14,7 +14,7 @@ import { Card, DataTable, StatusPill } from "../../components/ui";
 function fmt(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString();
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("en-GB"); // CLOUD.01: same format as the rest of Caisty Admin
 }
 
 export function SubscriptionLifecycleCard({ orgId }: { orgId: string | null | undefined }) {

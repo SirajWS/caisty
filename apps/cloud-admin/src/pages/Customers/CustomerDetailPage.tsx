@@ -407,17 +407,9 @@ export default function CustomerDetailPage() {
         </Link>
       </div>
 
-      {error && <div className="admin-error-banner">{error}</div>}
+      {error && <div className="admin-error-banner" role="alert">{error}</div>}
       {success && (
-        <div
-          className="admin-error-banner"
-          style={{
-            color: "#86efac",
-            background: "rgba(34, 197, 94, 0.1)",
-            borderColor: "rgba(34, 197, 94, 0.3)",
-            marginBottom: 16,
-          }}
-        >
+        <div className="admin-success-banner" role="status">
           {success}
         </div>
       )}
@@ -441,7 +433,7 @@ export default function CustomerDetailPage() {
                 fontWeight: 600,
                 letterSpacing: "0.04em",
                 textTransform: "uppercase",
-                color: "#9ca3af",
+                color: "var(--ink2)",
                 marginBottom: 12,
               }}
             >
@@ -465,7 +457,7 @@ export default function CustomerDetailPage() {
                 >
                   {customer.name}
                 </div>
-                <div style={{ fontSize: 14, color: "#9ca3af" }}>
+                <div style={{ fontSize: 14, color: "var(--ink2)" }}>
                   {customer.email}
                 </div>
 
@@ -478,7 +470,7 @@ export default function CustomerDetailPage() {
                   }}
                 >
                   <div>
-                    <div style={{ color: "#9ca3af" }}>Status</div>
+                    <div style={{ color: "var(--ink2)" }}>Status</div>
                     <div>
                       <AccountStatusPill status={customer.status} />
                     </div>
@@ -513,7 +505,7 @@ export default function CustomerDetailPage() {
                     </div>
                   </div>
                   <div>
-                    <div style={{ color: "#9ca3af" }}>Created</div>
+                    <div style={{ color: "var(--ink2)" }}>Created</div>
                     <div>{formatDate(customer.createdAt)}</div>
                   </div>
                 </div>
@@ -529,28 +521,28 @@ export default function CustomerDetailPage() {
                 }}
               >
                 <div>
-                  <div style={{ color: "#9ca3af" }}>Plan</div>
+                  <div style={{ color: "var(--ink2)" }}>Plan</div>
                   <div style={{ fontWeight: 600 }}>
                     {mainLicense ? mainLicense.plan.toUpperCase() : "—"}
                   </div>
-                  <div style={{ fontSize: 12, color: "#9ca3af" }}>
+                  <div style={{ fontSize: 12, color: "var(--ink2)" }}>
                     {mainLicense?.validUntil
                       ? `valid until ${formatDate(mainLicense.validUntil)}`
                       : "no expiry date"}
                   </div>
                 </div>
                 <div>
-                  <div style={{ color: "#9ca3af" }}>Subscriptions</div>
+                  <div style={{ color: "var(--ink2)" }}>Subscriptions</div>
                   <div>{subscriptionsCount}</div>
                 </div>
                 <div>
-                  <div style={{ color: "#9ca3af" }}>Licenses</div>
+                  <div style={{ color: "var(--ink2)" }}>Licenses</div>
                   <div>{licensesCount}</div>
                 </div>
                 <div>
-                  <div style={{ color: "#9ca3af" }}>Device records</div>
+                  <div style={{ color: "var(--ink2)" }}>Device records</div>
                   <div>{deviceSeatStats.visibleRecords}</div>
-                  <div style={{ fontSize: 12, color: "#9ca3af" }}>
+                  <div style={{ fontSize: 12, color: "var(--ink2)" }}>
                     {deviceSeatStats.occupiedSeats} occupied seats
                     {deviceSeatStats.released
                       ? ` · ${deviceSeatStats.released} released`
@@ -570,11 +562,11 @@ export default function CustomerDetailPage() {
                   <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>
                     Business
                   </div>
-                  <div style={{ color: "#9ca3af", fontSize: 12, marginBottom: 12 }}>
+                  <div style={{ color: "var(--ink2)", fontSize: 12, marginBottom: 12 }}>
                     Merchant-editable in Customer Portal · Cloud-managed · POS read-only
                   </div>
                   {!business && !fiscal ? (
-                    <div style={{ color: "#9ca3af" }}>
+                    <div style={{ color: "var(--ink2)" }}>
                       No business profile yet. Merchant must complete Business in the Customer Portal.
                     </div>
                   ) : (
@@ -582,37 +574,38 @@ export default function CustomerDetailPage() {
                       style={{
                         display: "grid",
                         gridTemplateColumns: "160px minmax(0, 1fr)",
+                        overflowWrap: "anywhere",
                         rowGap: 6,
                         columnGap: 8,
                       }}
                     >
-                      <div style={{ color: "#9ca3af" }}>Company</div>
+                      <div style={{ color: "var(--ink2)" }}>Company</div>
                       <div>{business?.companyName || "—"}</div>
-                      <div style={{ color: "#9ca3af" }}>Legal name</div>
+                      <div style={{ color: "var(--ink2)" }}>Legal name</div>
                       <div>{business?.legalName || "—"}</div>
-                      <div style={{ color: "#9ca3af" }}>Country</div>
+                      <div style={{ color: "var(--ink2)" }}>Country</div>
                       <div>{business?.country ?? fiscal?.country ?? "—"}</div>
-                      <div style={{ color: "#9ca3af" }}>Currency</div>
+                      <div style={{ color: "var(--ink2)" }}>Currency</div>
                       <div>{business?.currency ?? fiscal?.currency ?? "—"}</div>
-                      <div style={{ color: "#9ca3af" }}>Language</div>
+                      <div style={{ color: "var(--ink2)" }}>Language</div>
                       <div>{business?.defaultLanguage ?? "—"}</div>
-                      <div style={{ color: "#9ca3af" }}>Address</div>
+                      <div style={{ color: "var(--ink2)" }}>Address</div>
                       <div>
                         {[business?.street, business?.postalCode, business?.city]
                           .filter(Boolean)
                           .join(", ") || "—"}
                       </div>
-                      <div style={{ color: "#9ca3af" }}>VAT / Tax</div>
+                      <div style={{ color: "var(--ink2)" }}>VAT / Tax</div>
                       <div>
                         {[business?.vatId, business?.taxNumber]
                           .filter(Boolean)
                           .join(" · ") || "—"}
                       </div>
-                      <div style={{ color: "#9ca3af" }}>Config version</div>
+                      <div style={{ color: "var(--ink2)" }}>Config version</div>
                       <div>{business?.configVersion ?? "—"}</div>
-                      <div style={{ color: "#9ca3af" }}>Compliance</div>
+                      <div style={{ color: "var(--ink2)" }}>Compliance</div>
                       <div>{business?.complianceStatus ?? "—"}</div>
-                      <div style={{ color: "#9ca3af" }}>Last updated</div>
+                      <div style={{ color: "var(--ink2)" }}>Last updated</div>
                       <div>{formatDate(business?.updatedAt)}</div>
                     </div>
                   )}
@@ -638,7 +631,7 @@ export default function CustomerDetailPage() {
                       <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>
                         Fiscal
                       </div>
-                      <div style={{ color: "#9ca3af", fontSize: 12 }}>
+                      <div style={{ color: "var(--ink2)", fontSize: 12 }}>
                         Cloud fiscal configuration · internal staff view
                       </div>
                     </div>
@@ -653,7 +646,7 @@ export default function CustomerDetailPage() {
                   </div>
 
                   {!fiscal ? (
-                    <div style={{ color: "#9ca3af" }}>
+                    <div style={{ color: "var(--ink2)" }}>
                       No business / fiscal profile yet. Customer must complete Business setup in the portal.
                     </div>
                   ) : (
@@ -662,15 +655,16 @@ export default function CustomerDetailPage() {
                         style={{
                           display: "grid",
                           gridTemplateColumns: "160px minmax(0, 1fr)",
+                          overflowWrap: "anywhere",
                           rowGap: 6,
                           columnGap: 8,
                         }}
                       >
-                        <div style={{ color: "#9ca3af" }}>Country</div>
+                        <div style={{ color: "var(--ink2)" }}>Country</div>
                         <div>{fiscal.country ?? "—"}</div>
-                        <div style={{ color: "#9ca3af" }}>Currency</div>
+                        <div style={{ color: "var(--ink2)" }}>Currency</div>
                         <div>{fiscal.currency}</div>
-                        <div style={{ color: "#9ca3af" }}>Fiscal provider</div>
+                        <div style={{ color: "var(--ink2)" }}>Fiscal provider</div>
                         <div>
                           {formatProviderLabel(
                             fiscal.provider,
@@ -678,30 +672,30 @@ export default function CustomerDetailPage() {
                             fiscal.fiscalConfigurationLabel,
                           )}
                         </div>
-                        <div style={{ color: "#9ca3af" }}>Provider type</div>
+                        <div style={{ color: "var(--ink2)" }}>Provider type</div>
                         <div>{providerTypeLabel(fiscal.providerType)}</div>
-                        <div style={{ color: "#9ca3af" }}>Fiscal status</div>
+                        <div style={{ color: "var(--ink2)" }}>Fiscal status</div>
                         <div>
                           <FiscalStatusPill
                             fiscal={fiscalForPill(fiscal, customerId, customer)}
                           />
                         </div>
-                        <div style={{ color: "#9ca3af" }}>Receipt mode</div>
+                        <div style={{ color: "var(--ink2)" }}>Receipt mode</div>
                         <div>{formatReceiptMode(fiscal.receiptMode)}</div>
-                        <div style={{ color: "#9ca3af" }}>Supported exports</div>
+                        <div style={{ color: "var(--ink2)" }}>Supported exports</div>
                         <div>
                           {fiscal.supportedExports.length
                             ? fiscal.supportedExports.join(", ")
                             : "—"}
                         </div>
-                        <div style={{ color: "#9ca3af" }}>POS download allowed</div>
+                        <div style={{ color: "var(--ink2)" }}>POS download allowed</div>
                         <div>{fiscal.posDownloadAllowed ? "Yes" : "No"}</div>
-                        <div style={{ color: "#9ca3af" }}>Last sync</div>
+                        <div style={{ color: "var(--ink2)" }}>Last sync</div>
                         <div>{formatFiscalDate(fiscal.lastSyncAt)}</div>
                         {fiscal.fiscalNotice ? (
                           <>
-                            <div style={{ color: "#9ca3af" }}>Notice</div>
-                            <div style={{ color: "#d4d4d8" }}>{fiscal.fiscalNotice}</div>
+                            <div style={{ color: "var(--ink2)" }}>Notice</div>
+                            <div style={{ color: "var(--ink)" }}>{fiscal.fiscalNotice}</div>
                           </>
                         ) : null}
                       </div>
@@ -755,6 +749,7 @@ export default function CustomerDetailPage() {
             {/* Legacy POS push archive (customers.profile) */}
             {hasProfileData(customer.profile ?? undefined) && (
               <div
+                className="cd-split"
                 style={{
                   marginTop: 24,
                   display: "grid",
@@ -767,7 +762,7 @@ export default function CustomerDetailPage() {
                   <div style={{ fontSize: 13, fontWeight: 600 }}>
                     Legacy POS push (archive)
                   </div>
-                  <div style={{ fontSize: 12, color: "#9ca3af" }}>
+                  <div style={{ fontSize: 12, color: "var(--ink2)" }}>
                     Historical data from device bind/verify — not the active business source. Use Business card above (Customer Portal / business_profiles).
                   </div>
                 </div>
@@ -785,17 +780,18 @@ export default function CustomerDetailPage() {
                     style={{
                       display: "grid",
                       gridTemplateColumns: "120px minmax(0, 1fr)",
+                      overflowWrap: "anywhere",
                       rowGap: 4,
                       columnGap: 8,
                     }}
                   >
-                    <div style={{ color: "#9ca3af" }}>Account name</div>
+                    <div style={{ color: "var(--ink2)" }}>Account name</div>
                     <div>
                       {customer.profile?.accountName || customer.name || "—"}
                     </div>
-                    <div style={{ color: "#9ca3af" }}>Company</div>
+                    <div style={{ color: "var(--ink2)" }}>Company</div>
                     <div>{customer.profile?.legalName || "—"}</div>
-                    <div style={{ color: "#9ca3af" }}>External ID</div>
+                    <div style={{ color: "var(--ink2)" }}>External ID</div>
                     <div>{customer.profile?.externalId || "—"}</div>
                   </div>
                 </div>
@@ -814,11 +810,12 @@ export default function CustomerDetailPage() {
                     style={{
                       display: "grid",
                       gridTemplateColumns: "120px minmax(0, 1fr)",
+                      overflowWrap: "anywhere",
                       rowGap: 4,
                       columnGap: 8,
                     }}
                   >
-                    <div style={{ color: "#9ca3af" }}>Contact</div>
+                    <div style={{ color: "var(--ink2)" }}>Contact</div>
                     <div>
                       {(customer.profile?.contact?.firstName ||
                         customer.profile?.contact?.lastName) && (
@@ -830,14 +827,14 @@ export default function CustomerDetailPage() {
                       )}
                       {customer.profile?.contact?.email || "—"}
                     </div>
-                    <div style={{ color: "#9ca3af" }}>Phone</div>
+                    <div style={{ color: "var(--ink2)" }}>Phone</div>
                     <div>{customer.profile?.contact?.phone || "—"}</div>
-                    <div style={{ color: "#9ca3af" }}>Location</div>
+                    <div style={{ color: "var(--ink2)" }}>Location</div>
                     <div>
                       {customer.profile?.address?.city || "—"},{" "}
                       {customer.profile?.address?.country || "—"}
                     </div>
-                    <div style={{ color: "#9ca3af" }}>Language</div>
+                    <div style={{ color: "var(--ink2)" }}>Language</div>
                     <div>{customer.profile?.language || "—"}</div>
                   </div>
                 </div>
@@ -864,7 +861,7 @@ export default function CustomerDetailPage() {
                     style={{
                       gridColumn: "1 / span 2",
                       fontSize: 11,
-                      color: "#9ca3af",
+                      color: "var(--ink2)",
                       marginTop: 4,
                     }}
                   >
@@ -880,7 +877,7 @@ export default function CustomerDetailPage() {
                 style={{
                   marginTop: 16,
                   fontSize: 12,
-                  color: "#9ca3af",
+                  color: "var(--ink2)",
                 }}
               >
                 No legacy POS push data on file. Business data comes from the Customer Portal.

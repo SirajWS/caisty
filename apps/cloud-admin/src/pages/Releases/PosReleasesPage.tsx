@@ -3,7 +3,7 @@
 // signature; no file upload), publishes, moves between stable/beta, revokes.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { Button, Card, DataTable, DataTableRow, PageHeader, SectionHeader, StatusPill, type StatusPillTone } from "../../components/ui";
+import { Button, Card, DataTable, DataTableRow, PageHeader, SectionHeader, Select, StatusPill, type StatusPillTone } from "../../components/ui";
 import {
   EMPTY_POS_RELEASE_FORM,
   createPosRelease,
@@ -29,6 +29,12 @@ const ACTION_LABEL = {
 function formatBytes(n: number): string {
   if (!Number.isFinite(n) || n <= 0) return "—";
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatPubDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-GB", { year: "numeric", month: "short", day: "2-digit" });
 }
 
 export default function PosReleasesPage() {
@@ -94,23 +100,37 @@ export default function PosReleasesPage() {
     }
   }
 
-  const field = (key: keyof PosReleaseForm, label: string, props: Record<string, unknown> = {}) => (
-    <label style={{ display: "block", marginBottom: 12 }}>
-      <span style={{ display: "block", fontWeight: 600, marginBottom: 4 }}>{label}</span>
-      {key === "notes" || key === "signature" ? (
-        <textarea
-          rows={key === "notes" ? 4 : 3}
-          value={form[key]}
-          onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-          style={{ width: "100%", fontFamily: key === "signature" ? "monospace" : undefined }}
-          {...props}
-        />
-      ) : (
-        <input value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} style={{ width: "100%" }} {...props} />
-      )}
-      {formErrors[key] ? <span style={{ color: "var(--ds-danger, #b91c1c)" }}>{formErrors[key]}</span> : null}
-    </label>
-  );
+  // CLOUD.01: shared admin form styling (ds-form-field / ds-input), errors linked to fields.
+  const field = (key: keyof PosReleaseForm, label: string, props: Record<string, unknown> = {}) => {
+    const errorId = formErrors[key] ? `pos-release-${key}-error` : undefined;
+    const wide = key === "notes" || key === "signature" || key === "artifactUrl";
+    return (
+      <label className={`ds-form-field${wide ? " pos-releases-form__wide" : ""}`}>
+        <span>{label}</span>
+        {key === "notes" || key === "signature" ? (
+          <textarea
+            className={`ds-input${key === "signature" ? " pos-releases-mono" : ""}`}
+            rows={key === "notes" ? 4 : 3}
+            value={form[key]}
+            onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+            aria-invalid={errorId ? true : undefined}
+            aria-describedby={errorId}
+            {...props}
+          />
+        ) : (
+          <input
+            className="ds-input"
+            value={form[key]}
+            onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+            aria-invalid={errorId ? true : undefined}
+            aria-describedby={errorId}
+            {...props}
+          />
+        )}
+        {errorId ? <span id={errorId} className="pos-releases-error">{formErrors[key]}</span> : null}
+      </label>
+    );
+  };
 
   return (
     <div>
@@ -120,19 +140,19 @@ export default function PosReleasesPage() {
       />
 
       {data?.persistence === "memory" ? (
-        <Card>
+        <Card className="pos-releases-notice pos-releases-notice--warn">
           <strong>Storage not persistent.</strong> Release metadata is kept in memory until the release table migration is
           applied. Changes made here are lost when Caisty Cloud restarts.
         </Card>
       ) : null}
       {data && !data.updaterKeyId ? (
-        <Card>
+        <Card className="pos-releases-notice pos-releases-notice--warn">
           <strong>No updater public key configured on Caisty Cloud.</strong> Signatures cannot be checked against the key
           pinned in Caisty POS. Production refuses new releases until POS_UPDATER_PUBKEY is set.
         </Card>
       ) : null}
-      {error ? <Card><span style={{ color: "var(--ds-danger, #b91c1c)" }}>{error}</span></Card> : null}
-      {notice ? <Card>{notice}</Card> : null}
+      {error ? <div className="pos-releases-notice pos-releases-notice--error" role="alert">{error}</div> : null}
+      {notice ? <div className="admin-success-banner" role="status">{notice}</div> : null}
 
       <SectionHeader title="Releases" />
       <DataTable>
@@ -153,30 +173,43 @@ export default function PosReleasesPage() {
             <td>{formatBytes(r.sizeBytes)}</td>
             <td><code title={r.sha256}>{r.sha256.slice(0, 12)}…</code></td>
             <td><code>{r.signatureKeyId}</code>{data?.updaterKeyId && data.updaterKeyId !== r.signatureKeyId ? " ⚠" : ""}</td>
-            <td>{r.pubDate.slice(0, 10)}</td>
+            <td>{formatPubDate(r.pubDate)}</td>
             <td>
+              <div className="pos-releases-actions">
               {releaseRowActions(r).map((a) => (
                 <Button key={a} variant={a === "revoke" ? "danger" : "secondary"} disabled={busy} onClick={() => void act(r, a)}>
                   {ACTION_LABEL[a]}
                 </Button>
               ))}
+              </div>
             </td>
           </DataTableRow>
         ))}
+        {data && data.releases.length === 0 ? (
+          <tr>
+            <td colSpan={9} className="ds-muted" style={{ textAlign: "center", padding: 24 }}>
+              No releases yet. Caisty Business shows "no released version available" until a release is published.
+            </td>
+          </tr>
+        ) : null}
+        {!data && !error ? (
+          <tr>
+            <td colSpan={9} className="ds-muted" style={{ textAlign: "center", padding: 24 }}>Loading releases…</td>
+          </tr>
+        ) : null}
         </tbody>
       </DataTable>
-      {data && data.releases.length === 0 ? <p>No releases yet.</p> : null}
 
       <SectionHeader title="Add release (draft)" />
       <Card>
-        <form onSubmit={(e) => void submit(e)}>
+        <form className="pos-releases-form" onSubmit={(e) => void submit(e)} noValidate>
           {field("version", "Version (must match the built installer)", { placeholder: "0.4.0" })}
-          <label style={{ display: "block", marginBottom: 12 }}>
-            <span style={{ display: "block", fontWeight: 600, marginBottom: 4 }}>Channel</span>
-            <select value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value as PosReleaseForm["channel"] })}>
+          <label className="ds-form-field">
+            <span>Channel</span>
+            <Select value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value as PosReleaseForm["channel"] })}>
               <option value="beta">beta</option>
               <option value="stable">stable</option>
-            </select>
+            </Select>
           </label>
           {field("artifactUrl", "Installer URL (HTTPS, …_x64-setup.exe)")}
           {field("sizeBytes", "Size in bytes")}
@@ -185,7 +218,9 @@ export default function PosReleasesPage() {
           {field("notes", "Release notes")}
           {field("minimumOs", "Minimum Windows version (optional)")}
           {field("minimumUpdatableVersion", "Oldest version that may self-update (optional)")}
-          <Button type="submit" variant="primary" disabled={busy}>Add draft</Button>
+          <div className="pos-releases-form__wide">
+            <Button type="submit" variant="primary" disabled={busy}>Add draft</Button>
+          </div>
         </form>
       </Card>
     </div>

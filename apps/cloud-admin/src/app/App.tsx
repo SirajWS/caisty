@@ -16,6 +16,7 @@ import {
   CreditCard,
   Gauge,
   HardDrive,
+  PackageCheck,
   KeyRound,
   LayoutDashboard,
   Menu,
@@ -24,6 +25,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { activeNavPath } from "../lib/adminNavActive";
 
 import LoginPage from "../pages/LoginPage";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage";
@@ -107,7 +109,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/fiscal", label: "Fiscal / Compliance", icon: <ShieldCheck size={18} /> },
   { to: "/licenses", label: "Licenses", icon: <KeyRound size={18} /> },
   { to: "/devices", label: "Devices", icon: <HardDrive size={18} /> },
-  { to: "/pos-releases", label: "POS releases", icon: <HardDrive size={18} /> },
+  { to: "/pos-releases", label: "POS releases", icon: <PackageCheck size={18} /> },
   { to: "/subscriptions", label: "Billing · Subscriptions", icon: <CreditCard size={18} /> },
   { to: "/invoices", label: "Billing · Invoices", icon: <Receipt size={18} /> },
   { to: "/payments", label: "Billing · Payments", icon: <CreditCard size={18} /> },
@@ -123,6 +125,7 @@ function AppShell({ children }: { children: React.ReactElement }) {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const activeNav = activeNavPath(location.pathname, NAV_ITEMS.map((i) => i.to));
 
   React.useEffect(() => {
     setMobileOpen(false);
@@ -192,17 +195,15 @@ function AppShell({ children }: { children: React.ReactElement }) {
             <span className="admin-brand-sub">Admin</span>
           </div>
         </div>
-        <nav className="admin-nav">
+        <nav className="admin-nav" aria-label="Admin">
           {NAV_ITEMS.map((item) => {
-            const active =
-              item.to === "/"
-                ? location.pathname === "/"
-                : location.pathname.startsWith(item.to);
+            const active = activeNav === item.to;
             return (
               <Link
                 key={item.to}
                 to={item.to}
                 className={`admin-nav-link ${active ? "is-active" : ""}`}
+                aria-current={active ? "page" : undefined}
               >
                 {item.icon}
                 <span>{item.label}</span>
