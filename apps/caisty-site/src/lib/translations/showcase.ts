@@ -3,8 +3,9 @@
  * POS gallery, device showcase, trial + fiscal promo cards).
  *
  * Claims are limited to verified, existing capabilities:
- * - Caisty POS ships as a Windows desktop application (touch-optimised).
- *   The POS web build is not publicly enabled (VITE_POS_WEB_ENABLED).
+ * - Caisty POS Desktop ships as a Windows desktop application (touch-optimised).
+ * - Caisty Web (CLOUD.01B) is the same register in the browser, opened from Caisty
+ *   Business; no tablet/phone, PWA or offline cold-start claim.
  * - Caisty Business runs in the browser on phones, tablets, laptops, desktops.
  * - No native Android / iOS / macOS / Linux apps exist.
  * Trial days are interpolated from config ({{days}}), never hard-coded.
@@ -91,14 +92,14 @@ const en: ShowcaseCopy = {
     subtitle: "Sell at the touchscreen register and manage everything else from the browser — on whichever screen is at hand.",
     items: [
       { id: "terminal", name: "Touchscreen register", line: "Caisty POS desktop app for Windows, built for touch.", badge: "pos" },
-      { id: "desktop", name: "Desktop computer", line: "Caisty POS on Windows, Caisty Business in the browser.", badge: "both" },
-      { id: "laptop", name: "Laptop", line: "Caisty Business in the browser — reports, products, team.", badge: "browser" },
+      { id: "desktop", name: "Desktop computer", line: "Caisty POS Desktop on Windows or Caisty Web in the browser, plus Caisty Business.", badge: "both" },
+      { id: "laptop", name: "Laptop", line: "Caisty Web as a register and Caisty Business for reports, products and team — both in the browser.", badge: "browser" },
       { id: "tablet", name: "Tablet", line: "Caisty Business in the browser, responsive layout.", badge: "browser" },
       { id: "phone", name: "Smartphone", line: "Caisty Business in the browser for quick checks on the go.", badge: "browser" },
     ],
-    badges: { pos: "Caisty POS · Windows app", browser: "Caisty Business · Browser", both: "POS app + Business" },
+    badges: { pos: "Caisty POS · Windows app", browser: "Browser", both: "POS app + Business" },
     facts: [
-      "Caisty POS runs as a Windows desktop application. There are no native Android, iOS, macOS or Linux apps.",
+      "Caisty POS Desktop runs as a Windows application; Caisty Web runs the same register in a current browser. There are no native Android, iOS, macOS or Linux apps.",
       "Caisty Business needs no installation: a current web browser is enough.",
       "Receipt printers and cash drawers depend on the model — please test your hardware before going live. Card terminals are not integrated; card payments are recorded in the POS.",
     ],
@@ -251,14 +252,14 @@ const de: ShowcaseCopy = {
     subtitle: "Verkaufe an der Touchscreen-Kasse und verwalte alles Weitere im Browser – auf dem Bildschirm, der gerade zur Hand ist.",
     items: [
       { id: "terminal", name: "Touchscreen-Kasse", line: "Caisty POS als Desktop-App für Windows, für Touch gebaut.", badge: "pos" },
-      { id: "desktop", name: "Desktop-Computer", line: "Caisty POS unter Windows, Caisty Business im Browser.", badge: "both" },
-      { id: "laptop", name: "Laptop", line: "Caisty Business im Browser – Berichte, Produkte, Team.", badge: "browser" },
+      { id: "desktop", name: "Desktop-Computer", line: "Caisty POS Desktop unter Windows oder Caisty Web im Browser, dazu Caisty Business.", badge: "both" },
+      { id: "laptop", name: "Laptop", line: "Caisty Web als Kasse und Caisty Business für Berichte, Produkte und Team – beides im Browser.", badge: "browser" },
       { id: "tablet", name: "Tablet", line: "Caisty Business im Browser, angepasstes Layout.", badge: "browser" },
       { id: "phone", name: "Smartphone", line: "Caisty Business im Browser für den schnellen Blick unterwegs.", badge: "browser" },
     ],
-    badges: { pos: "Caisty POS · Windows-App", browser: "Caisty Business · Browser", both: "POS-App + Business" },
+    badges: { pos: "Caisty POS · Windows-App", browser: "Browser", both: "POS-App + Business" },
     facts: [
-      "Caisty POS läuft als Windows-Desktop-Anwendung. Native Apps für Android, iOS, macOS oder Linux gibt es nicht.",
+      "Caisty POS Desktop läuft als Windows-Anwendung, Caisty Web bringt dieselbe Kasse in einen aktuellen Browser. Native Apps für Android, iOS, macOS oder Linux gibt es nicht.",
       "Caisty Business braucht keine Installation – ein aktueller Webbrowser genügt.",
       "Bondrucker und Kassenschubladen hängen vom Modell ab – bitte Hardware vor dem Start testen. Kartenterminals sind nicht angebunden; Kartenzahlungen werden in der Kasse erfasst.",
     ],
@@ -411,14 +412,14 @@ const fr: ShowcaseCopy = {
     subtitle: "Encaissez sur la caisse tactile et gérez le reste dans le navigateur — sur l’écran que vous avez sous la main.",
     items: [
       { id: "terminal", name: "Caisse tactile", line: "Application Caisty POS pour Windows, pensée pour le tactile.", badge: "pos" },
-      { id: "desktop", name: "Ordinateur de bureau", line: "Caisty POS sous Windows, Caisty Business dans le navigateur.", badge: "both" },
-      { id: "laptop", name: "Ordinateur portable", line: "Caisty Business dans le navigateur — rapports, produits, équipe.", badge: "browser" },
+      { id: "desktop", name: "Ordinateur de bureau", line: "Caisty POS Desktop sous Windows ou Caisty Web dans le navigateur, avec Caisty Business.", badge: "both" },
+      { id: "laptop", name: "Ordinateur portable", line: "Caisty Web comme caisse et Caisty Business pour les rapports, les produits et l’équipe — tous deux dans le navigateur.", badge: "browser" },
       { id: "tablet", name: "Tablette", line: "Caisty Business dans le navigateur, mise en page adaptée.", badge: "browser" },
       { id: "phone", name: "Smartphone", line: "Caisty Business dans le navigateur pour un coup d’œil en déplacement.", badge: "browser" },
     ],
-    badges: { pos: "Caisty POS · App Windows", browser: "Caisty Business · Navigateur", both: "App POS + Business" },
+    badges: { pos: "Caisty POS · App Windows", browser: "Navigateur", both: "App POS + Business" },
     facts: [
-      "Caisty POS fonctionne comme application de bureau Windows. Il n’existe pas d’applications natives Android, iOS, macOS ou Linux.",
+      "Caisty POS Desktop fonctionne comme application Windows ; Caisty Web offre la même caisse dans un navigateur récent. Il n’existe pas d’applications natives Android, iOS, macOS ou Linux.",
       "Caisty Business ne nécessite aucune installation : un navigateur récent suffit.",
       "Imprimantes de tickets et tiroirs-caisses dépendent du modèle — testez votre matériel avant la mise en service. Les terminaux de paiement ne sont pas intégrés ; les paiements par carte sont enregistrés dans la caisse.",
     ],
@@ -571,14 +572,14 @@ const ar: ShowcaseCopy = {
     subtitle: "بِع على الكاشير باللمس وأدِر كل ما عدا ذلك من المتصفح — على الشاشة المتاحة لديك.",
     items: [
       { id: "terminal", name: "كاشير باللمس", line: "تطبيق Caisty POS لسطح المكتب على Windows، مصمم للمس.", badge: "pos" },
-      { id: "desktop", name: "حاسوب مكتبي", line: "Caisty POS على Windows و Caisty Business في المتصفح.", badge: "both" },
-      { id: "laptop", name: "حاسوب محمول", line: "Caisty Business في المتصفح — التقارير والمنتجات والفريق.", badge: "browser" },
+      { id: "desktop", name: "حاسوب مكتبي", line: "Caisty POS Desktop على Windows أو Caisty Web في المتصفح، مع Caisty Business.", badge: "both" },
+      { id: "laptop", name: "حاسوب محمول", line: "Caisty Web كنقطة بيع وCaisty Business للتقارير والمنتجات والفريق — كلاهما في المتصفح.", badge: "browser" },
       { id: "tablet", name: "جهاز لوحي", line: "Caisty Business في المتصفح بتخطيط متجاوب.", badge: "browser" },
       { id: "phone", name: "هاتف ذكي", line: "Caisty Business في المتصفح لنظرة سريعة أثناء التنقل.", badge: "browser" },
     ],
-    badges: { pos: "Caisty POS · تطبيق Windows", browser: "Caisty Business · المتصفح", both: "تطبيق POS + Business" },
+    badges: { pos: "Caisty POS · تطبيق Windows", browser: "المتصفح", both: "تطبيق POS + Business" },
     facts: [
-      "يعمل Caisty POS كتطبيق سطح مكتب على Windows. لا توجد تطبيقات أصلية لأنظمة Android أو iOS أو macOS أو Linux.",
+      "يعمل Caisty POS Desktop كتطبيق على Windows، ويقدّم Caisty Web نقطة البيع نفسها في متصفح حديث. لا توجد تطبيقات أصلية لأنظمة Android أو iOS أو macOS أو Linux.",
       "لا يحتاج Caisty Business إلى تثبيت: يكفي متصفح ويب حديث.",
       "تعتمد طابعات الإيصالات وأدراج النقود على الطراز — يُرجى اختبار أجهزتك قبل التشغيل. أجهزة الدفع بالبطاقة غير مدمجة؛ تُسجَّل مدفوعات البطاقة في الكاشير.",
     ],

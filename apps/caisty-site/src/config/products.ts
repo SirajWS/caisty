@@ -9,10 +9,11 @@
  * - Caisty Vision and Fiscal Pack Germany are future products: informational only,
  *   never purchasable, no prices.
  *
- * Caisty Web availability follows the existing launch flag (VITE_POS_WEB_ENABLED,
- * config/posConfig.ts). Nothing here enables production access.
+ * CLOUD.01B (owner decision): Caisty Web is an existing licensed product and is
+ * always presented as available on the website. Customers open it from Caisty
+ * Business; whether that launch is configured in a given environment is decided
+ * there (config/posConfig.ts → web.state), never by the marketing pages.
  */
-import { getPosReleaseConfig } from "./posConfig";
 import {
   BUSINESS_LANDING_PATH,
   POS_LANDING_PATH,
@@ -22,7 +23,7 @@ import {
 
 export type ProductId = "posDesktop" | "web" | "business" | "vision";
 
-export type ProductAvailability = "available" | "preparing" | "soon";
+export type ProductAvailability = "available" | "soon";
 
 export type CatalogProduct = {
   id: ProductId;
@@ -42,19 +43,10 @@ export const PRODUCT_NAMES: Record<ProductId, string> = {
 /** Future add-on shown with a Coming Soon badge only. */
 export const FISCAL_PACK_GERMANY_NAME = "Fiscal Pack Germany";
 
-export function isCaistyWebLaunched(): boolean {
-  return getPosReleaseConfig().web.enabled;
-}
-
 export function productCatalog(): CatalogProduct[] {
   return [
     { id: "posDesktop", name: PRODUCT_NAMES.posDesktop, path: POS_LANDING_PATH, availability: "available" },
-    {
-      id: "web",
-      name: PRODUCT_NAMES.web,
-      path: WEB_LANDING_PATH,
-      availability: isCaistyWebLaunched() ? "available" : "preparing",
-    },
+    { id: "web", name: PRODUCT_NAMES.web, path: WEB_LANDING_PATH, availability: "available" },
     { id: "business", name: PRODUCT_NAMES.business, path: BUSINESS_LANDING_PATH, availability: "available" },
     { id: "vision", name: PRODUCT_NAMES.vision, path: VISION_LANDING_PATH, availability: "soon" },
   ];

@@ -1,31 +1,30 @@
 /**
- * CLOUD.01 — Caisty Web product page (/caisty-web).
+ * CLOUD.01 / CLOUD.01B — Caisty Web product page (/caisty-web).
  *
- * Caisty Web = browser platform of the Caisty register, same licence allowance as
- * Caisty POS Desktop. Access follows the existing launch flag
- * (VITE_POS_WEB_ENABLED / VITE_POS_WEB_URL in config/posConfig.ts); with the flag
- * off the page shows an honest "in preparation" state and no launch link.
+ * Caisty Web is the existing, licensed browser platform of the Caisty register
+ * (same application as Caisty POS Desktop, same licence and register allowance).
+ * The website never links to the register itself and never carries licence data:
+ * customers open Caisty Business (/portal/pos, login first) and start Caisty Web
+ * there. Whether that launch is configured is decided in Caisty Business
+ * (config/posConfig.ts → web.state).
  */
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { Check, Globe, KeyRound, Layers, RefreshCw, ShoppingCart, Users } from "lucide-react";
+import { Check, Globe, KeyRound, Lock, RefreshCw, ShieldCheck, ShoppingCart, type LucideIcon } from "lucide-react";
 import { useLanguage } from "../lib/LanguageContext";
 import { useTheme } from "../lib/theme";
 import { productPagesCopy } from "../lib/translations/productPages";
 import { applyCompanySiteMeta, applyMarketingPageMeta } from "../lib/siteDocumentMeta";
-import { getPosReleaseConfig } from "../config/posConfig";
-import { POS_LANDING_PATH, WEB_LANDING_PATH } from "../config/marketingRoutes";
+import { POS_LANDING_PATH, WEB_ACCESS_PATH, WEB_LANDING_PATH } from "../config/marketingRoutes";
 import { MarketingPage, ProductStatusBadge } from "../components/products/ProductBits";
 
-const SCOPE_ICONS = [ShoppingCart, Users, RefreshCw];
+const SCOPE_ICONS: LucideIcon[] = [Globe, KeyRound, ShieldCheck, Lock, ShoppingCart, RefreshCw];
 
 export default function CaistyWebPage() {
   const { language } = useLanguage();
   const { theme } = useTheme();
   const c = productPagesCopy(language);
   const w = c.web;
-  const web = getPosReleaseConfig().web;
-  const launched = web.enabled && Boolean(web.url);
 
   useEffect(() => {
     applyMarketingPageMeta({ title: w.metaTitle, description: w.metaDescription, path: WEB_LANDING_PATH });
@@ -44,21 +43,15 @@ export default function CaistyWebPage() {
             <h1 className="mkt-display m-0">{w.title}</h1>
             <p className="mkt-lead m-0">{w.subtitle}</p>
             <div className="pp-hero__status">
-              <ProductStatusBadge availability={launched ? "available" : "preparing"} copy={c.status} testId="web-status-badge" />
-              <span className="pp-hero__status-text">{launched ? w.statusAvailable : w.statusPreparing}</span>
+              <ProductStatusBadge availability="available" copy={c.status} testId="web-status-badge" />
+              <span className="pp-hero__status-text">{w.statusAvailable}</span>
             </div>
             <div className="sc-actions">
-              {launched && web.url ? (
-                <a href={web.url} className="mkt-btn-primary" data-testid="web-open-link" rel="noopener">
-                  {w.open}
-                </a>
-              ) : (
-                <Link to="/register" className="mkt-btn-primary">
-                  {w.cta.primary}
-                </Link>
-              )}
-              <Link to="/pricing" className="mkt-btn-secondary">
-                {c.overview.cta.secondary}
+              <Link to={WEB_ACCESS_PATH} className="mkt-btn-primary" data-testid="web-open-business">
+                {w.openBusiness}
+              </Link>
+              <Link to="/register" className="mkt-btn-secondary">
+                {w.cta.primary}
               </Link>
             </div>
           </div>
@@ -117,12 +110,12 @@ export default function CaistyWebPage() {
             <h2 id="pp-web-scope" className="mkt-section-title m-0">{w.scopeTitle}</h2>
             <p className="mkt-section-desc m-0">{w.scopeSubtitle}</p>
           </div>
-          <ul className="sc-connect__steps">
+          <ul className="pp-features" data-testid="web-scope">
             {w.scope.map((item, i) => {
-              const Icon = SCOPE_ICONS[i] ?? Layers;
+              const Icon = SCOPE_ICONS[i] ?? Check;
               return (
-                <li key={item.title} className="sc-connect__step">
-                  <span className="sc-connect__icon" aria-hidden>
+                <li key={item.title} className="pp-feature">
+                  <span className="pp-feature__icon" aria-hidden>
                     <Icon />
                   </span>
                   <h3 className="m-0">{item.title}</h3>
@@ -134,23 +127,26 @@ export default function CaistyWebPage() {
         </div>
       </section>
 
-      <section className="mkt-section" aria-labelledby="pp-web-limits">
+      <section className="mkt-section" aria-labelledby="pp-web-access">
         <div className="mkt-shell pp-two-col">
-          <div className="pp-panel" data-testid="web-limits">
-            <h2 id="pp-web-limits" className="pp-panel__title m-0">{w.limitsTitle}</h2>
-            <p className="pp-panel__text m-0">{w.limitsIntro}</p>
+          <div className="pp-panel" data-testid="web-access">
+            <h2 id="pp-web-access" className="pp-panel__title m-0">{w.accessTitle}</h2>
+            <ol className="pp-download__steps">
+              {w.accessSteps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <Link to={WEB_ACCESS_PATH} className="sc-text-link">
+              {w.openBusiness} →
+            </Link>
+          </div>
+          <div className="pp-panel" data-testid="web-compat">
+            <h2 className="pp-panel__title m-0">{w.compatTitle}</h2>
             <ul className="pp-dash-list">
-              {w.limits.map((limit) => (
-                <li key={limit}>{limit}</li>
+              {w.compatPoints.map((point) => (
+                <li key={point}>{point}</li>
               ))}
             </ul>
-          </div>
-          <div className="pp-panel">
-            <h2 className="pp-panel__title m-0">{w.accessTitle}</h2>
-            <p className="pp-panel__text m-0">{w.accessBody}</p>
-            <Link to={POS_LANDING_PATH} className="sc-text-link">
-              {w.cta.secondary} →
-            </Link>
           </div>
         </div>
       </section>

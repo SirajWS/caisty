@@ -6,8 +6,10 @@
  *
  * Claim rules (owner brief CLOUD.01):
  * - Only verified, implemented capabilities are described as available.
- * - Caisty Web: no claim of offline restart, PWA, tablet compatibility or direct
- *   printer integration; availability follows VITE_POS_WEB_ENABLED.
+ * - Caisty Web (CLOUD.01B): existing licensed browser platform of the Caisty register,
+ *   opened from Caisty Business. No claim of offline cold start, PWA, tablet/phone
+ *   layout or direct hardware control. The Business launch itself follows
+ *   VITE_POS_WEB_ENABLED / VITE_POS_WEB_URL (config/posConfig.ts).
  * - No verified hardware compatibility claims.
  * - Caisty Vision and Fiscal Pack Germany: Coming Soon, no price, not purchasable,
  *   no compliance or certification claims.
@@ -18,7 +20,7 @@ import type { BaseLanguage } from "./types";
 type Item = { title: string; body: string };
 
 export type ProductPagesCopy = {
-  status: { available: string; preparing: string; soon: string; included: string };
+  status: { available: string; soon: string; included: string };
   nav: { overview: string; overviewHint: string };
   products: Record<"posDesktop" | "web" | "business" | "vision", { tagline: string; body: string }>;
   overview: {
@@ -60,20 +62,18 @@ export type ProductPagesCopy = {
     eyebrow: string;
     title: string;
     subtitle: string;
-    statusPreparing: string;
     statusAvailable: string;
-    open: string;
+    openBusiness: string;
     sharedTitle: string;
     sharedBody: string;
     sharedPoints: string[];
     scopeTitle: string;
     scopeSubtitle: string;
     scope: Item[];
-    limitsTitle: string;
-    limitsIntro: string;
-    limits: string[];
     accessTitle: string;
-    accessBody: string;
+    accessSteps: string[];
+    compatTitle: string;
+    compatPoints: string[];
     cta: { title: string; text: string; primary: string; secondary: string };
   };
   vision: {
@@ -116,7 +116,7 @@ export type ProductPagesCopy = {
 };
 
 const en: ProductPagesCopy = {
-  status: { available: "Available", preparing: "In preparation", soon: "Coming soon", included: "Included" },
+  status: { available: "Available", soon: "Coming soon", included: "Included" },
   nav: { overview: "All products", overviewHint: "Overview and status" },
   products: {
     posDesktop: {
@@ -204,48 +204,45 @@ const en: ProductPagesCopy = {
     },
   },
   web: {
-    metaTitle: "Caisty Web – The cash register in your browser",
-    metaDescription:
-      "Caisty Web is the browser version of the Caisty cash register. It shares the register licence allowance with Caisty POS Desktop.",
+    metaTitle: "Caisty Web – The Caisty cash register in your browser",
+    metaDescription: "Caisty Web is the browser platform of the Caisty cash register. Same licence, same register allowance and the same data as Caisty POS Desktop – opened from Caisty Business.",
     eyebrow: "Caisty Web",
     title: "The Caisty register in your browser",
-    subtitle:
-      "Caisty Web brings the Caisty cash register to the browser — the same product as Caisty POS Desktop, on a second platform, under the same licence.",
-    statusPreparing: "In preparation — not yet available",
-    statusAvailable: "Available for your account",
-    open: "Open Caisty Web",
+    subtitle: "Caisty Web is the same cash register as Caisty POS Desktop, running in the browser. You open it from Caisty Business – with your existing licence and no separate subscription.",
+    statusAvailable: "Included in every Caisty plan",
+    openBusiness: "Open Caisty Business",
     sharedTitle: "One licence, two platforms",
-    sharedBody:
-      "Caisty Web does not need a separate subscription. Each Caisty Web register uses one seat of your plan, exactly like a Caisty POS Desktop register.",
+    sharedBody: "Caisty Web needs no separate subscription. Each Caisty Web register uses one register of your plan, exactly like a Caisty POS Desktop register.",
     sharedPoints: [
       "Starter 1 · Pro 3 · Business 5 registers in total",
-      "Desktop and Web registers can be combined freely within the allowance",
-      "Approval, blocking and release of registers in Caisty Business",
+      "Combine Desktop and Web registers freely within your allowance",
+      "Approve, block and release registers in Caisty Business",
     ],
-    scopeTitle: "Built on the same register",
-    scopeSubtitle: "Caisty Web uses the same application as Caisty POS Desktop.",
+    scopeTitle: "Everything your counter needs",
+    scopeSubtitle: "Caisty Web uses the same application and the same processes as Caisty POS Desktop.",
     scope: [
-      { title: "Same sales workflow", body: "Products, cart, discounts and payment recording as on the desktop." },
-      { title: "Same employees", body: "Employee PIN login and the permissions you manage in Caisty Business." },
-      { title: "Same data", body: "Sales synchronise with Caisty Cloud and appear in Caisty Business reports." },
+      { title: "Access in the browser", body: "Open the register in a new browser tab directly from Caisty Business – no installation needed." },
+      { title: "Licence activation", body: "The register is activated with your existing Caisty licence, just like on the desktop." },
+      { title: "Device approval", body: "Every new browser register appears in Caisty Business and only works after you approve it." },
+      { title: "Employee PIN", body: "Employees sign in with their PIN; permissions are managed centrally in Caisty Business." },
+      { title: "Sales and receipts", body: "Products, cart, discounts, payments, refunds, shifts and receipts – the same workflow as on the desktop." },
+      { title: "Synchronised with Caisty Business", body: "Sales, receipts and stock movements synchronise with Caisty Cloud and appear in your reports." },
     ],
-    limitsTitle: "What Caisty Web does not promise yet",
-    limitsIntro: "We only advertise what we have verified. At this stage Caisty Web makes no claim to:",
-    limits: [
-      "restart without an internet connection",
-      "installation as an app (PWA)",
-      "a verified tablet or phone layout",
-      "direct control of receipt printers or cash drawers",
+    accessTitle: "How to open Caisty Web",
+    accessSteps: [
+      "Sign in to Caisty Business.",
+      "Go to “POS” and choose “Open Caisty Web”.",
+      "Activate the register with your licence and approve it under “Devices”.",
+      "Employees sign in with their PIN and start selling.",
     ],
-    accessTitle: "Access",
-    accessBody:
-      "As soon as Caisty Web is enabled, you open it from Caisty Business. Until then, please use Caisty POS Desktop.",
-    cta: {
-      title: "Start today with Caisty POS Desktop",
-      text: "Your licence will cover Caisty Web as well once it is available.",
-      primary: "Start for free",
-      secondary: "Caisty POS Desktop",
-    },
+    compatTitle: "Good to know",
+    compatPoints: [
+      "Recommended: a current version of Google Chrome or Microsoft Edge on a desktop or laptop computer.",
+      "An internet connection is needed to activate the register and to synchronise with Caisty Business.",
+      "Receipts are printed through the browser’s print dialog.",
+      "Each browser counts as its own register. Clearing the browser data requires a new approval.",
+    ],
+    cta: { title: "Start with Caisty today", text: "Create your account, try Caisty free of charge and use the register on the desktop or in the browser.", primary: "Start for free", secondary: "Caisty POS Desktop" },
   },
   vision: {
     metaTitle: "Caisty Vision – Coming soon",
@@ -301,7 +298,7 @@ const en: ProductPagesCopy = {
     includedTitle: "Included in every plan",
     included: [
       "Caisty POS Desktop for Windows",
-      "Caisty Web — shares the same register allowance (coming soon)",
+      "Caisty Web – the register in your browser, same register allowance",
       "Caisty Business for management in the browser",
       "Free trial before you decide",
     ],
@@ -331,7 +328,7 @@ const en: ProductPagesCopy = {
 };
 
 const de: ProductPagesCopy = {
-  status: { available: "Verfügbar", preparing: "In Vorbereitung", soon: "Demnächst", included: "Inklusive" },
+  status: { available: "Verfügbar", soon: "Demnächst", included: "Inklusive" },
   nav: { overview: "Alle Produkte", overviewHint: "Übersicht und Status" },
   products: {
     posDesktop: {
@@ -419,48 +416,45 @@ const de: ProductPagesCopy = {
     },
   },
   web: {
-    metaTitle: "Caisty Web – Die Kasse im Browser",
-    metaDescription:
-      "Caisty Web ist die Browser-Version der Caisty-Kasse. Sie teilt das Kassenkontingent der Lizenz mit Caisty POS Desktop.",
+    metaTitle: "Caisty Web – Die Caisty-Kasse im Browser",
+    metaDescription: "Caisty Web ist die Browser-Plattform der Caisty-Kasse. Gleiche Lizenz, gleiches Kassenkontingent und dieselben Daten wie Caisty POS Desktop – geöffnet über Caisty Business.",
     eyebrow: "Caisty Web",
     title: "Die Caisty-Kasse im Browser",
-    subtitle:
-      "Caisty Web bringt die Caisty-Kasse in den Browser – dasselbe Produkt wie Caisty POS Desktop, auf einer zweiten Plattform, unter derselben Lizenz.",
-    statusPreparing: "In Vorbereitung – noch nicht verfügbar",
-    statusAvailable: "Für Ihr Konto verfügbar",
-    open: "Caisty Web öffnen",
+    subtitle: "Caisty Web ist dieselbe Kasse wie Caisty POS Desktop – im Browser. Sie öffnen sie über Caisty Business, mit Ihrer bestehenden Lizenz und ohne eigenes Abonnement.",
+    statusAvailable: "In jedem Caisty-Plan enthalten",
+    openBusiness: "Caisty Business öffnen",
     sharedTitle: "Eine Lizenz, zwei Plattformen",
-    sharedBody:
-      "Für Caisty Web brauchen Sie kein eigenes Abonnement. Jede Caisty-Web-Kasse belegt einen Platz Ihres Plans – genau wie eine Kasse mit Caisty POS Desktop.",
+    sharedBody: "Caisty Web braucht kein eigenes Abonnement. Jede Caisty-Web-Kasse belegt eine Kasse Ihres Plans – genau wie eine Kasse mit Caisty POS Desktop.",
     sharedPoints: [
-      "Insgesamt Starter 1 · Pro 3 · Business 5 Kassen",
-      "Desktop- und Web-Kassen innerhalb des Kontingents frei kombinierbar",
-      "Freigabe, Sperre und Entfernen von Kassen in Caisty Business",
+      "Starter 1 · Pro 3 · Business 5 Kassen insgesamt",
+      "Desktop- und Web-Kassen frei kombinierbar innerhalb des Kontingents",
+      "Kassen in Caisty Business freigeben, sperren und freistellen",
     ],
-    scopeTitle: "Auf derselben Kasse aufgebaut",
-    scopeSubtitle: "Caisty Web nutzt dieselbe Anwendung wie Caisty POS Desktop.",
+    scopeTitle: "Alles, was Ihre Kasse braucht",
+    scopeSubtitle: "Caisty Web nutzt dieselbe Anwendung und dieselben Abläufe wie Caisty POS Desktop.",
     scope: [
-      { title: "Gleicher Verkaufsablauf", body: "Produkte, Warenkorb, Rabatte und Zahlungserfassung wie am Desktop." },
-      { title: "Gleiche Mitarbeiter", body: "Mitarbeiter-PIN-Anmeldung und die Rechte aus Caisty Business." },
-      { title: "Gleiche Daten", body: "Verkäufe synchronisieren mit Caisty Cloud und erscheinen in den Berichten von Caisty Business." },
+      { title: "Zugang im Browser", body: "Die Kasse öffnet sich direkt aus Caisty Business in einem neuen Browser-Tab – ohne Installation." },
+      { title: "Lizenzaktivierung", body: "Die Kasse wird mit Ihrer bestehenden Caisty-Lizenz aktiviert, genau wie am Desktop." },
+      { title: "Gerätefreigabe", body: "Jede neue Browser-Kasse erscheint in Caisty Business und funktioniert erst nach Ihrer Freigabe." },
+      { title: "Mitarbeiter-PIN", body: "Mitarbeitende melden sich mit ihrer PIN an; Berechtigungen verwalten Sie zentral in Caisty Business." },
+      { title: "Verkauf und Belege", body: "Produkte, Warenkorb, Rabatte, Zahlungen, Erstattungen, Schichten und Belege – derselbe Ablauf wie am Desktop." },
+      { title: "Synchron mit Caisty Business", body: "Verkäufe, Belege und Bestandsbewegungen werden mit der Caisty Cloud synchronisiert und erscheinen in Ihren Berichten." },
     ],
-    limitsTitle: "Was Caisty Web noch nicht verspricht",
-    limitsIntro: "Wir bewerben nur, was wir geprüft haben. Derzeit sagt Caisty Web nicht zu:",
-    limits: [
-      "Neustart ohne Internetverbindung",
-      "Installation als App (PWA)",
-      "ein geprüftes Tablet- oder Smartphone-Layout",
-      "direkte Ansteuerung von Bondruckern oder Kassenladen",
+    accessTitle: "So öffnen Sie Caisty Web",
+    accessSteps: [
+      "In Caisty Business anmelden.",
+      "Unter „POS“ auf „Caisty Web öffnen“ klicken.",
+      "Kasse mit Ihrer Lizenz aktivieren und unter „Geräte“ freigeben.",
+      "Mitarbeitende melden sich mit ihrer PIN an und verkaufen.",
     ],
-    accessTitle: "Zugang",
-    accessBody:
-      "Sobald Caisty Web freigeschaltet ist, öffnen Sie es aus Caisty Business. Bis dahin nutzen Sie bitte Caisty POS Desktop.",
-    cta: {
-      title: "Heute mit Caisty POS Desktop starten",
-      text: "Ihre Lizenz gilt auch für Caisty Web, sobald es verfügbar ist.",
-      primary: "Kostenlos starten",
-      secondary: "Caisty POS Desktop",
-    },
+    compatTitle: "Gut zu wissen",
+    compatPoints: [
+      "Empfohlen: eine aktuelle Version von Google Chrome oder Microsoft Edge auf einem Desktop- oder Laptop-Computer.",
+      "Für die Aktivierung und die Synchronisation mit Caisty Business ist eine Internetverbindung nötig.",
+      "Belege werden über den Druckdialog des Browsers gedruckt.",
+      "Jeder Browser zählt als eigene Kasse. Nach dem Löschen der Browserdaten ist eine neue Freigabe nötig.",
+    ],
+    cta: { title: "Starten Sie heute mit Caisty", text: "Konto anlegen, Caisty kostenlos testen und die Kasse am Desktop oder im Browser nutzen.", primary: "Kostenlos starten", secondary: "Caisty POS Desktop" },
   },
   vision: {
     metaTitle: "Caisty Vision – Demnächst",
@@ -516,7 +510,7 @@ const de: ProductPagesCopy = {
     includedTitle: "In jedem Plan enthalten",
     included: [
       "Caisty POS Desktop für Windows",
-      "Caisty Web – teilt dasselbe Kassenkontingent (demnächst)",
+      "Caisty Web – die Kasse im Browser, gleiches Kassenkontingent",
       "Caisty Business für die Verwaltung im Browser",
       "Kostenlose Testphase vor Ihrer Entscheidung",
     ],
@@ -546,7 +540,7 @@ const de: ProductPagesCopy = {
 };
 
 const fr: ProductPagesCopy = {
-  status: { available: "Disponible", preparing: "En préparation", soon: "Bientôt", included: "Inclus" },
+  status: { available: "Disponible", soon: "Bientôt", included: "Inclus" },
   nav: { overview: "Tous les produits", overviewHint: "Aperçu et statut" },
   products: {
     posDesktop: {
@@ -634,48 +628,45 @@ const fr: ProductPagesCopy = {
     },
   },
   web: {
-    metaTitle: "Caisty Web – La caisse dans votre navigateur",
-    metaDescription:
-      "Caisty Web est la version navigateur de la caisse Caisty. Elle partage le quota de caisses de la licence avec Caisty POS Desktop.",
+    metaTitle: "Caisty Web – La caisse Caisty dans votre navigateur",
+    metaDescription: "Caisty Web est la plateforme navigateur de la caisse Caisty. Même licence, même quota de caisses et mêmes données que Caisty POS Desktop – ouverte depuis Caisty Business.",
     eyebrow: "Caisty Web",
     title: "La caisse Caisty dans votre navigateur",
-    subtitle:
-      "Caisty Web apporte la caisse Caisty dans le navigateur — le même produit que Caisty POS Desktop, sur une seconde plateforme, sous la même licence.",
-    statusPreparing: "En préparation — pas encore disponible",
-    statusAvailable: "Disponible pour votre compte",
-    open: "Ouvrir Caisty Web",
+    subtitle: "Caisty Web est la même caisse que Caisty POS Desktop, dans le navigateur. Vous l’ouvrez depuis Caisty Business, avec votre licence existante et sans abonnement séparé.",
+    statusAvailable: "Inclus dans chaque offre Caisty",
+    openBusiness: "Ouvrir Caisty Business",
     sharedTitle: "Une licence, deux plateformes",
-    sharedBody:
-      "Caisty Web ne nécessite pas d’abonnement séparé. Chaque caisse Caisty Web occupe une place de votre offre, exactement comme une caisse Caisty POS Desktop.",
+    sharedBody: "Caisty Web ne nécessite aucun abonnement séparé. Chaque caisse Caisty Web utilise une caisse de votre offre, exactement comme une caisse Caisty POS Desktop.",
     sharedPoints: [
-      "Au total Starter 1 · Pro 3 · Business 5 caisses",
-      "Caisses Desktop et Web combinables librement dans le quota",
-      "Approbation, blocage et libération des caisses dans Caisty Business",
+      "Starter 1 · Pro 3 · Business 5 caisses au total",
+      "Combinez librement caisses Desktop et Web dans votre quota",
+      "Approuvez, bloquez et libérez les caisses dans Caisty Business",
     ],
-    scopeTitle: "Basé sur la même caisse",
-    scopeSubtitle: "Caisty Web utilise la même application que Caisty POS Desktop.",
+    scopeTitle: "Tout ce dont votre comptoir a besoin",
+    scopeSubtitle: "Caisty Web utilise la même application et les mêmes processus que Caisty POS Desktop.",
     scope: [
-      { title: "Même processus de vente", body: "Produits, panier, remises et enregistrement des paiements comme sur le poste." },
-      { title: "Mêmes employés", body: "Connexion par PIN et droits gérés dans Caisty Business." },
-      { title: "Mêmes données", body: "Les ventes se synchronisent avec Caisty Cloud et apparaissent dans les rapports de Caisty Business." },
+      { title: "Accès dans le navigateur", body: "Ouvrez la caisse dans un nouvel onglet directement depuis Caisty Business – sans installation." },
+      { title: "Activation de la licence", body: "La caisse est activée avec votre licence Caisty existante, comme sur le poste de travail." },
+      { title: "Approbation des appareils", body: "Chaque nouvelle caisse navigateur apparaît dans Caisty Business et ne fonctionne qu’après votre approbation." },
+      { title: "Code PIN des employés", body: "Les employés se connectent avec leur code PIN ; les droits sont gérés de façon centralisée dans Caisty Business." },
+      { title: "Ventes et tickets", body: "Produits, panier, remises, paiements, remboursements, sessions et tickets – le même déroulement que sur le poste de travail." },
+      { title: "Synchronisé avec Caisty Business", body: "Ventes, tickets et mouvements de stock se synchronisent avec Caisty Cloud et apparaissent dans vos rapports." },
     ],
-    limitsTitle: "Ce que Caisty Web ne promet pas encore",
-    limitsIntro: "Nous ne présentons que ce que nous avons vérifié. À ce stade, Caisty Web ne garantit pas :",
-    limits: [
-      "le redémarrage sans connexion Internet",
-      "l’installation en tant qu’application (PWA)",
-      "une mise en page vérifiée pour tablette ou smartphone",
-      "le pilotage direct des imprimantes de tickets ou des tiroirs-caisses",
+    accessTitle: "Comment ouvrir Caisty Web",
+    accessSteps: [
+      "Connectez-vous à Caisty Business.",
+      "Dans « POS », choisissez « Ouvrir Caisty Web ».",
+      "Activez la caisse avec votre licence et approuvez-la dans « Appareils ».",
+      "Les employés se connectent avec leur code PIN et commencent à vendre.",
     ],
-    accessTitle: "Accès",
-    accessBody:
-      "Dès que Caisty Web sera activé, vous l’ouvrirez depuis Caisty Business. D’ici là, utilisez Caisty POS Desktop.",
-    cta: {
-      title: "Commencez dès aujourd’hui avec Caisty POS Desktop",
-      text: "Votre licence couvrira aussi Caisty Web dès sa disponibilité.",
-      primary: "Commencer gratuitement",
-      secondary: "Caisty POS Desktop",
-    },
+    compatTitle: "Bon à savoir",
+    compatPoints: [
+      "Recommandé : une version récente de Google Chrome ou Microsoft Edge sur un ordinateur de bureau ou portable.",
+      "Une connexion Internet est nécessaire pour activer la caisse et se synchroniser avec Caisty Business.",
+      "Les tickets s’impriment via la boîte de dialogue d’impression du navigateur.",
+      "Chaque navigateur compte comme une caisse distincte. Après suppression des données du navigateur, une nouvelle approbation est nécessaire.",
+    ],
+    cta: { title: "Commencez dès aujourd’hui avec Caisty", text: "Créez votre compte, essayez Caisty gratuitement et utilisez la caisse sur le poste de travail ou dans le navigateur.", primary: "Commencer gratuitement", secondary: "Caisty POS Desktop" },
   },
   vision: {
     metaTitle: "Caisty Vision – Bientôt disponible",
@@ -731,7 +722,7 @@ const fr: ProductPagesCopy = {
     includedTitle: "Inclus dans chaque offre",
     included: [
       "Caisty POS Desktop pour Windows",
-      "Caisty Web — partage le même quota de caisses (bientôt)",
+      "Caisty Web – la caisse dans le navigateur, même quota de caisses",
       "Caisty Business pour la gestion dans le navigateur",
       "Essai gratuit avant de vous décider",
     ],
@@ -761,7 +752,7 @@ const fr: ProductPagesCopy = {
 };
 
 const ar: ProductPagesCopy = {
-  status: { available: "متاح", preparing: "قيد التحضير", soon: "قريبًا", included: "مشمول" },
+  status: { available: "متاح", soon: "قريبًا", included: "مشمول" },
   nav: { overview: "جميع المنتجات", overviewHint: "نظرة عامة والحالة" },
   products: {
     posDesktop: {
@@ -849,48 +840,45 @@ const ar: ProductPagesCopy = {
     },
   },
   web: {
-    metaTitle: "Caisty Web – نقطة البيع في المتصفح",
-    metaDescription:
-      "Caisty Web هو إصدار المتصفح من نقطة بيع Caisty. يتشارك حصة نقاط البيع في الترخيص مع Caisty POS Desktop.",
+    metaTitle: "Caisty Web – نقطة بيع Caisty في متصفحك",
+    metaDescription: "Caisty Web هو منصة المتصفح لنقطة بيع Caisty. الترخيص نفسه وحصة نقاط البيع نفسها والبيانات نفسها مثل Caisty POS Desktop – ويُفتح من Caisty Business.",
     eyebrow: "Caisty Web",
     title: "نقطة بيع Caisty في متصفحك",
-    subtitle:
-      "يجلب Caisty Web نقطة بيع Caisty إلى المتصفح — المنتج نفسه مثل Caisty POS Desktop، على منصة ثانية، وبالترخيص نفسه.",
-    statusPreparing: "قيد التحضير — غير متاح بعد",
-    statusAvailable: "متاح لحسابك",
-    open: "فتح Caisty Web",
+    subtitle: "Caisty Web هو نقطة البيع نفسها مثل Caisty POS Desktop، لكن في المتصفح. تفتحه من Caisty Business بترخيصك الحالي ودون اشتراك منفصل.",
+    statusAvailable: "مشمول في كل خطط Caisty",
+    openBusiness: "فتح Caisty Business",
     sharedTitle: "ترخيص واحد، منصتان",
-    sharedBody:
-      "لا يحتاج Caisty Web إلى اشتراك منفصل. كل نقطة بيع Caisty Web تشغل مقعدًا واحدًا من خطتك، تمامًا مثل نقطة بيع Caisty POS Desktop.",
+    sharedBody: "لا يحتاج Caisty Web إلى اشتراك منفصل. كل نقطة بيع على Caisty Web تستخدم نقطة بيع واحدة من خطتك، تمامًا مثل نقطة بيع Caisty POS Desktop.",
     sharedPoints: [
-      "إجمالي Starter 1 · Pro 3 · Business 5 نقاط بيع",
-      "يمكن الجمع بحرية بين نقاط بيع Desktop وWeb ضمن الحصة",
-      "اعتماد نقاط البيع وحظرها وتحريرها في Caisty Business",
+      "Starter 1 · Pro 3 · Business 5 نقاط بيع إجمالًا",
+      "اجمع بين نقاط بيع Desktop وWeb بحرية ضمن حصتك",
+      "اعتمد نقاط البيع وأوقفها وحررها في Caisty Business",
     ],
-    scopeTitle: "مبني على نقطة البيع نفسها",
-    scopeSubtitle: "يستخدم Caisty Web التطبيق نفسه الذي يستخدمه Caisty POS Desktop.",
+    scopeTitle: "كل ما يحتاجه مكان البيع",
+    scopeSubtitle: "يستخدم Caisty Web التطبيق نفسه والإجراءات نفسها مثل Caisty POS Desktop.",
     scope: [
-      { title: "مسار البيع نفسه", body: "المنتجات والسلة والخصومات وتسجيل المدفوعات كما في نسخة سطح المكتب." },
-      { title: "الموظفون أنفسهم", body: "تسجيل الدخول برمز PIN والصلاحيات المُدارة في Caisty Business." },
-      { title: "البيانات نفسها", body: "تُزامَن المبيعات مع Caisty Cloud وتظهر في تقارير Caisty Business." },
+      { title: "الوصول عبر المتصفح", body: "افتح نقطة البيع في علامة تبويب جديدة مباشرة من Caisty Business – دون تثبيت." },
+      { title: "تفعيل الترخيص", body: "تُفعَّل نقطة البيع بترخيص Caisty الحالي، تمامًا كما على سطح المكتب." },
+      { title: "اعتماد الأجهزة", body: "تظهر كل نقطة بيع جديدة في المتصفح في Caisty Business ولا تعمل إلا بعد اعتمادك لها." },
+      { title: "رمز PIN للموظفين", body: "يسجّل الموظفون الدخول برمز PIN؛ وتُدار الصلاحيات مركزيًا في Caisty Business." },
+      { title: "المبيعات والإيصالات", body: "المنتجات والسلة والخصومات والمدفوعات والاستردادات والورديات والإيصالات – سير العمل نفسه كما على سطح المكتب." },
+      { title: "متزامن مع Caisty Business", body: "تتزامن المبيعات والإيصالات وحركات المخزون مع Caisty Cloud وتظهر في تقاريرك." },
     ],
-    limitsTitle: "ما لا يعد به Caisty Web بعد",
-    limitsIntro: "نحن نعلن فقط عمّا تحققنا منه. في هذه المرحلة لا يَعِد Caisty Web بما يلي:",
-    limits: [
-      "إعادة التشغيل دون اتصال بالإنترنت",
-      "التثبيت كتطبيق (PWA)",
-      "تخطيط مُتحقق منه للأجهزة اللوحية أو الهواتف",
-      "التحكم المباشر في طابعات الإيصالات أو أدراج النقد",
+    accessTitle: "كيفية فتح Caisty Web",
+    accessSteps: [
+      "سجّل الدخول إلى Caisty Business.",
+      "انتقل إلى «POS» واختر «فتح Caisty Web».",
+      "فعّل نقطة البيع بترخيصك واعتمدها من «الأجهزة».",
+      "يسجّل الموظفون الدخول برمز PIN ويبدؤون البيع.",
     ],
-    accessTitle: "الوصول",
-    accessBody:
-      "بمجرد تفعيل Caisty Web ستفتحه من Caisty Business. حتى ذلك الحين، يُرجى استخدام Caisty POS Desktop.",
-    cta: {
-      title: "ابدأ اليوم مع Caisty POS Desktop",
-      text: "سيشمل ترخيصك Caisty Web أيضًا عند توفره.",
-      primary: "ابدأ مجانًا",
-      secondary: "Caisty POS Desktop",
-    },
+    compatTitle: "معلومات مفيدة",
+    compatPoints: [
+      "يُنصح بإصدار حديث من Google Chrome أو Microsoft Edge على حاسوب مكتبي أو محمول.",
+      "يلزم اتصال بالإنترنت لتفعيل نقطة البيع وللمزامنة مع Caisty Business.",
+      "تُطبع الإيصالات عبر نافذة الطباعة في المتصفح.",
+      "يُحتسب كل متصفح نقطة بيع مستقلة. بعد حذف بيانات المتصفح يلزم اعتماد جديد.",
+    ],
+    cta: { title: "ابدأ مع Caisty اليوم", text: "أنشئ حسابك وجرّب Caisty مجانًا واستخدم نقطة البيع على سطح المكتب أو في المتصفح.", primary: "ابدأ مجانًا", secondary: "Caisty POS Desktop" },
   },
   vision: {
     metaTitle: "Caisty Vision – قريبًا",
@@ -945,7 +933,7 @@ const ar: ProductPagesCopy = {
     includedTitle: "مشمول في كل خطة",
     included: [
       "Caisty POS Desktop لنظام Windows",
-      "Caisty Web — يتشارك حصة نقاط البيع نفسها (قريبًا)",
+      "Caisty Web – نقطة البيع في المتصفح، بالحصة نفسها",
       "Caisty Business للإدارة في المتصفح",
       "فترة تجريبية مجانية قبل أن تقرر",
     ],

@@ -19,6 +19,9 @@ export const PRODUCTS_PATH = "/products";
 /** CLOUD.01 — Caisty Web (browser register, shares the POS licence). */
 export const WEB_LANDING_PATH = "/caisty-web";
 
+/** CLOUD.01B: Caisty Web is opened from Caisty Business → POS (login redirects back). */
+export const WEB_ACCESS_PATH = "/portal/pos";
+
 /** CLOUD.01 — Caisty Vision informational page (Coming Soon, not purchasable). */
 export const VISION_LANDING_PATH = "/caisty-vision";
 

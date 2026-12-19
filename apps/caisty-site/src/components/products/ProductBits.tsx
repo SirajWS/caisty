@@ -15,7 +15,7 @@ export function ProductStatusBadge({
   testId?: string;
 }) {
   const label =
-    availability === "available" ? copy.available : availability === "preparing" ? copy.preparing : copy.soon;
+    availability === "available" ? copy.available : copy.soon;
   return (
     <span className={`pp-status pp-status--${availability}`} data-testid={testId}>
       {label}

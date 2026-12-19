@@ -17,7 +17,7 @@ export type ProductsNavCopy = {
   posStatus: string;
   webTitle: string;
   webStatus: string;
-  /** true while Caisty Web is not launched (VITE_POS_WEB_ENABLED off). */
+  /** CLOUD.01B: Caisty Web is an available product; kept for a uniform menu entry shape. */
   webSoon: boolean;
   overviewTitle: string;
   overviewHint: string;

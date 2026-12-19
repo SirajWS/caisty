@@ -11723,10 +11723,9 @@ html.dark .cs-lang__option.is-active, .portal-root--dark .cs-lang__option.is-act
 }
 .pp-status--available { background: rgba(22, 163, 74, 0.12); color: #15803d; }
 .pp-status--included { background: rgba(244, 81, 30, 0.12); color: #bb350d; }
-.pp-status--preparing, .pp-status--soon { background: transparent; color: #bb350d; border: 1px solid rgba(244, 81, 30, 0.4); }
+.pp-status--soon { background: transparent; color: #bb350d; border: 1px solid rgba(244, 81, 30, 0.4); }
 .marketing-site--dark .pp-status--available { background: rgba(34, 197, 94, 0.16); color: #86efac; }
 .marketing-site--dark .pp-status--included,
-.marketing-site--dark .pp-status--preparing,
 .marketing-site--dark .pp-status--soon { color: #ff9a76; }
 
 .pp-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
@@ -11853,3 +11852,8 @@ html.dark .pricing-preview-badge, .pricing-dark .pricing-preview-badge { color: 
 .pp-hero__inner > .mkt-eyebrow { justify-self: start; width: fit-content; }
 /* Concept drawings use absolute coordinates: lay text out LTR so RTL labels are not clipped. */
 .pp-vision-art__svg { direction: ltr; unicode-bidi: isolate; }
+
+/* CLOUD.01B — Caisty Web feature icons */
+.pp-feature__icon { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; margin-bottom: 0.65rem; border-radius: 0.65rem; background: rgba(244, 81, 30, 0.1); color: var(--caisty-orange-600, #e04a17); }
+.pp-feature__icon svg { width: 1.1rem; height: 1.1rem; }
+.marketing-site--dark .pp-feature__icon { background: rgba(244, 81, 30, 0.16); color: #ff9a76; }

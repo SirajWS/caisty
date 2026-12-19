@@ -155,10 +155,12 @@ describe("CLOUD.01 copy", () => {
     }
   });
 
-  it("Caisty Web copy makes no PWA/offline-restart/printer promise without a negation context", () => {
-    const en = __productPagesForTest.en.web;
-    expect(en.limits.join(" ")).toMatch(/PWA/);
-    expect(JSON.stringify(en.scope)).not.toMatch(/offline|PWA|printer|tablet/i);
+  it("Caisty Web copy (CLOUD.01B) presents an available product without unverified claims", () => {
+    for (const lang of ["en", "de", "fr", "ar"] as const) {
+      const w = __productPagesForTest[lang].web;
+      const text = JSON.stringify([w.title, w.subtitle, w.scope, w.sharedPoints, w.accessSteps]);
+      expect(text).not.toMatch(/PWA|offline|tablet|smartphone|cash drawer|Kassenlade|tiroir|درج/i);
+    }
   });
 
   it("brand names stay untranslated in every locale", () => {

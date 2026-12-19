@@ -22,7 +22,7 @@ import {
 import { DesktopProductsNavMenu, MobileProductsNavMenu } from "../components/ProductsNavMenu";
 import { CaistyLogo } from "../components/CaistyLogo";
 import { productPagesCopy } from "../lib/translations/productPages";
-import { PRODUCT_NAMES, isCaistyWebLaunched } from "../config/products";
+import { PRODUCT_NAMES } from "../config/products";
 
 /**
  * Phase 1B.2 / 1C.4 — header uses mark PNG + HTML wordmark/tagline.
@@ -61,7 +61,6 @@ export default function SiteLayout() {
 
   // CLOUD.01: product names come from the central catalog (brand names, never translated).
   const pp = productPagesCopy(language);
-  const webLaunched = isCaistyWebLaunched();
   const productsCopy = {
     productsLabel: t.nav.product,
     overviewTitle: pp.nav.overview,
@@ -69,8 +68,8 @@ export default function SiteLayout() {
     posTitle: PRODUCT_NAMES.posDesktop,
     posStatus: productMenu.posStatus,
     webTitle: PRODUCT_NAMES.web,
-    webStatus: webLaunched ? pp.status.available : pp.status.preparing,
-    webSoon: !webLaunched,
+    webStatus: pp.status.available,
+    webSoon: false,
     businessTitle: PRODUCT_NAMES.business,
     businessStatus: productMenu.businessStatus,
     staffTitle: productMenu.worktrackTitle,
@@ -304,13 +303,8 @@ export default function SiteLayout() {
                 <Link to={POS_LANDING_PATH} className={footerTextClass} style={footerMuted}>
                   {PRODUCT_NAMES.posDesktop}
                 </Link>
-                <Link
-                  to={WEB_LANDING_PATH}
-                  className={`${footerTextClass}${webLaunched ? "" : " mkt-footer-soon"}`}
-                  style={footerMuted}
-                >
-                  <span>{PRODUCT_NAMES.web}</span>
-                  {webLaunched ? null : <span className="mkt-footer-soon__badge">{pp.status.preparing}</span>}
+                <Link to={WEB_LANDING_PATH} className={footerTextClass} style={footerMuted}>
+                  {PRODUCT_NAMES.web}
                 </Link>
                 <Link to={BUSINESS_LANDING_PATH} className={footerTextClass} style={footerMuted}>
                   {PRODUCT_NAMES.business}

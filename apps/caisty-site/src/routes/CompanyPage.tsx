@@ -30,7 +30,7 @@ function homeProducts(language: string, staff: { title: string; body: string; st
     title: p.name,
     body: pp.products[p.id].body,
     status:
-      p.availability === "available" ? pp.status.available : p.availability === "preparing" ? pp.status.preparing : pp.status.soon,
+      p.availability === "available" ? pp.status.available : pp.status.soon,
     soon: p.availability !== "available",
     link: p.path,
   }));
