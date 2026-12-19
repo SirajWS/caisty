@@ -11848,3 +11848,8 @@ html.dark .pricing-preview-badge, .pricing-dark .pricing-preview-badge { color: 
 .billing-discovery__link { font-size: 0.85rem; font-weight: 600; color: var(--caisty-orange-600, #ea4b00); text-decoration: none; }
 .billing-discovery__link:hover { text-decoration: underline; }
 @media (max-width: 480px) { .billing-discovery { flex-direction: column; } }
+
+/* CLOUD.01 visual review fixes */
+.pp-hero__inner > .mkt-eyebrow { justify-self: start; width: fit-content; }
+/* Concept drawings use absolute coordinates: lay text out LTR so RTL labels are not clipped. */
+.pp-vision-art__svg { direction: ltr; unicode-bidi: isolate; }

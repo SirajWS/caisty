@@ -1,5 +1,5 @@
 import { getActivePaidPlanTier, pickPrimaryPortalLicense } from "../portalLicensePick";
-import { formatPortalDateTime } from "../formatLatin";
+import { formatPortalDate } from "../formatLatin";
 import type { BillingDerivedState, DeriveBillingInput, SubscriptionSummaryView } from "./types";
 
 function notConfigured(t: DeriveBillingInput["t"]): string {
@@ -41,17 +41,6 @@ function providerLabel(input: DeriveBillingInput): string {
   return notConfigured(input.t);
 }
 
-function formatDate(
-  value: string | null | undefined,
-  locale: string,
-  dash: string,
-): string {
-  if (!value) return dash;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return dash;
-  return formatPortalDateTime(d, locale, dash);
-}
-
 function deriveOverview(input: DeriveBillingInput): BillingDerivedState["overview"] {
   const c = input.t.billing.center;
   const license = input.primaryLicense;
@@ -87,7 +76,7 @@ function deriveOverview(input: DeriveBillingInput): BillingDerivedState["overvie
     {
       id: "valid",
       label: c.kpiValidUntil,
-      value: formatDate(license?.validUntil, input.locale, dash),
+      value: formatPortalDate(license?.validUntil, input.locale, undefined, dash),
     },
     {
       id: "interval",
@@ -273,7 +262,8 @@ function deriveSubscriptionSummary(input: DeriveBillingInput): SubscriptionSumma
         license.plan === "business")
         ? billingIntervalLabel(input.customer.paidBillingPeriod, input.t)
         : null,
-    validUntilLabel: formatDate(license?.validUntil, input.locale, dash),
+    // CLOUD.01: a licence validity is a date, not a timestamp.
+    validUntilLabel: formatPortalDate(license?.validUntil, input.locale, undefined, dash),
     licenseKey: license?.key?.trim() || null,
     showPaymentEmpty: !stripeEligible && !activePaid,
     showManageSubscription: stripeEligible,

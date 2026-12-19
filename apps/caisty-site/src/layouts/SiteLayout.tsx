@@ -87,7 +87,8 @@ export default function SiteLayout() {
     border: 0,
     padding: 0,
     cursor: "pointer",
-    font: "inherit",
+    // CLOUD.01: keep the text-sm size of the other footer links (font: inherit reset it).
+    fontFamily: "inherit",
     textAlign: "start" as const,
   };
 

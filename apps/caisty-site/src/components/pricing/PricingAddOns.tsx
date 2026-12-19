@@ -30,10 +30,10 @@ const COPY: Record<BaseLanguage, Copy> = {
     fiscal: {
       name: "Fiskal-Pakete",
       text: "Länderspezifische Fiskalisierung als separat kostenpflichtige Zusatzleistung zum Core-Abonnement – nicht Teil der kostenlosen Software-Testphase.",
-      de: "Fiskal-Paket Deutschland",
+      de: "Fiscal Pack Germany",
       notice: "Noch nicht buchbar. Es wird keine Zertifizierung, TSE-Verfügbarkeit oder Konformität zugesichert.",
     },
-    vision: { name: "Caisty Vision", text: "Geplante kostenpflichtige Erweiterung: Bildschirm-Lösungen rund um die Kasse.", modules: ["Digitales Menü", "Digitale Werbung", "Küchenmonitor", "Abholmonitor", "Vision Box"] },
+    vision: { name: "Caisty Vision", text: "Geplante kostenpflichtige Erweiterung: Bildschirm-Lösungen rund um die Kasse.", modules: ["Digitales Menü", "Digitale Werbung", "Küchenmonitor", "Abholmonitor"] },
     staff: { name: "Caisty Staff", text: "Geplantes eigenständiges Produkt: Zeiterfassung, Schichtplanung und Mitarbeiter-Check-in – nicht Teil der Pläne oben." },
   },
   en: {
@@ -44,10 +44,10 @@ const COPY: Record<BaseLanguage, Copy> = {
     fiscal: {
       name: "Fiscal packages",
       text: "Country-specific fiscalisation as a separately paid service on top of the Core subscription – not part of the free software trial.",
-      de: "Fiscal package Germany",
+      de: "Fiscal Pack Germany",
       notice: "Not yet available to book. No certification, TSE availability or compliance is claimed.",
     },
-    vision: { name: "Caisty Vision", text: "Planned paid extension: screen solutions around the register.", modules: ["Digital Menu", "Digital Advertising", "Kitchen Display", "Pickup Monitor", "Vision Box"] },
+    vision: { name: "Caisty Vision", text: "Planned paid extension: screen solutions around the register.", modules: ["Digital Menu", "Digital Advertising", "Kitchen Display", "Pickup Monitor"] },
     staff: { name: "Caisty Staff", text: "Planned standalone product: time tracking, shift planning and staff check-in – not part of the plans above." },
   },
   fr: {
@@ -58,10 +58,10 @@ const COPY: Record<BaseLanguage, Copy> = {
     fiscal: {
       name: "Packs fiscaux",
       text: "Fiscalisation spécifique au pays, service payant séparé en complément de l’abonnement Core – non inclus dans l’essai gratuit du logiciel.",
-      de: "Pack fiscal Allemagne",
+      de: "Fiscal Pack Germany",
       notice: "Pas encore réservable. Aucune certification, disponibilité TSE ni conformité n’est revendiquée.",
     },
-    vision: { name: "Caisty Vision", text: "Extension payante prévue : solutions d’affichage autour de la caisse.", modules: ["Menu numérique", "Publicité numérique", "Écran cuisine", "Écran de retrait", "Vision Box"] },
+    vision: { name: "Caisty Vision", text: "Extension payante prévue : solutions d’affichage autour de la caisse.", modules: ["Menu numérique", "Publicité numérique", "Écran cuisine", "Écran de retrait"] },
     staff: { name: "Caisty Staff", text: "Produit autonome prévu : pointage, planning des équipes et check-in du personnel – non inclus dans les plans ci-dessus." },
   },
   ar: {
@@ -72,10 +72,10 @@ const COPY: Record<BaseLanguage, Copy> = {
     fiscal: {
       name: "الحزم الضريبية",
       text: "امتثال ضريبي خاص بكل دولة كخدمة مدفوعة منفصلة إضافةً إلى اشتراك Core – غير مشمولة في الفترة التجريبية المجانية للبرنامج.",
-      de: "الحزمة الضريبية – ألمانيا",
+      de: "Fiscal Pack Germany",
       notice: "غير متاح للحجز بعد. لا يُدّعى وجود أي شهادة أو توفر TSE أو امتثال تنظيمي.",
     },
-    vision: { name: "Caisty Vision", text: "إضافة مدفوعة مخطط لها: حلول شاشات حول نقطة البيع.", modules: ["القائمة الرقمية", "الإعلانات الرقمية", "شاشة المطبخ", "شاشة الاستلام", "Vision Box"] },
+    vision: { name: "Caisty Vision", text: "إضافة مدفوعة مخطط لها: حلول شاشات حول نقطة البيع.", modules: ["القائمة الرقمية", "الإعلانات الرقمية", "شاشة المطبخ", "شاشة الاستلام"] },
     staff: { name: "Caisty Staff", text: "منتج مستقل مخطط له: تسجيل الوقت وجدولة المناوبات وتسجيل حضور الموظفين – غير مشمول في الخطط أعلاه." },
   },
 };
