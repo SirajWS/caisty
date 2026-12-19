@@ -75,6 +75,24 @@ export const MIGRATION_058_MATRIX: Record<string, Priv[]> = {
 };
 
 /**
+ * POS.UPDATE.1 — table of migration 056 (signed POS release registry; no DELETE,
+ * releases are revoked, not removed). Grants as in 056_pos_releases.sql.
+ */
+export const MIGRATION_056_MATRIX: Record<string, Priv[]> = {
+  pos_releases: SIU,
+};
+
+/**
+ * POS version policy — tables of migration 059 (current policy: no DELETE; events
+ * written by a SECURITY DEFINER trigger, read-only for the API). Both or neither.
+ * Grants as in 059_org_pos_version_policy.sql.
+ */
+export const MIGRATION_059_MATRIX: Record<string, Priv[]> = {
+  org_pos_version_policy: SIU,
+  org_pos_version_policy_events: S,
+};
+
+/**
  * RECEIPT.IMMUTABILITY.DB.1 — migration 054 replaces the runtime role's
  * table-level UPDATE on receipts and payments with column-level grants
  * (detected by its trigger on pos_receipts): table level becomes SELECT/INSERT.
@@ -152,12 +170,18 @@ describe.skipIf(!LIVE)("AUDIT.DBROLE.1 runtime role", () => {
     expect([0, Object.keys(MIGRATION_052_MATRIX).length]).toContain(present052.length);
     const present058 = Object.keys(MIGRATION_058_MATRIX).filter((name) => names.includes(name));
     expect([0, Object.keys(MIGRATION_058_MATRIX).length]).toContain(present058.length);
+    const present056 = Object.keys(MIGRATION_056_MATRIX).filter((name) => names.includes(name));
+    expect([0, Object.keys(MIGRATION_056_MATRIX).length]).toContain(present056.length);
+    const present059 = Object.keys(MIGRATION_059_MATRIX).filter((name) => names.includes(name));
+    expect([0, Object.keys(MIGRATION_059_MATRIX).length]).toContain(present059.length);
     const matrix = {
       ...DBROLE1_MATRIX,
       ...(present049.length ? MIGRATION_049_MATRIX : {}),
       ...(present050.length ? MIGRATION_050_MATRIX : {}),
       ...(present052.length ? MIGRATION_052_MATRIX : {}),
       ...(present058.length ? MIGRATION_058_MATRIX : {}),
+      ...(present056.length ? MIGRATION_056_MATRIX : {}),
+      ...(present059.length ? MIGRATION_059_MATRIX : {}),
       ...(has054 ? MIGRATION_054_TABLE_OVERRIDES : {}),
     };
     expect(names.sort()).toEqual(Object.keys(matrix).sort());
