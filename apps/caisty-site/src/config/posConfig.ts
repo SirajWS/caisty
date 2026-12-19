@@ -19,10 +19,21 @@ export type PosInstallerConfig = {
   available: boolean;
 };
 
+/**
+ * CLOUD.01B — Caisty Web launch state in Caisty Business.
+ * - available:   VITE_POS_WEB_ENABLED on and VITE_POS_WEB_URL is a safe launch URL
+ * - disabled:    flag off in this environment
+ * - missing_url: flag on but no URL (never falls back to a production URL)
+ * - invalid_url: URL rejected by validatePosWebLaunchUrl (scheme, credentials, secrets)
+ */
+export type PosWebLaunchState = "available" | "disabled" | "missing_url" | "invalid_url";
+
 export type PosWebConfig = {
+  /** true only when state === "available" */
   enabled: boolean;
+  /** validated launch URL; null unless available */
   url: string | null;
-  plannedUrl: string;
+  state: PosWebLaunchState;
 };
 
 export type PosDesktopConfig = {
@@ -105,12 +116,46 @@ function parseOptionalInt(raw: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+const SENSITIVE_PARAM = /(token|key|licen[cs]e|auth|session|secret|password|passwd|jwt|bearer|credential)/i;
+
+/**
+ * CLOUD.01B: accept only plain http(s) launch URLs. No user:password@, no query or
+ * fragment parameters that could carry a portal token or licence key, https unless
+ * the host is local (isolated QA / development). Returns the normalised URL or null.
+ */
+export function validatePosWebLaunchUrl(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+  if (parsed.username || parsed.password) return null;
+  if (parsed.protocol === "http:" && !LOCAL_HOSTS.has(parsed.hostname.toLowerCase())) return null;
+  for (const name of parsed.searchParams.keys()) {
+    if (SENSITIVE_PARAM.test(name)) return null;
+  }
+  if (parsed.hash && SENSITIVE_PARAM.test(parsed.hash)) return null;
+  return parsed.toString();
+}
+
+function resolveWebConfig(): PosWebConfig {
+  if (!envBool("VITE_POS_WEB_ENABLED")) return { enabled: false, url: null, state: "disabled" };
+  const raw = env("VITE_POS_WEB_URL");
+  if (!raw) return { enabled: false, url: null, state: "missing_url" };
+  const url = validatePosWebLaunchUrl(raw);
+  if (!url) return { enabled: false, url: null, state: "invalid_url" };
+  return { enabled: true, url, state: "available" };
+}
+
 /** Full POS release configuration for portal surfaces. */
 export function getPosReleaseConfig(): PosReleaseConfig {
   const latestVersion = resolveLatestVersion();
   const downloadUrl = resolveDownloadUrl();
-  const webPlanned = env("VITE_POS_WEB_URL") || "https://pos.caisty.com";
-  const webEnabled = envBool("VITE_POS_WEB_ENABLED");
   const protocol = env("VITE_POS_DESKTOP_PROTOCOL") || DEFAULT_DESKTOP_PROTOCOL;
 
   return {
@@ -126,11 +171,7 @@ export function getPosReleaseConfig(): PosReleaseConfig {
       sha256: env("VITE_POS_INSTALLER_SHA256") || null,
       available: Boolean(downloadUrl),
     },
-    web: {
-      enabled: webEnabled,
-      url: webEnabled ? webPlanned : null,
-      plannedUrl: webPlanned,
-    },
+    web: resolveWebConfig(),
     desktop: {
       protocol,
       openUrl: resolveDesktopOpenUrl(protocol),
@@ -153,9 +194,9 @@ export function isPosDownloadConfigured(): boolean {
   return Boolean(getPosWindowsDownloadUrl());
 }
 
-/** @deprecated Use getPosReleaseConfig().web.plannedUrl */
+/** @deprecated Use getPosReleaseConfig().web.url */
 export function getPosWebUrlTarget(): string {
-  return getPosReleaseConfig().web.plannedUrl;
+  return getPosReleaseConfig().web.url ?? "";
 }
 
 /** @deprecated Use getPosReleaseConfig().web.enabled */

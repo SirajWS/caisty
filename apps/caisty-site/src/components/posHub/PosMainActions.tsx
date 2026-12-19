@@ -70,19 +70,24 @@ export function PosMainActions({
             <ExternalLink size={18} />
           </span>
           <h3 className="pos-hub-action-title">{p.webCardTitle}</h3>
-          <p className="pos-hub-action-desc">{p.webCardDesc}</p>
+          <p className="pos-hub-action-desc">
+            {release.web.enabled ? p.webCardDesc : p.webNotConfiguredDesc}
+          </p>
+          {/* CLOUD.01B: plain validated URL only — never a portal token or licence key. */}
           {release.web.enabled && release.web.url ? (
             <a
               href={release.web.url}
               target="_blank"
               rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
               className="pos-hub-action-btn no-underline"
+              data-testid="pos-web-open"
             >
               {p.webCardButton}
             </a>
           ) : (
-            <button type="button" disabled className="pos-hub-action-btn" aria-disabled>
-              {p.statusComingSoon}
+            <button type="button" disabled className="pos-hub-action-btn" aria-disabled data-testid="pos-web-not-configured">
+              {p.webNotConfigured}
             </button>
           )}
         </div>

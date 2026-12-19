@@ -27,7 +27,7 @@ describe("getPosReleaseConfig", () => {
 
     expect(release.web.enabled).toBe(true);
     expect(release.web.url).toBe("http://localhost:5177/pos");
-    expect(release.web.plannedUrl).toBe("http://localhost:5177/pos");
+    expect(release.web.state).toBe("available");
     expect(release.web.url).not.toContain(":5176");
     expect(release.web.url).not.toContain(":5174");
   });

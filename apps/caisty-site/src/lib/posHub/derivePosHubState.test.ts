@@ -16,7 +16,7 @@ const release: PosReleaseConfig = {
     sha256: null,
     available: true,
   },
-  web: { enabled: false, url: null, plannedUrl: "https://pos.caisty.com" },
+  web: { enabled: false, url: null, state: "disabled" },
   desktop: { protocol: "caisty", openUrl: "caisty://open" },
 };
 

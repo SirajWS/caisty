@@ -252,9 +252,7 @@ export function PosHubActionPanel({
 }) {
   const { openDesktop, desktopFallback, desktopMobileHint } = useOpenDesktopPos(release);
 
-  const webDesc = release.web.enabled
-    ? p.openWebPosDesc
-    : p.openWebPosDescFuture.replace("{{url}}", release.web.plannedUrl);
+  const webDesc = release.web.enabled ? p.openWebPosDesc : p.webNotConfiguredDesc;
 
   return (
     <section className="dashboard-panel dashboard-panel--wide">
@@ -292,13 +290,14 @@ export function PosHubActionPanel({
               href={release.web.url}
               target="_blank"
               rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
               className="pos-hub-action-btn no-underline"
             >
               {p.openWebPos}
             </a>
           ) : (
             <button type="button" disabled className="pos-hub-action-btn" aria-disabled>
-              {p.statusComingSoon}
+              {p.webNotConfigured}
             </button>
           )}
         </div>

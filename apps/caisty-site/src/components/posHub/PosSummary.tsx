@@ -65,7 +65,7 @@ export function PosSummary({
             <span
               className={`pos-summary-value ${loading ? "" : release.web.enabled ? statusToneClass("ok") : ""}`}
             >
-              {loading ? dash : release.web.enabled ? p.statusAvailable : p.statusComingSoon}
+              {loading ? dash : release.web.enabled ? p.statusAvailable : p.webNotConfigured}
             </span>
           </div>
         </div>
