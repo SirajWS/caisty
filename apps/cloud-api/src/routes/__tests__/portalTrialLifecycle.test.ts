@@ -46,7 +46,8 @@ vi.mock("../../db/client.js", async () => {
   const db = {
     select: () => chain(() => (mocks.inserts.length === 0 ? mocks.existingTrial : [])),
     insert,
-    execute: vi.fn(async () => []),
+    // CLOUD.01D.2: the trial-history check (customerHasUsedTrial) runs through db.execute.
+    execute: vi.fn(async () => (mocks.inserts.length === 0 ? mocks.existingTrial : [])),
     transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn({ insert, execute: vi.fn(async () => []) }),
   };
   return { db };
